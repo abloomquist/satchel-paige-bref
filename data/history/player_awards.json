@@ -1,0 +1,173 @@
+{
+  "world": "Satchel Paige",
+  "players": {
+    "birdie-walker": {
+      "pid": 12332021,
+      "name": "Birdie Walker",
+      "awards": [
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 55,
+          "level": "ML",
+          "league": "AL",
+          "award": "Rookie of the Year"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 56,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 57,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 58,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 59,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 60,
+          "level": "ML",
+          "league": "AL",
+          "award": "Cy Young"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 60,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 61,
+          "level": "ML",
+          "league": "AL",
+          "award": "Cy Young"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 61,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 61,
+          "level": "ML",
+          "league": "AL",
+          "award": "No-Hitter"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 62,
+          "level": "ML",
+          "league": "AL",
+          "award": "Cy Young"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 62,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 63,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 64,
+          "level": "ML",
+          "league": "AL",
+          "award": "Cy Young"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 65,
+          "level": "ML",
+          "league": "AL",
+          "award": "Cy Young"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 65,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 66,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        },
+        {
+          "franchise": "Kansas City Kings",
+          "fid": 4778,
+          "user": "bigal888",
+          "season": 67,
+          "level": "ML",
+          "league": "AL",
+          "award": "All-Star Team"
+        }
+      ]
+    }
+  }
+}
