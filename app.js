@@ -102,64 +102,57 @@
     return /^[A-Z]$/.test(ch) ? ch : "#";
   }
 
+  function padSeason2(n) {
+    const s = String(Number(n));
+    return s.length < 2 ? "0" + s : s;
+  }
+
   function toFranchiseArray(val) {
-    if (!val) return [];
-    if (Array.isArray(val)) {
-      return val.filter(Boolean).map(f => ({
+    const mapOne = (f, fallbackKey) => {
+      if (!f || typeof f !== "object") {
+        const fk = String(fallbackKey || f || "");
+        return { fid: Number(fk) || fk, abbr: String(f || fk), name: String(f || fk), lg: "", div: "", owner: "" };
+      }
+      const fidVal = f.fid !== undefined ? f.fid : (f.franchise_id !== undefined ? f.franchise_id : (f.id !== undefined ? f.id : (fallbackKey !== undefined ? (Number(fallbackKey) || fallbackKey) : "")));
+      const abbr = f.abbr || f.current_abbr || f.team || String(fidVal);
+      const name = f.name || f.current_team_name || f.team_name || abbr || String(fidVal);
+      const owner = f.owner || f.current_owner || "";
+      return {
         ...f,
-        fid: f.fid !== undefined ? f.fid : (f.franchise_id !== undefined ? f.franchise_id : f.id),
-        abbr: f.abbr || f.team || String(f.fid !== undefined ? f.fid : (f.franchise_id || "")),
-        name: f.name || f.team_name || f.abbr || String(f.fid !== undefined ? f.fid : (f.franchise_id || "")),
+        fid: fidVal,
+        abbr,
+        name,
         lg: f.lg || f.league || "",
         div: f.div || f.division || "",
-        owner: f.owner || "",
-      }));
-    }
-    if (typeof val === "object") {
-      return Object.keys(val).map(k => {
-        const f = val[k];
-        if (!f || typeof f !== "object") {
-          return { fid: Number(k) || k, abbr: String(f || k), name: String(f || k), lg: "", div: "", owner: "" };
-        }
-        const fidVal = f.fid !== undefined ? f.fid : (f.franchise_id !== undefined ? f.franchise_id : (Number(k) || k));
-        return {
-          ...f,
-          fid: fidVal,
-          abbr: f.abbr || f.team || String(fidVal),
-          name: f.name || f.team_name || f.abbr || String(fidVal),
-          lg: f.lg || f.league || "",
-          div: f.div || f.division || "",
-          owner: f.owner || "",
-        };
-      });
-    }
+        owner,
+      };
+    };
+    if (!val) return [];
+    if (Array.isArray(val)) return val.filter(Boolean).map(f => mapOne(f));
+    if (typeof val === "object") return Object.keys(val).map(k => mapOne(val[k], k));
     return [];
   }
 
   function toSeasonArray(val) {
+    const mapOne = (s, fallbackKey) => {
+      if (s && typeof s === "object") {
+        const keyNum = fallbackKey !== undefined ? Number(String(fallbackKey).replace(/^s/i, "")) : NaN;
+        const sn = Number(s.season !== undefined ? s.season : (s.year !== undefined ? s.year : keyNum));
+        if (isNaN(sn)) return null;
+        const rawPath = s.path || s.file || `seasons/s${padSeason2(sn)}.json`;
+        const cleanPath = String(rawPath).replace(/^\.?\/?data\//i, "").replace(/^\/+/, "");
+        return { ...s, season: sn, path: cleanPath, file: cleanPath };
+      }
+      const keyNum = fallbackKey !== undefined ? Number(String(fallbackKey).replace(/^s/i, "")) : NaN;
+      const sn = !isNaN(keyNum) ? keyNum : Number(String(s).replace(/^s/i, ""));
+      if (isNaN(sn)) return null;
+      const rawPath = (typeof s === "string" && s.toLowerCase().endsWith(".json")) ? s : `seasons/s${padSeason2(sn)}.json`;
+      const cleanPath = String(rawPath).replace(/^\.?\/?data\//i, "").replace(/^\/+/, "");
+      return { season: sn, path: cleanPath, file: cleanPath };
+    };
     if (!val) return [];
-    if (Array.isArray(val)) {
-      return val.map(s => {
-        if (s && typeof s === "object") {
-          const sn = Number(s.season !== undefined ? s.season : s.year);
-          return isNaN(sn) ? null : { ...s, season: sn, path: s.path || `seasons/s${sn}.json` };
-        }
-        const sn = Number(String(s).replace(/^s/i, ""));
-        return isNaN(sn) ? null : { season: sn, path: `seasons/s${sn}.json` };
-      }).filter(Boolean);
-    }
-    if (typeof val === "object") {
-      return Object.keys(val).map(k => {
-        const s = val[k];
-        const keyNum = Number(String(k).replace(/^s/i, ""));
-        if (s && typeof s === "object") {
-          const sn = Number(s.season !== undefined ? s.season : (s.year !== undefined ? s.year : keyNum));
-          return isNaN(sn) ? null : { ...s, season: sn, path: s.path || `seasons/s${sn}.json` };
-        }
-        const sn = !isNaN(keyNum) ? keyNum : Number(String(s).replace(/^s/i, ""));
-        return isNaN(sn) ? null : { season: sn, path: typeof s === "string" && s.endsWith(".json") ? s : `seasons/s${sn}.json` };
-      }).filter(Boolean);
-    }
+    if (Array.isArray(val)) return val.map(s => mapOne(s)).filter(Boolean);
+    if (typeof val === "object") return Object.keys(val).map(k => mapOne(val[k], k)).filter(Boolean);
     return [];
   }
 
@@ -167,10 +160,12 @@
     if (!idx || typeof idx !== "object") {
       return { world: "Satchel Paige", current_season: 68, seasons: [], franchises: [] };
     }
-    const seasons = toSeasonArray(idx.seasons).sort((a, b) => Number(b.season) - Number(a.season));
+    const rawSeasons = idx.seasons || idx.available_seasons || idx.season_files || idx.completed_seasons || [];
+    const seasons = toSeasonArray(rawSeasons).sort((a, b) => Number(b.season) - Number(a.season));
     const franchises = toFranchiseArray(idx.franchises);
     const cur = Number(idx.current_season || (seasons[0] && seasons[0].season) || 68);
-    return { ...idx, current_season: cur, seasons, franchises };
+    const world = idx.world || (idx.meta && idx.meta.world) || "Satchel Paige";
+    return { ...idx, world, current_season: cur, seasons, franchises };
   }
 
   function getFranchise(fid) {
@@ -242,7 +237,8 @@
     }
 
     try {
-      const resp = await fetch("data/index.json");
+      let resp = await fetch("data/index.json");
+      if (!resp.ok) resp = await fetch("index.json");
       if (!resp.ok) throw new Error("Unable to load data/index.json");
       STATE.index = normalizeLoadedIndex(await resp.json());
       STATE.activeSeason = STATE.index.current_season || getLoadedSeasonsDesc()[0] || 68;
@@ -263,19 +259,37 @@
     const s = Number(seasonNum);
     if (STATE.seasonsCache[s]) return STATE.seasonsCache[s];
     if (STATE.loadedFromLocal) return null;
-    if (!STATE.index || !STATE.index.seasons) return null;
-    const meta = toSeasonArray(STATE.index.seasons).find(x => Number(x.season) === s);
-    if (!meta || !meta.path) return null;
-    try {
-      const resp = await fetch("data/" + meta.path);
-      if (!resp.ok) return null;
-      const obj = await resp.json();
-      STATE.seasonsCache[s] = obj;
-      STATE.playerIndex = null;
-      return obj;
-    } catch (_) {
-      return null;
+    const meta = toSeasonArray(STATE.index && STATE.index.seasons).find(x => Number(x.season) === s);
+    const pad2 = padSeason2(s);
+    const candidates = [];
+    if (meta && (meta.path || meta.file)) {
+      const rel = String(meta.path || meta.file).replace(/^\.?\/?data\//i, "").replace(/^\/+/, "");
+      candidates.push("data/" + rel);
     }
+    candidates.push(`data/seasons/s${pad2}.json`);
+    candidates.push(`data/seasons/s${s}.json`);
+    candidates.push(`data/s${pad2}.json`);
+    candidates.push(`data/s${s}.json`);
+    const seen = new Set();
+    for (const url of candidates) {
+      if (seen.has(url)) continue;
+      seen.add(url);
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) continue;
+        const raw = await resp.json();
+        const norm = (raw && (raw.batting || raw.pitching || raw.fielding) && !Array.isArray(raw.teams))
+          ? raw
+          : normalizeExternalSeason(raw, s);
+        STATE.seasonsCache[s] = norm;
+        STATE.playerIndex = null;
+        STATE.recordsCache = {};
+        return norm;
+      } catch (_) {
+        // try next fallback path
+      }
+    }
+    return null;
   }
 
   async function ensureAllSeasonsLoaded() {
@@ -375,14 +389,112 @@
         };
       });
     }
+    const normStatRow = (r, fid, tmAbbr, sNumber) => {
+      const out = { ...r };
+      const pName = String(r.player || r.name || r._player_name || r.Player || "").trim();
+      if (pName) {
+        out.player = pName;
+        if (!out.name) out.name = pName;
+      }
+      if (!out.pid && r._player_id) out.pid = String(r._player_id);
+      if (out.fid === undefined || out.fid === "") out.fid = Number(fid) || fid;
+      if (!out.team) out.team = tmAbbr || String(fid);
+      if (!out.season) out.season = sNumber;
+      // Alias common uppercase WhatIfSports scraper headers to canonical keys used by app.js
+      if (out.AVG !== undefined && out.BA === undefined) out.BA = out.AVG;
+      if (out.BA !== undefined && out.AVG === undefined) out.AVG = out.BA;
+      if (out.K !== undefined && out.SO === undefined) out.SO = out.K;
+      if (out.SO !== undefined && out.K === undefined) out.K = out.SO;
+      if (out.INN !== undefined && out.Inn === undefined) out.Inn = out.INN;
+      if (out.Inn !== undefined && out.INN === undefined) out.INN = out.Inn;
+      if (out.POS !== undefined && out.Pos === undefined) out.Pos = out.POS;
+      if (out.Pos !== undefined && out.POS === undefined) out.POS = out.Pos;
+      if (out["W-L%"] !== undefined && out.WLP === undefined) out.WLP = out["W-L%"];
+      if (out["FLD%"] !== undefined && out["Fld%"] === undefined) out["Fld%"] = out["FLD%"];
+      if (out["Fld%"] !== undefined && out.FPCT === undefined) out.FPCT = out["Fld%"];
+      if (out["CS%"] !== undefined && out.CSpct === undefined) out.CSpct = out["CS%"];
+      if (out["RF/9"] !== undefined && out.RF9 === undefined) out.RF9 = out["RF/9"];
+      if (out.HLD === undefined && out.Hld !== undefined) out.HLD = out.Hld;
+      // Convert numeric strings where safe
+      ["G","GS","PA","AB","R","H","2B","3B","HR","RBI","SB","CS","BB","SO","HBP","SF","SH","TB","W","L","CG","SHO","SV","SVO","BS","HLD","QS","IP","ER","PO","A","E","DP","Inn","AVG","BA","OBP","SLG","OPS","ISO","ERA","WHIP","K/9","BB/9","K/BB","Fld%","FPCT","RF/9","CS%"].forEach(k => {
+        if (out[k] !== undefined && out[k] !== null && out[k] !== "" && typeof out[k] === "string") {
+          const cleaned = out[k].replace(/[,%$]/g, "").trim();
+          if (cleaned !== "" && cleaned !== "-" && cleaned !== "—" && !isNaN(Number(cleaned))) {
+            out[k] = Number(cleaned);
+          }
+        }
+      });
+      return out;
+    };
+
+    const mergeTwoTableRows = (totRows, extRows, includePos) => {
+      const idx = {};
+      const order = [];
+      const ingest = (rows) => {
+        if (!Array.isArray(rows)) return;
+        rows.forEach(r => {
+          if (!r || typeof r !== "object") return;
+          const base = String(r._player_id || r.pid || r._player_name || r.Player || r.player || r.name || "").trim().toLowerCase();
+          if (!base) return;
+          const pos = includePos ? String(r.Pos || r.POS || "").trim().toUpperCase() : "";
+          const mk = includePos ? `${base}|${pos}` : base;
+          if (!idx[mk]) { idx[mk] = {}; order.push(mk); }
+          Object.keys(r).forEach(k => {
+            if (idx[mk][k] === undefined || idx[mk][k] === "" || idx[mk][k] === null) idx[mk][k] = r[k];
+          });
+        });
+      };
+      ingest(totRows);
+      ingest(extRows);
+      return order.map(k => idx[k]);
+    };
+
+    let batting = Array.isArray(raw.batting) ? raw.batting : (Array.isArray(raw.bat_tot) ? raw.bat_tot : []);
+    let pitching = Array.isArray(raw.pitching) ? raw.pitching : (Array.isArray(raw.pit_tot) ? raw.pit_tot : []);
+    let fielding = Array.isArray(raw.fielding) ? raw.fielding : (Array.isArray(raw.fld_tot) ? raw.fld_tot : []);
+    let fielding_ext = Array.isArray(raw.fielding_ext) ? raw.fielding_ext : (Array.isArray(raw.fld_ext) ? raw.fld_ext : []);
+
+    // Extract nested per-team tables from hbd_bref_scraper.py format
+    if ((!batting.length && !pitching.length && !fielding.length) && raw.teams && typeof raw.teams === "object" && !Array.isArray(raw.teams)) {
+      const flatBat = [], flatPit = [], flatFld = [], flatFex = [];
+      Object.keys(raw.teams).forEach(k => {
+        const t = raw.teams[k];
+        if (!t || typeof t !== "object") return;
+        const fid = String(t.fid !== undefined ? t.fid : k);
+        const tmAbbr = (teamsDict[fid] && teamsDict[fid].abbr) || t.abbr || fid;
+        const merged = t.merged || {};
+        const tables = t.tables || {};
+
+        const bRows = (Array.isArray(merged.batting) && merged.batting.length)
+          ? merged.batting
+          : mergeTwoTableRows(tables.batting_totals && tables.batting_totals.rows, tables.batting_extended && tables.batting_extended.rows, false);
+        const pRows = (Array.isArray(merged.pitching) && merged.pitching.length)
+          ? merged.pitching
+          : mergeTwoTableRows(tables.pitching_totals && tables.pitching_totals.rows, tables.pitching_extended && tables.pitching_extended.rows, false);
+        const fRows = (Array.isArray(merged.fielding) && merged.fielding.length)
+          ? merged.fielding
+          : mergeTwoTableRows(tables.fielding_totals && tables.fielding_totals.rows, tables.fielding_extended && tables.fielding_extended.rows, true);
+        const fxRows = (tables.fielding_extended && Array.isArray(tables.fielding_extended.rows)) ? tables.fielding_extended.rows : [];
+
+        bRows.forEach(r => flatBat.push(normStatRow(r, fid, tmAbbr, sNum)));
+        pRows.forEach(r => flatPit.push(normStatRow(r, fid, tmAbbr, sNum)));
+        fRows.forEach(r => flatFld.push(normStatRow(r, fid, tmAbbr, sNum)));
+        fxRows.forEach(r => flatFex.push(normStatRow(r, fid, tmAbbr, sNum)));
+      });
+      if (flatBat.length) batting = flatBat;
+      if (flatPit.length) pitching = flatPit;
+      if (flatFld.length) fielding = flatFld;
+      if (flatFex.length) fielding_ext = flatFex;
+    }
+
     return {
       season: sNum,
-      dh_mode: raw.dh_mode || (sNum >= 67 ? "universal" : "split"),
+      dh_mode: raw.dh_mode || (raw.dh_era === "universal_dh" ? "universal" : (raw.dh_era ? "split" : (sNum >= 67 ? "universal" : "split"))),
       teams: teamsDict,
-      batting: raw.batting || raw.bat_tot || [],
-      pitching: raw.pitching || raw.pit_tot || [],
-      fielding: raw.fielding || raw.fld_tot || [],
-      fielding_ext: raw.fielding_ext || raw.fld_ext || [],
+      batting,
+      pitching,
+      fielding,
+      fielding_ext,
     };
   }
 
