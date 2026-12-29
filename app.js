@@ -2670,7 +2670,9 @@
   async function renderRecords(fidOverride) {
     await ensureAllSeasonsLoaded();
     if (fidOverride !== undefined && fidOverride !== null) {
-      STATE.recordsFid = String(fidOverride);
+      const nextFid = String(fidOverride);
+      if (nextFid !== String(STATE.recordsFid || "ALL")) STATE.recordsExpand = null;
+      STATE.recordsFid = nextFid;
     }
     const isCareer = STATE.recordsScope === "career";
     const lf = STATE.leagueFilter || "ALL";
@@ -2779,6 +2781,7 @@
   async function handleRoute() {
     const hash = (window.location.hash || "#/").replace(/^#/, "") || "/";
     const parts = hash.split("/").filter(Boolean);
+    const routeKey = (parts[0] || "").toLowerCase();
     const content = document.getElementById("content");
     if (!content) return;
 
@@ -2787,16 +2790,16 @@
     if (!parts.length) {
       setActiveNav("home");
       html = await renderHome();
-    } else if (parts[0] === "teams") {
+    } else if (routeKey === "teams") {
       setActiveNav("teams");
       if (parts.length === 1) html = await renderTeams();
       else if (parts.length === 2) html = await renderFranchise(parts[1]);
       else html = await renderTeamSeason(parts[1], parts[2]);
-    } else if (parts[0] === "players") {
+    } else if (routeKey === "players") {
       setActiveNav("players");
       if (parts.length === 1) html = await renderPlayers();
       else html = await renderPlayer(parts[1]);
-    } else if (parts[0] === "seasons") {
+    } else if (routeKey === "seasons") {
       setActiveNav("seasons");
       if (parts.length === 1) html = await renderSeasons();
       else {
@@ -2804,27 +2807,29 @@
         populateGlobalSeasonSelect();
         html = await renderSeasonDetail(parts[1]);
       }
-    } else if (parts[0] === "leaders") {
+    } else if (routeKey === "leaders") {
       setActiveNav("leaders");
-      if (parts[1]) {
+      if (parts[1] && /^\d+$/.test(parts[1])) {
         STATE.activeSeason = Number(parts[1]);
         populateGlobalSeasonSelect();
+        html = await renderLeaders(parts[1]);
+      } else {
+        html = await renderRecords("ALL");
       }
-      html = await renderLeaders(parts[1]);
-    } else if (parts[0] === "playoffs") {
+    } else if (routeKey === "playoffs") {
       setActiveNav("playoffs");
       html = await renderPlayoffs();
-    } else if (parts[0] === "awards") {
+    } else if (routeKey === "awards") {
       setActiveNav("awards");
       html = await renderAwards();
-    } else if (parts[0] === "records") {
+    } else if (routeKey === "records") {
       setActiveNav("records");
-      if (parts[1] === "franchise" && parts[2]) {
+      if ((parts[1] || "").toLowerCase() === "franchise" && parts[2]) {
         html = await renderRecords(parts[2]);
       } else {
-        html = await renderRecords();
+        html = await renderRecords("ALL");
       }
-    } else if (parts[0] === "ballparks") {
+    } else if (routeKey === "ballparks") {
       setActiveNav("ballparks");
       html = await renderBallparks();
     } else {
