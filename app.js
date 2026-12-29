@@ -102,9 +102,80 @@
     return /^[A-Z]$/.test(ch) ? ch : "#";
   }
 
+  function toFranchiseArray(val) {
+    if (!val) return [];
+    if (Array.isArray(val)) {
+      return val.filter(Boolean).map(f => ({
+        ...f,
+        fid: f.fid !== undefined ? f.fid : (f.franchise_id !== undefined ? f.franchise_id : f.id),
+        abbr: f.abbr || f.team || String(f.fid !== undefined ? f.fid : (f.franchise_id || "")),
+        name: f.name || f.team_name || f.abbr || String(f.fid !== undefined ? f.fid : (f.franchise_id || "")),
+        lg: f.lg || f.league || "",
+        div: f.div || f.division || "",
+        owner: f.owner || "",
+      }));
+    }
+    if (typeof val === "object") {
+      return Object.keys(val).map(k => {
+        const f = val[k];
+        if (!f || typeof f !== "object") {
+          return { fid: Number(k) || k, abbr: String(f || k), name: String(f || k), lg: "", div: "", owner: "" };
+        }
+        const fidVal = f.fid !== undefined ? f.fid : (f.franchise_id !== undefined ? f.franchise_id : (Number(k) || k));
+        return {
+          ...f,
+          fid: fidVal,
+          abbr: f.abbr || f.team || String(fidVal),
+          name: f.name || f.team_name || f.abbr || String(fidVal),
+          lg: f.lg || f.league || "",
+          div: f.div || f.division || "",
+          owner: f.owner || "",
+        };
+      });
+    }
+    return [];
+  }
+
+  function toSeasonArray(val) {
+    if (!val) return [];
+    if (Array.isArray(val)) {
+      return val.map(s => {
+        if (s && typeof s === "object") {
+          const sn = Number(s.season !== undefined ? s.season : s.year);
+          return isNaN(sn) ? null : { ...s, season: sn, path: s.path || `seasons/s${sn}.json` };
+        }
+        const sn = Number(String(s).replace(/^s/i, ""));
+        return isNaN(sn) ? null : { season: sn, path: `seasons/s${sn}.json` };
+      }).filter(Boolean);
+    }
+    if (typeof val === "object") {
+      return Object.keys(val).map(k => {
+        const s = val[k];
+        const keyNum = Number(String(k).replace(/^s/i, ""));
+        if (s && typeof s === "object") {
+          const sn = Number(s.season !== undefined ? s.season : (s.year !== undefined ? s.year : keyNum));
+          return isNaN(sn) ? null : { ...s, season: sn, path: s.path || `seasons/s${sn}.json` };
+        }
+        const sn = !isNaN(keyNum) ? keyNum : Number(String(s).replace(/^s/i, ""));
+        return isNaN(sn) ? null : { season: sn, path: typeof s === "string" && s.endsWith(".json") ? s : `seasons/s${sn}.json` };
+      }).filter(Boolean);
+    }
+    return [];
+  }
+
+  function normalizeLoadedIndex(idx) {
+    if (!idx || typeof idx !== "object") {
+      return { world: "Satchel Paige", current_season: 68, seasons: [], franchises: [] };
+    }
+    const seasons = toSeasonArray(idx.seasons).sort((a, b) => Number(b.season) - Number(a.season));
+    const franchises = toFranchiseArray(idx.franchises);
+    const cur = Number(idx.current_season || (seasons[0] && seasons[0].season) || 68);
+    return { ...idx, current_season: cur, seasons, franchises };
+  }
+
   function getFranchise(fid) {
     const fStr = String(fid);
-    const list = (STATE.index && STATE.index.franchises) || [];
+    const list = toFranchiseArray(STATE.index && STATE.index.franchises);
     for (let i = 0; i < list.length; i++) {
       if (String(list[i].fid) === fStr) return list[i];
     }
@@ -112,8 +183,9 @@
   }
 
   function getLoadedSeasonsDesc() {
-    if (!STATE.index || !STATE.index.seasons) return [];
-    return STATE.index.seasons.map(s => Number(s.season)).sort((a, b) => b - a);
+    const fromIdx = toSeasonArray(STATE.index && STATE.index.seasons).map(s => Number(s.season)).filter(n => !isNaN(n));
+    const fromCache = Object.keys(STATE.seasonsCache || {}).map(Number).filter(n => !isNaN(n));
+    return Array.from(new Set([...fromIdx, ...fromCache])).sort((a, b) => b - a);
   }
 
   /* ---------------- Data Loading ---------------- */
@@ -151,7 +223,7 @@
   async function boot() {
     try {
       if (window.__BREF_EMBEDDED__) {
-        STATE.index = window.__BREF_EMBEDDED__.index;
+        STATE.index = normalizeLoadedIndex(window.__BREF_EMBEDDED__.index);
         const sc = window.__BREF_EMBEDDED__.seasons || {};
         Object.keys(sc).forEach(k => {
           STATE.seasonsCache[Number(k)] = unpackSeasonObj(sc[k]);
@@ -172,7 +244,7 @@
     try {
       const resp = await fetch("data/index.json");
       if (!resp.ok) throw new Error("Unable to load data/index.json");
-      STATE.index = await resp.json();
+      STATE.index = normalizeLoadedIndex(await resp.json());
       STATE.activeSeason = STATE.index.current_season || getLoadedSeasonsDesc()[0] || 68;
       populateGlobalSeasonSelect();
       await ensureSeasonLoaded(STATE.activeSeason);
@@ -192,7 +264,7 @@
     if (STATE.seasonsCache[s]) return STATE.seasonsCache[s];
     if (STATE.loadedFromLocal) return null;
     if (!STATE.index || !STATE.index.seasons) return null;
-    const meta = STATE.index.seasons.find(x => Number(x.season) === s);
+    const meta = toSeasonArray(STATE.index.seasons).find(x => Number(x.season) === s);
     if (!meta || !meta.path) return null;
     try {
       const resp = await fetch("data/" + meta.path);
@@ -390,7 +462,7 @@
     }
 
     if (newIndex) {
-      STATE.index = newIndex;
+      STATE.index = normalizeLoadedIndex(newIndex);
     } else if (!STATE.index) {
       STATE.index = { world: "Satchel Paige", current_season: 68, seasons: [], franchises: [] };
     }
@@ -427,7 +499,7 @@
 
     // Ensure franchises list covers all fids seen across loaded seasons
     const known = {};
-    (STATE.index.franchises || []).forEach(f => { known[String(f.fid)] = f; });
+    toFranchiseArray(STATE.index.franchises).forEach(f => { known[String(f.fid)] = f; });
     allS.forEach(s => {
       const td = STATE.seasonsCache[s].teams || {};
       Object.keys(td).forEach(fid => {
@@ -787,7 +859,7 @@
     const byDiv = getStandingsByDiv(sd);
     const lgt = getLeagueTotals(sd.batting || [], sd.pitching || []);
     const leaders = computeLeaders(sd.batting || [], sd.pitching || [], "ALL");
-    const franchises = (STATE.index && STATE.index.franchises) || [];
+    const franchises = toFranchiseArray(STATE.index && STATE.index.franchises);
 
     const alDivHtml = DIV_ORDER_AL.map(d => renderDivisionCard(d, byDiv[d], s)).join("");
     const nlDivHtml = DIV_ORDER_NL.map(d => renderDivisionCard(d, byDiv[d], s)).join("");
@@ -872,7 +944,7 @@
   async function renderTeams() {
     await ensureAllSeasonsLoaded();
     const seasons = getLoadedSeasonsDesc();
-    const rows = (STATE.index.franchises || []).map(f => {
+    const rows = toFranchiseArray(STATE.index.franchises).map(f => {
       let w = 0, l = 0, yrs = 0, minS = null, maxS = null;
       seasons.forEach(s => {
         const td = STATE.seasonsCache[s] && STATE.seasonsCache[s].teams;
@@ -2681,7 +2753,7 @@
 
     const data = computeRecordsData(lf, ff);
     const defs = getRecordsDefs(isCareer, data.numSeasons);
-    const franchises = ((STATE.index && STATE.index.franchises) || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const franchises = toFranchiseArray(STATE.index && STATE.index.franchises).slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
     const scopeLabel = isCareer ? "Career" : "Single-Season";
     const frTitle = ff === "ALL" ? "Satchel Paige" : getFranchise(ff).name;
 
@@ -2953,7 +3025,7 @@
       const term = String(q || "").trim().toLowerCase();
       if (term.length < 2) { searchResults.classList.remove("open"); searchResults.innerHTML = ""; return; }
       const matches = [];
-      (STATE.index && STATE.index.franchises || []).forEach(f => {
+      toFranchiseArray(STATE.index && STATE.index.franchises).forEach(f => {
         if (f.name.toLowerCase().includes(term) || f.abbr.toLowerCase().includes(term)) {
           matches.push({ label: `${f.name} (${f.abbr})`, kind: "Team", href: `#/teams/${f.fid}` });
         }
@@ -3031,7 +3103,7 @@
   }
 
   // Expose minimal API for automated verification
-  window.__BREF_APP__ = { STATE, handleRoute, renderHome, renderTeams, renderFranchise, renderTeamSeason, renderPlayers, renderPlayer, renderSeasons, renderSeasonDetail, renderLeaders, renderPlayoffs, renderAwards, renderBallparks, renderRecords };
+  window.__BREF_APP__ = { STATE, handleRoute, renderHome, renderTeams, renderFranchise, renderTeamSeason, renderPlayers, renderPlayer, renderSeasons, renderSeasonDetail, renderLeaders, renderPlayoffs, renderAwards, renderBallparks, renderRecords, toFranchiseArray, toSeasonArray, normalizeLoadedIndex };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
