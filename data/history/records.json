@@ -1,0 +1,274 @@
+{
+  "world": "Satchel Paige",
+  "current_season": 68,
+  "completed_seasons": 67,
+  "rule_notes": [
+    {
+      "season": 67,
+      "note": "Universal DH active (both AL and NL Silver Slugger include DH in Season 67 on PlayerAwards.aspx; no dedicated rule-change log exists on WhatIfSports)."
+    }
+  ],
+  "pages_inventory": {
+    "almanac": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/History.aspx",
+      "seasons_available": "1-67 (plus All view)",
+      "extracted_here": "67/67 seasons in almanac.json"
+    },
+    "player_awards": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/PlayerAwards.aspx",
+      "seasons_available": "1-68 across 6 levels",
+      "categories": [
+        "AL/NL All-Stars",
+        "US/World Futures Team",
+        "MVP",
+        "Cy Young",
+        "Rookie of the Year",
+        "Fireman of the Year",
+        "Silver Slugger",
+        "Gold Glove"
+      ],
+      "extracted_here": "S1-S67 MVP/CY/ROY (from History.aspx) + S67 Fireman in awards.json"
+    },
+    "award_voting": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/AwardVoting.aspx",
+      "status": "Redirects to Default.aspx while world is in-season; runners-up and vote shares unavailable right now."
+    },
+    "playoff_brackets": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/Standings_Playoffs.aspx",
+      "seasons_available": "1-68 across 6 levels",
+      "extracted_here": "Full S67 ML bracket + S1-S67 World Series matchups in playoffs.json"
+    },
+    "standings": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/Standings.aspx",
+      "advanced_url": "https://www.whatifsports.com/hbd/Pages/World/Standings_Advanced.aspx",
+      "seasons_available": "1-68 across 6 levels",
+      "columns_standard": [
+        "Team",
+        "Owner",
+        "W-L",
+        "PCT",
+        "GB",
+        "L10",
+        "STRK",
+        "Home",
+        "Road",
+        "Login"
+      ],
+      "columns_advanced": [
+        "Team",
+        "Owner",
+        "W-L",
+        "PCT",
+        "GB",
+        "Division",
+        "1-Run Games",
+        "Extra Inning",
+        "Spring Training",
+        "RS",
+        "RA",
+        "Exp PCT"
+      ],
+      "extracted_here": "32/32 S67 ML teams in standings_s67.json (NL GB/L10/STRK/Home/Road left null where screenshot omitted them)"
+    },
+    "franchise_history_popup": {
+      "url_pattern": "https://www.whatifsports.com/hbd/Pages/Popups/FranchiseHistory.aspx?fid=<fid>",
+      "seasons_available": "1-68 across 6 levels per franchise (fid 4770-4801)",
+      "columns": [
+        "Season",
+        "Owner",
+        "Level",
+        "Record",
+        "%",
+        "Final Standing",
+        "Wild Card",
+        "Division Title",
+        "DCS Winner",
+        "LCS Winner",
+        "WS Winner"
+      ],
+      "note": "Header displays current franchise name only; historical renames are cross-referenced from History.aspx via fid."
+    },
+    "ballparks": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/Ballparks.aspx",
+      "seasons_available": "1-68 across 6 levels (by season)",
+      "fields_available": [
+        "Ballpark",
+        "Franchise",
+        "User",
+        "LF",
+        "LCF",
+        "CF",
+        "RCF",
+        "RF",
+        "1B",
+        "2B",
+        "3B",
+        "HR LF",
+        "HR RF"
+      ],
+      "fields_not_exposed": [
+        "capacity",
+        "surface",
+        "elevation",
+        "roof"
+      ],
+      "extracted_here": "32/32 S67 ML ballparks in ballparks.json"
+    },
+    "player_records": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/PlayerRecords.aspx",
+      "record_types": [
+        "Single Season",
+        "Career"
+      ],
+      "filters": [
+        "All Franchises (-1) or fid 4770-4801"
+      ],
+      "stat_counts": {
+        "Batting": 34,
+        "Pitching": 42,
+        "Fielding": 99
+      }
+    },
+    "hall_of_fame": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/HallofFame.aspx",
+      "total_inductees": 91,
+      "induction_season_range": "15-68",
+      "filters": [
+        "Season",
+        "Position",
+        "Franchise"
+      ],
+      "sample_inductees": [
+        {
+          "name": "Chin-Hui Martin",
+          "pos": "LF",
+          "inducted_season": 15,
+          "note": "First inductee"
+        },
+        {
+          "name": "Pedro Pascual",
+          "pos": "1B",
+          "inducted_season": 17,
+          "honors": "9x All-Star, 1x HRD Champ, 7x MVP, 1x ROY, 8x Silver Slugger 1B, 4 WS Rings"
+        }
+      ]
+    },
+    "draft_history": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/DraftHistory.aspx",
+      "seasons_available": "1-68 (plus All)",
+      "columns": [
+        "Season",
+        "Round",
+        "Pick",
+        "Fran",
+        "Owner",
+        "Player",
+        "Pos",
+        "Age",
+        "Background",
+        "Contract",
+        "Bonus",
+        "Pro Yrs",
+        "ML Yrs",
+        "Cur Fran",
+        "Cur Level"
+      ]
+    },
+    "rule5_draft_history": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/Rule5DraftHistory.aspx",
+      "seasons_available": "1-68 (plus All)",
+      "columns": [
+        "Season",
+        "Round",
+        "Pick",
+        "Fran",
+        "Owner",
+        "Player",
+        "Pos",
+        "Age",
+        "Orig Fran",
+        "Pro Yrs",
+        "ML Yrs",
+        "Cur Fran"
+      ]
+    },
+    "international_signings": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/InternationalSignings.aspx",
+      "seasons_available": "1-68 (plus All)",
+      "columns": [
+        "Player",
+        "Season",
+        "Signing Date",
+        "Signing Franchise",
+        "Signing Owner",
+        "Signing Age",
+        "Pos",
+        "B",
+        "T",
+        "Bonus",
+        "Contract Type",
+        "Hometown"
+      ]
+    },
+    "trade_history": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/TradeHistory.aspx",
+      "seasons_available": "1-68 (plus All)",
+      "columns": [
+        "Season",
+        "Franchise",
+        "Owner",
+        "Cash",
+        "Player 1",
+        "Player 2",
+        "Player 3"
+      ]
+    },
+    "league_transactions": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/LeagueTransactions.aspx",
+      "seasons_available": "Current season only (no Season dropdown); Timeframe: Last 24 hours, Last week, Last month, All Season",
+      "action_types_count": 43
+    },
+    "noteworthy_games": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/NoteworthyGames.aspx",
+      "seasons_available": "Current season only (no Season dropdown, no milestone category filter)"
+    },
+    "game_highlights": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/GameHighlights.aspx",
+      "seasons_available": "Recent games only (no Season dropdown)"
+    },
+    "player_bio_popups": {
+      "ratings_url": "https://www.whatifsports.com/hbd/Pages/Popups/PlayerRatings.aspx?pid=<pid>",
+      "contracts_url": "https://www.whatifsports.com/hbd/Pages/Popups/PlayerContracts.aspx?pid=<pid>",
+      "draft_url": "https://www.whatifsports.com/hbd/Pages/Popups/PlayerDraftHistory.aspx?pid=<pid>",
+      "fields_exposed": [
+        "pid (in URL)",
+        "Age (no exact birthdate)",
+        "B/T",
+        "HT/WT",
+        "Born (city/state/country)",
+        "Pitches",
+        "Salary",
+        "Full season-by-season contract history",
+        "Full draft/scout/bonus/school/agent history"
+      ]
+    },
+    "team_statistics": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/TeamStatistics.aspx",
+      "seasons_available": "1-68 across 6 levels, Regular/Post-Season/Spring-Training, AL/NL/All, Batting/Pitching/Fielding, 8 splits"
+    },
+    "league_leaders": {
+      "url": "https://www.whatifsports.com/hbd/Pages/World/LeagueLeaders.aspx",
+      "seasons_available": "Current season only (no Season dropdown); adds STRK and L STRK columns"
+    }
+  },
+  "not_exposed_on_whatifsports": [
+    "Retired numbers page",
+    "Dedicated league rule-change / DH switch / expansion timeline page",
+    "Dedicated all-time postseason MVP or series-stats rollup page",
+    "Ballpark capacity, playing surface, elevation, or roof type",
+    "Historical League Transactions, Noteworthy Games, or League Leaders prior to current season (no Season dropdown)",
+    "Exact player birthdates (age integer only)",
+    "Historical Award Voting runners-up/shares while world is in-season (AwardVoting.aspx redirects to Default.aspx)",
+    "Dedicated franchise rename/relocation log (must be reconstructed from History.aspx via immutable fid)"
+  ]
+}

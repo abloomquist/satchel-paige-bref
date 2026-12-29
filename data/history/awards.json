@@ -1,0 +1,2299 @@
+{
+  "world": "Satchel Paige",
+  "coverage": "MVP, Cy Young, ROY: Seasons 1-67 (67/67 complete); Fireman: Season 67 ML",
+  "note": "All-Star rosters, Futures Teams, Silver Sluggers, and Gold Gloves live on PlayerAwards.aspx (S1-S68).",
+  "seasons": [
+    {
+      "season": 1,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Ryan Pittinger",
+          "team": "BUR Not Gnil Rub"
+        },
+        "NL": {
+          "player": "Juan Lee",
+          "team": "SD Means Whales Vagina"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Clarence Thomas",
+          "team": "COL Mile High __~ Club"
+        },
+        "NL": {
+          "player": "Troy Heving",
+          "team": "IA MonkeyButlers"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Julian Castillo",
+          "team": "SJ Squeegies"
+        },
+        "NL": {
+          "player": "Pedro Pascual",
+          "team": "ALB Jackalopes"
+        }
+      }
+    },
+    {
+      "season": 2,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Roger Malone",
+          "team": "COL Crew"
+        },
+        "NL": {
+          "player": "Pedro Pascual",
+          "team": "ALB Jackalopes"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Clarence Thomas",
+          "team": "BUR Not Gnil Rub"
+        },
+        "NL": {
+          "player": "Mateo Manzanillo",
+          "team": "ALB Jackalopes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Terrell Quinn",
+          "team": "MC Grimseekers"
+        },
+        "NL": {
+          "player": "Geronimo Osuna",
+          "team": "KC Bison"
+        }
+      }
+    },
+    {
+      "season": 3,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Roger Malone",
+          "team": "COL Carnivores"
+        },
+        "NL": {
+          "player": "Pedro Pascual",
+          "team": "HON Five OOOO's"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Clarence Thomas",
+          "team": "CLB Fury"
+        },
+        "NL": {
+          "player": "Jimmie Brownson",
+          "team": "PHI Phillies"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Damaso Solano",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Jimmie Brownson",
+          "team": "PHI Phillies"
+        }
+      }
+    },
+    {
+      "season": 4,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Kazuhiro Takada",
+          "team": "TEX Outlaws"
+        },
+        "NL": {
+          "player": "Pedro Pascual",
+          "team": "HON Five OOOO's"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Damaso Solano",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Jimmie Brownson",
+          "team": "PHI Phillies"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Mark Ryan",
+          "team": "SD INS"
+        },
+        "NL": {
+          "player": "Jesus Hernandez",
+          "team": "PIT Pilferers"
+        }
+      }
+    },
+    {
+      "season": 5,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Terrell Quinn",
+          "team": "MC Grimseekers"
+        },
+        "NL": {
+          "player": "Pedro Pascual",
+          "team": "ARI Awesomeness"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rob Torres",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Sherry Bottenfield",
+          "team": "ARI Awesomeness"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Kennie Jefferies",
+          "team": "COL crooks"
+        },
+        "NL": {
+          "player": "Marty Byrdak",
+          "team": "IA Ramblers"
+        }
+      }
+    },
+    {
+      "season": 6,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Terrell Quinn",
+          "team": "MC Grimseekers"
+        },
+        "NL": {
+          "player": "Ronald Lemon",
+          "team": "SAL sloth"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Damaso Solano",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Benji Armas",
+          "team": "PIT Pilferers"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Cristian Burns",
+          "team": "DUR Dogs"
+        },
+        "NL": {
+          "player": "Benji Armas",
+          "team": "PIT Pilferers"
+        }
+      }
+    },
+    {
+      "season": 7,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Frank Mays",
+          "team": "LAA Carnivores"
+        },
+        "NL": {
+          "player": "Clay Beirne",
+          "team": "CIN Reds"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Damaso Solano",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Benji Armas",
+          "team": "PIT Pilferers"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Trevor Billingsley",
+          "team": "TRE Trojans"
+        },
+        "NL": {
+          "player": "Max Carrasco",
+          "team": "OMA Marshalls"
+        }
+      }
+    },
+    {
+      "season": 8,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Frank Edwards",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Pedro Pascual",
+          "team": "PIT Pilferers"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Julian Castillo",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Benji Armas",
+          "team": "PIT Pilferers"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Bip Hooper",
+          "team": "COL crooks"
+        },
+        "NL": {
+          "player": "Harold Paquette",
+          "team": "OMA Marshalls"
+        }
+      }
+    },
+    {
+      "season": 9,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Kelly Nelson",
+          "team": "SAL Blues"
+        },
+        "NL": {
+          "player": "Pedro Pascual",
+          "team": "PIT Pilferers"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Julian Castillo",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Julio Telemaco",
+          "team": "CH2 Gray Stockings"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Vladimir Sierra",
+          "team": "COL crooks"
+        },
+        "NL": {
+          "player": "Esteban Hernandez",
+          "team": "SD Sharks"
+        }
+      }
+    },
+    {
+      "season": 10,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Homer Duffy",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Pedro Pascual",
+          "team": "PIT Pilferers"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Damaso Solano",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Jimmie Brownson",
+          "team": "PIT Pilferers"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Eugenio Estrella",
+          "team": "SAL Blues"
+        },
+        "NL": {
+          "player": "Bruce Donovan",
+          "team": "FAR Dudes"
+        }
+      }
+    },
+    {
+      "season": 11,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Kelly Nelson",
+          "team": "SAL Blues"
+        },
+        "NL": {
+          "player": "Bruce Donovan",
+          "team": "CLB Colts"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Victor Rodriguez",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Julio Telemaco",
+          "team": "CH2 Gray Stockings"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Gary Scott",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Kelvim Whang",
+          "team": "PIT Pilferers"
+        }
+      }
+    },
+    {
+      "season": 12,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Clay Beirne",
+          "team": "SCO Camels"
+        },
+        "NL": {
+          "player": "Hugh Scott",
+          "team": "MEM Mad Hatters"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Victor Delgado",
+          "team": "SAL Blues"
+        },
+        "NL": {
+          "player": "Ramon Yamamoto",
+          "team": "PIT Pilferers"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Clay Beckett",
+          "team": "MON Wandas"
+        },
+        "NL": {
+          "player": "Oswaldo Canseco",
+          "team": "CLE Lake Shores"
+        }
+      }
+    },
+    {
+      "season": 13,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Eugenio Estrella",
+          "team": "SAL Witchcraft Trials"
+        },
+        "NL": {
+          "player": "Alberto Lima",
+          "team": "MIL Titans"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Damaso Solano",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Julio Telemaco",
+          "team": "CH2 Gray Stockings"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Hector Diaz",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Maicer Almanza",
+          "team": "RIC Rebellion"
+        }
+      }
+    },
+    {
+      "season": 14,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Frank Edwards",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Russ Charleston",
+          "team": "CH2 Gray Stockings"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Damaso Solano",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Ramon Yamamoto",
+          "team": "PIT Polar Bears"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Hipolito Matos",
+          "team": "NOR Whiskey Jacks"
+        },
+        "NL": {
+          "player": "Ham Frye",
+          "team": "MIL Titans"
+        }
+      }
+    },
+    {
+      "season": 15,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Deivi Borges",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Ted Westmoreland",
+          "team": "RIC Rebellion"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Hipolito Matos",
+          "team": "NOR Whiskey Jacks"
+        },
+        "NL": {
+          "player": "Kelvim Whang",
+          "team": "PIT Polar Bears"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Davey Quixote",
+          "team": "MIN Storm"
+        },
+        "NL": {
+          "player": "Ted Westmoreland",
+          "team": "RIC Rebellion"
+        }
+      }
+    },
+    {
+      "season": 16,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Bruce Donovan",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Oswaldo Canseco",
+          "team": "CLE Lake Shores"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Hipolito Matos",
+          "team": "NOR Whiskey Jacks"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Quilvio Lee",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      }
+    },
+    {
+      "season": 17,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Bruce Donovan",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Randall Bryant",
+          "team": "CLE Lake Shores"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Phil Leonard",
+          "team": "NOR Whiskey Jacks"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Al Francisco",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Luke Randall",
+          "team": "IA Badgers"
+        }
+      }
+    },
+    {
+      "season": 18,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Orber Martin",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Jeremi Henry",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Hipolito Matos",
+          "team": "NOR Whiskey Jacks"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Julio Mercado",
+          "team": "CHA Dukies"
+        },
+        "NL": {
+          "player": "Victor Moreno",
+          "team": "SD Wiley Coyotes"
+        }
+      }
+    },
+    {
+      "season": 19,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Aurelio Diaz",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Tim Lowe",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Quilvio Lee",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "A.J. Cone",
+          "team": "KC Krazies"
+        },
+        "NL": {
+          "player": "Paul Cairncross",
+          "team": "ARI Diamondbacks"
+        }
+      }
+    },
+    {
+      "season": 20,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Maicer Almanza",
+          "team": "NOR Whiskey Jacks"
+        },
+        "NL": {
+          "player": "Ted Westmoreland",
+          "team": "RIC Rebellion"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Quilvio Lee",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Alving Aramboles",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Abraham Walker",
+          "team": "VC Tragedy Twins"
+        }
+      }
+    },
+    {
+      "season": 21,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "A.J. Cone",
+          "team": "KC Krazies"
+        },
+        "NL": {
+          "player": "Ted Westmoreland",
+          "team": "RIC Rebellion"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Quilvio Lee",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Hipolito Matos",
+          "team": "IA Badgers"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Ronnie Hurst",
+          "team": "HOU Buushwackerz"
+        },
+        "NL": {
+          "player": "Buddy Burke",
+          "team": "MON Robinsons"
+        }
+      }
+    },
+    {
+      "season": 22,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Maicer Almanza",
+          "team": "SCO Camels"
+        },
+        "NL": {
+          "player": "Jeremi Henry",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Phil Leonard",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Dustan Bailey",
+          "team": "MTY Gringos"
+        },
+        "NL": {
+          "player": "Aneury Saenz",
+          "team": "VC Tragedy Twins"
+        }
+      }
+    },
+    {
+      "season": 23,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Junior Chang",
+          "team": "KC T-Bones"
+        },
+        "NL": {
+          "player": "J.P. Romano",
+          "team": "LR Mockingbirds"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Quilvio Lee",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Koyie Riggs",
+          "team": "MTY Gringos"
+        },
+        "NL": {
+          "player": "Enos Hayes",
+          "team": "OAK Athletics"
+        }
+      }
+    },
+    {
+      "season": 24,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Dustan Bailey",
+          "team": "MTY Gringos"
+        },
+        "NL": {
+          "player": "Vernon Roberts",
+          "team": "WAS Generals"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Quilvio Lee",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Maicer Aguilar",
+          "team": "LAA Pepper Pickers"
+        },
+        "NL": {
+          "player": "Herb Bauer",
+          "team": "DUR Swamp Hogs"
+        }
+      }
+    },
+    {
+      "season": 25,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "A.J. Cone",
+          "team": "KC T-Bones"
+        },
+        "NL": {
+          "player": "Julian Arencibia",
+          "team": "WAS Generals"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Phil Leonard",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Marvin Shannon",
+          "team": "MTY Gringos"
+        },
+        "NL": {
+          "player": "Lariel Martin",
+          "team": "MIL Bears"
+        }
+      }
+    },
+    {
+      "season": 26,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Junior Chang",
+          "team": "KC T-Bones"
+        },
+        "NL": {
+          "player": "Karim Cornejo",
+          "team": "PIT Marauders"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Thurman Olerud",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Takashi Cheung",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Julio Mercedes",
+          "team": "TB Bandits"
+        }
+      }
+    },
+    {
+      "season": 27,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Marvin Shannon",
+          "team": "MTY Gringos"
+        },
+        "NL": {
+          "player": "Howie Becker",
+          "team": "MIL Boys of Summer"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Phil Leonard",
+          "team": "STL Redbirds"
+        },
+        "NL": {
+          "player": "Pepe Sosa",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Rich Miclat",
+          "team": "SWB Wild"
+        },
+        "NL": {
+          "player": "Jolbert Martinez",
+          "team": "LR Mockingbirds"
+        }
+      }
+    },
+    {
+      "season": 28,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Junior Chang",
+          "team": "KC Mucklucks"
+        },
+        "NL": {
+          "player": "J.P. Romano",
+          "team": "LR Mockingbirds"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Willie Fernandez",
+          "team": "HOU Buushwackerz"
+        },
+        "NL": {
+          "player": "Pedro Castillo",
+          "team": "LR Mockingbirds"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Ozzie Sano",
+          "team": "SWB Wild"
+        },
+        "NL": {
+          "player": "Tom Redding",
+          "team": "LR Mockingbirds"
+        }
+      }
+    },
+    {
+      "season": 29,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Junior Chang",
+          "team": "KC Mucklucks"
+        },
+        "NL": {
+          "player": "Tony Escobar",
+          "team": "WAS Generals"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Phil Leonard",
+          "team": "STL Apex Predators"
+        },
+        "NL": {
+          "player": "Tommy Berg",
+          "team": "MIL Boys of Summer"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Allen Dobson",
+          "team": "SCO Camels"
+        },
+        "NL": {
+          "player": "Tony Escobar",
+          "team": "WAS Generals"
+        }
+      }
+    },
+    {
+      "season": 30,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Marvin Shannon",
+          "team": "MTY Gringos"
+        },
+        "NL": {
+          "player": "Greg Faulk",
+          "team": "PIT Marauders"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Enos Hayes",
+          "team": "MTY Gringos"
+        },
+        "NL": {
+          "player": "Andrew Sadler",
+          "team": "MIL Boys of Summer"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Denny Berry",
+          "team": "SAL Blues"
+        },
+        "NL": {
+          "player": "Arthur Leonard",
+          "team": "PIT Marauders"
+        }
+      }
+    },
+    {
+      "season": 31,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Allen Dobson",
+          "team": "SCO Camels"
+        },
+        "NL": {
+          "player": "Karim Cornejo",
+          "team": "PIT Marauders"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Wally Douglass",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Tommy Berg",
+          "team": "MIL Juneaus"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Jose Servet",
+          "team": "AUS Dream Crushers"
+        },
+        "NL": {
+          "player": "Jumbo Long",
+          "team": "VC Tragedy Twins"
+        }
+      }
+    },
+    {
+      "season": 32,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Eric Farrell",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "A.J. Kent",
+          "team": "MIL Juneaus"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Benny Reynoso",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Jimmy Donald",
+          "team": "MIL Juneaus"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Billy Acosta",
+          "team": "MNT Master Batters"
+        },
+        "NL": {
+          "player": "Reggie Stokes",
+          "team": "TB Bandits"
+        }
+      }
+    },
+    {
+      "season": 33,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Takashi Cheung",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "A.J. Kent",
+          "team": "NY2 Metropolitans"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Dante Kobayashi",
+          "team": "PHI Stomp"
+        },
+        "NL": {
+          "player": "Brandon Blankenship",
+          "team": "RIC Spiders"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Alfonso Alburquerque",
+          "team": "HEL Big Sky"
+        },
+        "NL": {
+          "player": "Tatsuya Lee",
+          "team": "TB Bandits"
+        }
+      }
+    },
+    {
+      "season": 34,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Allen Dobson",
+          "team": "OMA Steaks"
+        },
+        "NL": {
+          "player": "A.J. Kent",
+          "team": "CH1 Shoulders"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Brent Holden",
+          "team": "TUC Camels"
+        },
+        "NL": {
+          "player": "Frank Durbin",
+          "team": "MON Rockets"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Royce Beckham",
+          "team": "ROC Blisters"
+        },
+        "NL": {
+          "player": "Sherman Allen",
+          "team": "ATL Soda Poppers"
+        }
+      }
+    },
+    {
+      "season": 35,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Karim Cornejo",
+          "team": "BUR Lake Monsters"
+        },
+        "NL": {
+          "player": "A.J. Kent",
+          "team": "CH1 Shoulders"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Royce Beckham",
+          "team": "BUR Lake Monsters"
+        },
+        "NL": {
+          "player": "Glen O'Brien",
+          "team": "MON Rockets"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Ozzie Anderson",
+          "team": "HAR Whaler$"
+        },
+        "NL": {
+          "player": "Mark Suh",
+          "team": "LA Beernuts"
+        }
+      }
+    },
+    {
+      "season": 36,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Anthony Mercedes",
+          "team": "TUC Camels"
+        },
+        "NL": {
+          "player": "Eduardo Burgos",
+          "team": "TB Bandits"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Royce Beckham",
+          "team": "BUR Lake Monsters"
+        },
+        "NL": {
+          "player": "Frank Durbin",
+          "team": "MON Rockets"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Juan Margot",
+          "team": "NO RainMakers"
+        },
+        "NL": {
+          "player": "Bennie Singleton",
+          "team": "SXF Coyotes"
+        }
+      }
+    },
+    {
+      "season": 37,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Barry Lord",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Milt Valentine",
+          "team": "CH1 Chickpeas"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Victor De La Vega",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Brian Musick",
+          "team": "CHR Chew"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Curt Banks",
+          "team": "OK Ranchers"
+        },
+        "NL": {
+          "player": "Irving Cruz",
+          "team": "CHR Chew"
+        }
+      }
+    },
+    {
+      "season": 38,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Anthony Mercedes",
+          "team": "TUC Camels"
+        },
+        "NL": {
+          "player": "Milt Valentine",
+          "team": "CH1 Chickpeas"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Kentrail King",
+          "team": "NO RainMakers"
+        },
+        "NL": {
+          "player": "Brian Musick",
+          "team": "AUS Popsicles"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Nathan Banwart",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Yasmany Estrada",
+          "team": "ATL Soda Poppers"
+        }
+      }
+    },
+    {
+      "season": 39,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Arthur Leonard",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Milt Valentine",
+          "team": "CH1 Chickpeas"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Horace Cooper",
+          "team": "SYR New Yorkers"
+        },
+        "NL": {
+          "player": "Sherman Allen",
+          "team": "ATL Soda Poppers"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Akinori Cheng",
+          "team": "SEA Pilots"
+        },
+        "NL": {
+          "player": "Jeremi Becker",
+          "team": "ATL Soda Poppers"
+        }
+      }
+    },
+    {
+      "season": 40,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Anthony Mercedes",
+          "team": "TUC Camels"
+        },
+        "NL": {
+          "player": "Eduardo Burgos",
+          "team": "TB Bandits"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Felix Nakano",
+          "team": "SEA Pilots"
+        },
+        "NL": {
+          "player": "Tatsuya Lee",
+          "team": "TB Bandits"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Freeman Wagner",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Torey Telis",
+          "team": "VC Tragedy Twins"
+        }
+      }
+    },
+    {
+      "season": 41,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Trevor Pedersen",
+          "team": "CLE Blues"
+        },
+        "NL": {
+          "player": "Rickey Mulder",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Felix Nakano",
+          "team": "SEA Pilots"
+        },
+        "NL": {
+          "player": "Royce Beckham",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Dennis Chiba",
+          "team": "LR Rockers"
+        },
+        "NL": {
+          "player": "Amos Brothers",
+          "team": "MC Migrant Caravan"
+        }
+      }
+    },
+    {
+      "season": 42,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Chad Davenport",
+          "team": "CLE Blues"
+        },
+        "NL": {
+          "player": "Milt Valentine",
+          "team": "CH1 Chickpeas"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Charlie Holmes",
+          "team": "CHA Carolina Cougars"
+        },
+        "NL": {
+          "player": "Royce Beckham",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Alex Sanchez",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Ron Morgan",
+          "team": "SD Wiley Coyotes"
+        }
+      }
+    },
+    {
+      "season": 43,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Anthony Mercedes",
+          "team": "TUC Camels"
+        },
+        "NL": {
+          "player": "Nathan Puckett",
+          "team": "NOR Tars"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Mariano Maduro",
+          "team": "SEA Pilots"
+        },
+        "NL": {
+          "player": "Royce Beckham",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Shairon Adams",
+          "team": "PHI Illadelphs"
+        },
+        "NL": {
+          "player": "Wolf Ramsey",
+          "team": "CIN Blades"
+        }
+      }
+    },
+    {
+      "season": 44,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Herb Gardner",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Marvin Buhner",
+          "team": "ATL Soda Poppers"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Charlie Holmes",
+          "team": "CHA Carolina Cougars"
+        },
+        "NL": {
+          "player": "Wolf Ramsey",
+          "team": "CIN Blades"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "David Cervelli",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Ken Wallace",
+          "team": "RIC Spiders"
+        }
+      }
+    },
+    {
+      "season": 45,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Virgil Tavarez",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Amos Brothers",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Charlie Holmes",
+          "team": "CHA Carolina Cougars"
+        },
+        "NL": {
+          "player": "Royce Beckham",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Elvis Grebeck",
+          "team": "PHI Illadelphs"
+        },
+        "NL": {
+          "player": "Eugene Stahl",
+          "team": "MON Rockets"
+        }
+      }
+    },
+    {
+      "season": 46,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Akinori Cheng",
+          "team": "SCZ Sand Gnats"
+        },
+        "NL": {
+          "player": "Kevin Cho",
+          "team": "AUS Powers"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Charlie Holmes",
+          "team": "CHA Carolina Cougars"
+        },
+        "NL": {
+          "player": "Royce Beckham",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Vasco Rodriguez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Deven Cisnero",
+          "team": "WAS Dukes"
+        }
+      }
+    },
+    {
+      "season": 47,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Gus Nishioka",
+          "team": "LR Rockers"
+        },
+        "NL": {
+          "player": "Marvin Buhner",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rigo Mendez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Royce Beckham",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Gorkys Arenado",
+          "team": "LR Rockers"
+        },
+        "NL": {
+          "player": "Heinie Rodon",
+          "team": "BOS Red Sox"
+        }
+      }
+    },
+    {
+      "season": 48,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Virgil Tavarez",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Elian Molina",
+          "team": "VC Tragedy Twins"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Ronn Hill",
+          "team": "PHI Illadelphs"
+        },
+        "NL": {
+          "player": "Koyie Halama",
+          "team": "WIC Cattle Guards"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Frankie Patrick",
+          "team": "NO RainMakers"
+        },
+        "NL": {
+          "player": "Fausto Hernandez",
+          "team": "ATL Soda Poppers"
+        }
+      }
+    },
+    {
+      "season": 49,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Virgil Tavarez",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Benji Rakers",
+          "team": "LAA Bash Brothers"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rigo Mendez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Manuel Gonzales",
+          "team": "ARI Diamondbacks"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Anthony Schneider",
+          "team": "MAD Shoguns of Harlem"
+        },
+        "NL": {
+          "player": "Tim Taft",
+          "team": "ATL Soda Poppers"
+        }
+      }
+    },
+    {
+      "season": 50,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Elvis Grebeck",
+          "team": "TRE Tribe"
+        },
+        "NL": {
+          "player": "Hipolito Bautista",
+          "team": "CIN Blades"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rigo Mendez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Alvin Skinner",
+          "team": "CIN Blades"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Kenley Valentin",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Benny Cortez",
+          "team": "CLE Cattle Prods"
+        }
+      }
+    },
+    {
+      "season": 51,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Turner Hanrahan",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Tim Taft",
+          "team": "ATL Soda Poppers"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rigo Mendez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Neil Varner",
+          "team": "HOU , we have a problem."
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Mike Huff",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Esteban Perez",
+          "team": "WIC Hoppers"
+        }
+      }
+    },
+    {
+      "season": 52,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Elvis Grebeck",
+          "team": "TRE Tribe"
+        },
+        "NL": {
+          "player": "Tim Taft",
+          "team": "ATL Soda Poppers"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Charlie Holmes",
+          "team": "CHA Carolina Cougars"
+        },
+        "NL": {
+          "player": "Ross Flood",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Jhoulys Tovar",
+          "team": "TEX Ft. Worth Rattlers"
+        },
+        "NL": {
+          "player": "Del Ibanez",
+          "team": "SD Wiley Coyotes"
+        }
+      }
+    },
+    {
+      "season": 53,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Turner Hanrahan",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Rio Polanco",
+          "team": "MON Rockets"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rigo Mendez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Wolf Ramsey",
+          "team": "CIN Blades"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Garabez Decker",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Yan Pelaez",
+          "team": "MC Migrant Caravan"
+        }
+      }
+    },
+    {
+      "season": 54,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Virgil Tavarez",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Nefi Feliz",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rigo Mendez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Wilton Wheeler",
+          "team": "DET Lazy Susans"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Hugh Montague",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Tony Cervantes",
+          "team": "MC Migrant Caravan"
+        }
+      }
+    },
+    {
+      "season": 55,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Virgil Tavarez",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Esteban Perez",
+          "team": "DOV Thunder Droids"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Enny Lee",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "D'Angelo Candelaria",
+          "team": "SD Wiley Coyotes"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Birdie Walker",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Kiki Viriato",
+          "team": "MC Migrant Caravan"
+        }
+      }
+    },
+    {
+      "season": 56,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Virgil Tavarez",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Yan Pelaez",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rigo Mendez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Shane Dawkins",
+          "team": "HOU Squeeze"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Erv Crockett",
+          "team": "MAD Square Garden"
+        },
+        "NL": {
+          "player": "Alan Charles",
+          "team": "MC Migrant Caravan"
+        }
+      }
+    },
+    {
+      "season": 57,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Virgil Tavarez",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Frank Nakamura",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rigo Mendez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Bill Shouse",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Addison Severino",
+          "team": "BOI Blue Hawks"
+        },
+        "NL": {
+          "player": "Peter Burns",
+          "team": "CH1 Engineers"
+        }
+      }
+    },
+    {
+      "season": 58,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Kenley Valentin",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Erubiel Acosta",
+          "team": "HOU Squeeze"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Livan Rivas",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Alex Cortez",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Scooter Lohse",
+          "team": "TEX Ft. Worth Rattlers"
+        },
+        "NL": {
+          "player": "Edgar Flores",
+          "team": "MC Migrant Caravan"
+        }
+      }
+    },
+    {
+      "season": 59,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Kenley Valentin",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Edgar Flores",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Rigo Mendez",
+          "team": "SJU Cangrejeros"
+        },
+        "NL": {
+          "player": "Peter Burns",
+          "team": "CH1 Engineers"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Alex Adames",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Enny Castillo",
+          "team": "NOR Tars"
+        }
+      }
+    },
+    {
+      "season": 60,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Rio Polanco",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Hades Meusel",
+          "team": "MON Makeovers"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Birdie Walker",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Alex Cortez",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Miguel Jacquez",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Brad Kennedy",
+          "team": "MC Migrant Caravan"
+        }
+      }
+    },
+    {
+      "season": 61,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Rio Polanco",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Erubiel Acosta",
+          "team": "HOU Squeeze"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Birdie Walker",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Shane Dawkins",
+          "team": "HOU Squeeze"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Deivi Guerrero",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Corky Taylor",
+          "team": "CHA FC Dinamo"
+        }
+      }
+    },
+    {
+      "season": 62,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Bey Lowe",
+          "team": "AUS 00's"
+        },
+        "NL": {
+          "player": "Corky Taylor",
+          "team": "CHA FC Dinamo"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Birdie Walker",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Rigo Mendez",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Russell Vitters",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Zachrey Gowens",
+          "team": "NOR Tars"
+        }
+      }
+    },
+    {
+      "season": 63,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Garabez Decker",
+          "team": "COL Mountaineers"
+        },
+        "NL": {
+          "player": "Edgar Flores",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "James Tomberlin",
+          "team": "BOS Bravehearts"
+        },
+        "NL": {
+          "player": "Rigo Mendez",
+          "team": "MC Migrant Caravan"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "James Tomberlin",
+          "team": "BOS Bravehearts"
+        },
+        "NL": {
+          "player": "Lenny Bergen",
+          "team": "CHA FC Dinamo"
+        }
+      }
+    },
+    {
+      "season": 64,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Bey Lowe",
+          "team": "AUS 00's"
+        },
+        "NL": {
+          "player": "Corky Taylor",
+          "team": "TB Devil-Rays"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Birdie Walker",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Shane Dawkins",
+          "team": "ELP Border Wall"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Clyde Hogan",
+          "team": "BOS Bravehearts"
+        },
+        "NL": {
+          "player": "Phillippe Lindsey",
+          "team": "AUG A's"
+        }
+      }
+    },
+    {
+      "season": 65,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Miguel Jacquez",
+          "team": "BAL Revolution"
+        },
+        "NL": {
+          "player": "Zachrey Gowens",
+          "team": "NOR Tars"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Birdie Walker",
+          "team": "KC Kings"
+        },
+        "NL": {
+          "player": "Shane Dawkins",
+          "team": "ELP Border Wall"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Russell O'Connor",
+          "team": "HAR Heartland"
+        },
+        "NL": {
+          "player": "Hideo Nakajima",
+          "team": "MC Migrant Caravan"
+        }
+      }
+    },
+    {
+      "season": 66,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Trenidad Perez",
+          "team": "NY1 Slice"
+        },
+        "NL": {
+          "player": "Corky Taylor",
+          "team": "PIT Crawfords"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Peter Burns",
+          "team": "TAC Triceratops"
+        },
+        "NL": {
+          "player": "Shane Dawkins",
+          "team": "ELP Border Wall"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Tomas Vega",
+          "team": "NY1 Slice"
+        },
+        "NL": {
+          "player": "Engel Paniagua",
+          "team": "BUF Wings"
+        }
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "mvp": {
+        "AL": {
+          "player": "Hector Portillo",
+          "team": "TEX Ft. Worth Rattlers"
+        },
+        "NL": {
+          "player": "Naoto Xaio",
+          "team": "BUF Wings"
+        }
+      },
+      "cy_young": {
+        "AL": {
+          "player": "Peter Burns",
+          "team": "TAC Triceratops"
+        },
+        "NL": {
+          "player": "Valerio Seanez",
+          "team": "ELP Border Wall"
+        }
+      },
+      "roy": {
+        "AL": {
+          "player": "Al Tavarez",
+          "team": "SCZ Sand Gnats"
+        },
+        "NL": {
+          "player": "Enrique Urias",
+          "team": "ATL Soda Poppers"
+        }
+      },
+      "fireman": {
+        "AL": {
+          "player": "Yohan Bournigal",
+          "team": "Cangrejeros",
+          "owner": "Knudervalve",
+          "fid": 4780
+        },
+        "NL": {
+          "player": "Adys Owen",
+          "team": "Soda Poppers",
+          "owner": "woodseal",
+          "fid": 4791
+        }
+      }
+    }
+  ]
+}

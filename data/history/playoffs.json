@@ -1,0 +1,1005 @@
+{
+  "world": "Satchel Paige",
+  "source_url": "https://www.whatifsports.com/hbd/Pages/World/Standings_Playoffs.aspx",
+  "coverage": {
+    "full_bracket_extracted_seasons": [
+      67
+    ],
+    "world_series_matchups_extracted_seasons": "1-67 (67/67)",
+    "site_available_seasons": "1-68 across 6 levels (ML, AAA, AA, High A, Low A, Rookie)",
+    "not_exposed_on_site": [
+      "dedicated postseason MVP",
+      "all-time series stats rollup page"
+    ]
+  },
+  "season_67_ml_bracket": {
+    "AL": {
+      "play_in": [
+        {
+          "winner": "Santa Cruz Sand Gnats",
+          "winner_fid": 4783,
+          "winner_owner": "nycguy11",
+          "winner_wl": "89-73",
+          "loser": "Hartford Heartland",
+          "loser_fid": 4773,
+          "loser_owner": "finsrcool",
+          "loser_wl": "85-77",
+          "series_score": "3-2"
+        },
+        {
+          "winner": "San Antonio Banderas",
+          "winner_fid": 4775,
+          "winner_owner": "dlaflamme",
+          "winner_wl": "94-68",
+          "loser": "Austin 00's",
+          "loser_fid": 4774,
+          "loser_owner": "mikeg740",
+          "loser_wl": "88-74",
+          "series_score": "3-2"
+        }
+      ],
+      "alds": [
+        {
+          "winner": "Santa Cruz Sand Gnats",
+          "winner_fid": 4783,
+          "loser": "Tacoma Triceratops",
+          "loser_fid": 4785,
+          "loser_owner": "tlobraco",
+          "loser_wl": "115-47",
+          "series_score": "3-2"
+        },
+        {
+          "winner": "San Antonio Banderas",
+          "winner_fid": 4775,
+          "loser": "San Juan Cangrejeros",
+          "loser_fid": 4780,
+          "loser_owner": "Knudervalve",
+          "loser_wl": "106-56",
+          "series_score": "3-0"
+        }
+      ],
+      "alcs": {
+        "winner": "Santa Cruz Sand Gnats",
+        "winner_fid": 4783,
+        "loser": "San Antonio Banderas",
+        "loser_fid": 4775,
+        "series_score": "4-1"
+      }
+    },
+    "NL": {
+      "play_in": [
+        {
+          "winner": "El Paso Border Wall",
+          "winner_fid": 4793,
+          "winner_owner": "goldglove69",
+          "winner_wl": "99-63",
+          "loser": "Pittsburgh Crawfords",
+          "loser_fid": 4797,
+          "loser_owner": "dfdarby",
+          "loser_wl": "83-79",
+          "series_score": "3-1"
+        },
+        {
+          "winner": "Buffalo Wings",
+          "winner_fid": 4787,
+          "winner_owner": "yanks21",
+          "winner_wl": "92-70",
+          "loser": "Montgomery Crackers",
+          "loser_fid": 4792,
+          "loser_owner": "donbrenner56",
+          "loser_wl": "98-64",
+          "series_score": "3-0"
+        }
+      ],
+      "nlds": [
+        {
+          "winner": "El Paso Border Wall",
+          "winner_fid": 4793,
+          "loser": "Atlanta Soda Poppers",
+          "loser_fid": 4791,
+          "loser_owner": "woodseal",
+          "loser_wl": "106-56",
+          "series_score": "3-0"
+        },
+        {
+          "winner": "Buffalo Wings",
+          "winner_fid": 4787,
+          "loser": "Vancouver Tragedy Twins",
+          "loser_fid": 4799,
+          "loser_owner": "tragedy",
+          "loser_wl": "97-65",
+          "series_score": "3-2"
+        }
+      ],
+      "nlcs": {
+        "winner": "El Paso Border Wall",
+        "winner_fid": 4793,
+        "loser": "Buffalo Wings",
+        "loser_fid": 4787,
+        "series_score": "4-3"
+      }
+    },
+    "world_series": {
+      "winner": "El Paso Border Wall",
+      "winner_fid": 4793,
+      "winner_lg": "NL",
+      "loser": "Santa Cruz Sand Gnats",
+      "loser_fid": 4783,
+      "loser_lg": "AL",
+      "series_score": "4-3"
+    }
+  },
+  "world_series_history_s1_s67": [
+    {
+      "season": 1,
+      "champion": {
+        "lg": "AL",
+        "name": "Burlington Not Gnil Rub",
+        "fid": 4773
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Albuquerque Jackalopes",
+        "fid": 4800
+      }
+    },
+    {
+      "season": 2,
+      "champion": {
+        "lg": "AL",
+        "name": "Chicago Cubbies",
+        "fid": 4770
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Salem sloth",
+        "fid": 4799
+      }
+    },
+    {
+      "season": 3,
+      "champion": {
+        "lg": "AL",
+        "name": "Columbus Fury",
+        "fid": 4773
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Honolulu Five OOOO's",
+        "fid": 4800
+      }
+    },
+    {
+      "season": 4,
+      "champion": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Philadelphia Phillies",
+        "fid": 4796
+      }
+    },
+    {
+      "season": 5,
+      "champion": {
+        "lg": "AL",
+        "name": "Chicago Stugots",
+        "fid": 4770
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Salem sloth",
+        "fid": 4799
+      }
+    },
+    {
+      "season": 6,
+      "champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      }
+    },
+    {
+      "season": 7,
+      "champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Trenton Trojans",
+        "fid": 4773
+      }
+    },
+    {
+      "season": 8,
+      "champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      }
+    },
+    {
+      "season": 9,
+      "champion": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Kansas City O-Qua Tangin Wann",
+        "fid": 4793
+      }
+    },
+    {
+      "season": 10,
+      "champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Memphis Mad Hatters",
+        "fid": 4793
+      }
+    },
+    {
+      "season": 11,
+      "champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      }
+    },
+    {
+      "season": 12,
+      "champion": {
+        "lg": "NL",
+        "name": "Milwaukee Titans",
+        "fid": 4787
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      }
+    },
+    {
+      "season": 13,
+      "champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Polar Bears",
+        "fid": 4795
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Anaheim Hitmen",
+        "fid": 4783
+      }
+    },
+    {
+      "season": 14,
+      "champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Chicago Gray Stockings",
+        "fid": 4794
+      }
+    },
+    {
+      "season": 15,
+      "champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Chicago Gray Stockings",
+        "fid": 4794
+      }
+    },
+    {
+      "season": 16,
+      "champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Milwaukee Titans",
+        "fid": 4787
+      }
+    },
+    {
+      "season": 17,
+      "champion": {
+        "lg": "NL",
+        "name": "Milwaukee Titans",
+        "fid": 4787
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      }
+    },
+    {
+      "season": 18,
+      "champion": {
+        "lg": "NL",
+        "name": "Vancouver Tragedy Twins",
+        "fid": 4799
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Honolulu Rainbow Warriors",
+        "fid": 4785
+      }
+    },
+    {
+      "season": 19,
+      "champion": {
+        "lg": "NL",
+        "name": "Richmond Rebellion",
+        "fid": 4790
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      }
+    },
+    {
+      "season": 20,
+      "champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Vancouver Tragedy Twins",
+        "fid": 4799
+      }
+    },
+    {
+      "season": 21,
+      "champion": {
+        "lg": "NL",
+        "name": "Chicago Gray Stockings",
+        "fid": 4794
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      }
+    },
+    {
+      "season": 22,
+      "champion": {
+        "lg": "AL",
+        "name": "New Orleans Jazz",
+        "fid": 4777
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      }
+    },
+    {
+      "season": 23,
+      "champion": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      }
+    },
+    {
+      "season": 24,
+      "champion": {
+        "lg": "AL",
+        "name": "Scottsdale Camels",
+        "fid": 4782
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Iowa City Badgers",
+        "fid": 4786
+      }
+    },
+    {
+      "season": 25,
+      "champion": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      }
+    },
+    {
+      "season": 26,
+      "champion": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      }
+    },
+    {
+      "season": 27,
+      "champion": {
+        "lg": "AL",
+        "name": "Monterrey Gringos",
+        "fid": 4776
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      }
+    },
+    {
+      "season": 28,
+      "champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Milwaukee Boys of Summer",
+        "fid": 4787
+      }
+    },
+    {
+      "season": 29,
+      "champion": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      }
+    },
+    {
+      "season": 30,
+      "champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Milwaukee Boys of Summer",
+        "fid": 4787
+      }
+    },
+    {
+      "season": 31,
+      "champion": {
+        "lg": "NL",
+        "name": "Milwaukee Juneaus",
+        "fid": 4787
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Montgomery Master Batters",
+        "fid": 4776
+      }
+    },
+    {
+      "season": 32,
+      "champion": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Milwaukee Juneaus",
+        "fid": 4787
+      }
+    },
+    {
+      "season": 33,
+      "champion": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      }
+    },
+    {
+      "season": 34,
+      "champion": {
+        "lg": "NL",
+        "name": "Washington D.C. Generals",
+        "fid": 4797
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Hartford Whaler$",
+        "fid": 4773
+      }
+    },
+    {
+      "season": 35,
+      "champion": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      }
+    },
+    {
+      "season": 36,
+      "champion": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Madison Bumgarners",
+        "fid": 4770
+      }
+    },
+    {
+      "season": 37,
+      "champion": {
+        "lg": "NL",
+        "name": "Chicago Chickpeas",
+        "fid": 4786
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Hartford Whaler$",
+        "fid": 4773
+      }
+    },
+    {
+      "season": 38,
+      "champion": {
+        "lg": "AL",
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      }
+    },
+    {
+      "season": 39,
+      "champion": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      }
+    },
+    {
+      "season": 40,
+      "champion": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      }
+    },
+    {
+      "season": 41,
+      "champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      }
+    },
+    {
+      "season": 42,
+      "champion": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      }
+    },
+    {
+      "season": 43,
+      "champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      }
+    },
+    {
+      "season": 44,
+      "champion": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      }
+    },
+    {
+      "season": 45,
+      "champion": {
+        "lg": "AL",
+        "name": "New York Utleys",
+        "fid": 4772
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      }
+    },
+    {
+      "season": 46,
+      "champion": {
+        "lg": "AL",
+        "name": "New York Utleys",
+        "fid": 4772
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      }
+    },
+    {
+      "season": 47,
+      "champion": {
+        "lg": "NL",
+        "name": "Vancouver Tragedy Twins",
+        "fid": 4799
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "New York Utleys",
+        "fid": 4772
+      }
+    },
+    {
+      "season": 48,
+      "champion": {
+        "lg": "AL",
+        "name": "Philadelphia Illadelphs",
+        "fid": 4779
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Cincinnati Blades",
+        "fid": 4787
+      }
+    },
+    {
+      "season": 49,
+      "champion": {
+        "lg": "AL",
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Cincinnati Blades",
+        "fid": 4787
+      }
+    },
+    {
+      "season": 50,
+      "champion": {
+        "lg": "AL",
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      }
+    },
+    {
+      "season": 51,
+      "champion": {
+        "lg": "AL",
+        "name": "Trenton Tribe",
+        "fid": 4779
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Cleveland Cattle Prods",
+        "fid": 4797
+      }
+    },
+    {
+      "season": 52,
+      "champion": {
+        "lg": "AL",
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Cincinnati Blades",
+        "fid": 4787
+      }
+    },
+    {
+      "season": 53,
+      "champion": {
+        "lg": "NL",
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      }
+    },
+    {
+      "season": 54,
+      "champion": {
+        "lg": "AL",
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Detroit Lazy Susans",
+        "fid": 4788
+      }
+    },
+    {
+      "season": 55,
+      "champion": {
+        "lg": "AL",
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      }
+    },
+    {
+      "season": 56,
+      "champion": {
+        "lg": "AL",
+        "name": "Syracuse Salt",
+        "fid": 4770
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      }
+    },
+    {
+      "season": 57,
+      "champion": {
+        "lg": "NL",
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      }
+    },
+    {
+      "season": 58,
+      "champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Kansas City Kings",
+        "fid": 4778
+      }
+    },
+    {
+      "season": 59,
+      "champion": {
+        "lg": "NL",
+        "name": "Detroit Lazy Susans",
+        "fid": 4788
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Kansas City Kings",
+        "fid": 4778
+      }
+    },
+    {
+      "season": 60,
+      "champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Tacoma Triceratops",
+        "fid": 4785
+      }
+    },
+    {
+      "season": 61,
+      "champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Austin 00's",
+        "fid": 4774
+      }
+    },
+    {
+      "season": 62,
+      "champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Hartford Heartland",
+        "fid": 4773
+      }
+    },
+    {
+      "season": 63,
+      "champion": {
+        "lg": "NL",
+        "name": "El Paso Border Wall",
+        "fid": 4793
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Austin 00's",
+        "fid": 4774
+      }
+    },
+    {
+      "season": 64,
+      "champion": {
+        "lg": "AL",
+        "name": "Austin 00's",
+        "fid": 4774
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      }
+    },
+    {
+      "season": 65,
+      "champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Austin 00's",
+        "fid": 4774
+      }
+    },
+    {
+      "season": 66,
+      "champion": {
+        "lg": "AL",
+        "name": "San Antonio Banderas",
+        "fid": 4775
+      },
+      "runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      }
+    },
+    {
+      "season": 67,
+      "champion": {
+        "lg": "NL",
+        "name": "El Paso Border Wall",
+        "fid": 4793
+      },
+      "runner_up": {
+        "lg": "AL",
+        "name": "Santa Cruz Sand Gnats",
+        "fid": 4783
+      }
+    }
+  ]
+}

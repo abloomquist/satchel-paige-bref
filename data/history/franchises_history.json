@@ -1,0 +1,1698 @@
+{
+  "world": "Satchel Paige",
+  "coverage": "32/32 franchises (fid 4770-4801) with S67 standings, S67 ballpark, S1-S67 WS rollups, and Almanac historical names",
+  "franchises": [
+    {
+      "fid": 4770,
+      "current_name_s68": "Syracuse Salt",
+      "abbr_s68": "SYR",
+      "lg": "AL",
+      "div": "North",
+      "s67_name": "Syracuse Salt",
+      "s67_owner": "emorust",
+      "s67_record": "63-99",
+      "s67_pct": 0.389,
+      "s67_rs": 681,
+      "s67_ra": 833,
+      "s67_run_diff": -152,
+      "s67_ballpark": "NBT Bank Stadium",
+      "world_series_s1_s67": {
+        "titles": 3,
+        "losses": 1,
+        "appearances": 4,
+        "title_seasons": [
+          2,
+          5,
+          56
+        ],
+        "pennant_seasons": [
+          2,
+          5,
+          36,
+          56
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 2,
+          "name": "Chicago Cubbies",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 5,
+          "name": "Chicago Stugots",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 36,
+          "name": "Madison Bumgarners",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 56,
+          "name": "Syracuse Salt",
+          "source": "AL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4771,
+      "current_name_s68": "New York Slice",
+      "abbr_s68": "NY1",
+      "lg": "AL",
+      "div": "North",
+      "s67_name": "New York Slice",
+      "s67_owner": "stephennesbi",
+      "s67_record": "82-80",
+      "s67_pct": 0.506,
+      "s67_rs": 907,
+      "s67_ra": 782,
+      "s67_run_diff": 125,
+      "s67_ballpark": "Yankee Stadium",
+      "world_series_s1_s67": {
+        "titles": 2,
+        "losses": 3,
+        "appearances": 5,
+        "title_seasons": [
+          4,
+          9
+        ],
+        "pennant_seasons": [
+          4,
+          6,
+          9,
+          11,
+          25
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 4,
+          "name": "St. Louis Redbirds",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 6,
+          "name": "St. Louis Redbirds",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 9,
+          "name": "St. Louis Redbirds",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 11,
+          "name": "St. Louis Redbirds",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 25,
+          "name": "St. Louis Redbirds",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4772,
+      "current_name_s68": "Milwaukee Wallbangers",
+      "abbr_s68": "MIL",
+      "lg": "AL",
+      "div": "North",
+      "s67_name": "Milwaukee Wallbangers",
+      "s67_owner": "njcomet",
+      "s67_record": "66-96",
+      "s67_pct": 0.407,
+      "s67_rs": 794,
+      "s67_ra": 939,
+      "s67_run_diff": -145,
+      "s67_ballpark": "Miller Park",
+      "world_series_s1_s67": {
+        "titles": 2,
+        "losses": 1,
+        "appearances": 3,
+        "title_seasons": [
+          45,
+          46
+        ],
+        "pennant_seasons": [
+          45,
+          46,
+          47
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 45,
+          "name": "New York Utleys",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 46,
+          "name": "New York Utleys",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 47,
+          "name": "New York Utleys",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4773,
+      "current_name_s68": "Hartford Heartland",
+      "abbr_s68": "HAR",
+      "lg": "AL",
+      "div": "North",
+      "s67_name": "Hartford Heartland",
+      "s67_owner": "finsrcool",
+      "s67_record": "85-77",
+      "s67_pct": 0.525,
+      "s67_rs": 784,
+      "s67_ra": 761,
+      "s67_run_diff": 23,
+      "s67_ballpark": "Dunkin Donuts Park",
+      "world_series_s1_s67": {
+        "titles": 2,
+        "losses": 4,
+        "appearances": 6,
+        "title_seasons": [
+          1,
+          3
+        ],
+        "pennant_seasons": [
+          1,
+          3,
+          7,
+          34,
+          37,
+          62
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 1,
+          "name": "Burlington Not Gnil Rub",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 3,
+          "name": "Columbus Fury",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 7,
+          "name": "Trenton Trojans",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 34,
+          "name": "Hartford Whaler$",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 37,
+          "name": "Hartford Whaler$",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 62,
+          "name": "Hartford Heartland",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4774,
+      "current_name_s68": "Austin 00's",
+      "abbr_s68": "AUS",
+      "lg": "AL",
+      "div": "South",
+      "s67_name": "Austin 00's",
+      "s67_owner": "mikeg740",
+      "s67_record": "88-74",
+      "s67_pct": 0.543,
+      "s67_rs": 876,
+      "s67_ra": 771,
+      "s67_run_diff": 105,
+      "s67_ballpark": "Dell Diamond",
+      "world_series_s1_s67": {
+        "titles": 1,
+        "losses": 3,
+        "appearances": 4,
+        "title_seasons": [
+          64
+        ],
+        "pennant_seasons": [
+          61,
+          63,
+          64,
+          65
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 61,
+          "name": "Austin 00's",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 63,
+          "name": "Austin 00's",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 64,
+          "name": "Austin 00's",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 65,
+          "name": "Austin 00's",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4775,
+      "current_name_s68": "San Antonio Banderas",
+      "abbr_s68": "SA",
+      "lg": "AL",
+      "div": "South",
+      "s67_name": "San Antonio Banderas",
+      "s67_owner": "dlaflamme",
+      "s67_record": "94-68",
+      "s67_pct": 0.58,
+      "s67_rs": 800,
+      "s67_ra": 629,
+      "s67_run_diff": 171,
+      "s67_ballpark": "Nelson W. Wolff Municipal Stadium",
+      "world_series_s1_s67": {
+        "titles": 1,
+        "losses": 0,
+        "appearances": 1,
+        "title_seasons": [
+          66
+        ],
+        "pennant_seasons": [
+          66
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 66,
+          "name": "San Antonio Banderas",
+          "source": "AL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4776,
+      "current_name_s68": "Little Rock Paper Scissors",
+      "abbr_s68": "LR",
+      "lg": "AL",
+      "div": "South",
+      "s67_name": "Houston Colt 45s",
+      "s67_owner": "metbham",
+      "s67_record": "72-90",
+      "s67_pct": 0.444,
+      "s67_rs": 773,
+      "s67_ra": 883,
+      "s67_run_diff": -110,
+      "s67_ballpark": "Minute Maid Park",
+      "world_series_s1_s67": {
+        "titles": 1,
+        "losses": 1,
+        "appearances": 2,
+        "title_seasons": [
+          27
+        ],
+        "pennant_seasons": [
+          27,
+          31
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 27,
+          "name": "Monterrey Gringos",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 31,
+          "name": "Montgomery Master Batters",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4777,
+      "current_name_s68": "Texas Ft. Worth Rattlers",
+      "abbr_s68": "TEX",
+      "lg": "AL",
+      "div": "South",
+      "s67_name": "Texas Ft. Worth Rattlers",
+      "s67_owner": "lonniemc",
+      "s67_record": "48-114",
+      "s67_pct": 0.296,
+      "s67_rs": 756,
+      "s67_ra": 1219,
+      "s67_run_diff": -463,
+      "s67_ballpark": "Globe Life Field",
+      "world_series_s1_s67": {
+        "titles": 1,
+        "losses": 0,
+        "appearances": 1,
+        "title_seasons": [
+          22
+        ],
+        "pennant_seasons": [
+          22
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 22,
+          "name": "New Orleans Jazz",
+          "source": "AL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4778,
+      "current_name_s68": "Kansas City Kings",
+      "abbr_s68": "KC",
+      "lg": "AL",
+      "div": "East",
+      "s67_name": "Kansas City Kings",
+      "s67_owner": "bigal888",
+      "s67_record": "88-74",
+      "s67_pct": 0.543,
+      "s67_rs": 741,
+      "s67_ra": 691,
+      "s67_run_diff": 50,
+      "s67_ballpark": "Kauffman Stadium",
+      "world_series_s1_s67": {
+        "titles": 0,
+        "losses": 2,
+        "appearances": 2,
+        "title_seasons": [],
+        "pennant_seasons": [
+          58,
+          59
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 58,
+          "name": "Kansas City Kings",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 59,
+          "name": "Kansas City Kings",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4779,
+      "current_name_s68": "Florida Vice City",
+      "abbr_s68": "FLA",
+      "lg": "AL",
+      "div": "East",
+      "s67_name": "Boston Bravehearts",
+      "s67_owner": "tollison23",
+      "s67_record": "83-79",
+      "s67_pct": 0.512,
+      "s67_rs": 979,
+      "s67_ra": 914,
+      "s67_run_diff": 65,
+      "s67_ballpark": "Fenway Park",
+      "world_series_s1_s67": {
+        "titles": 2,
+        "losses": 0,
+        "appearances": 2,
+        "title_seasons": [
+          48,
+          51
+        ],
+        "pennant_seasons": [
+          48,
+          51
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 48,
+          "name": "Philadelphia Illadelphs",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 51,
+          "name": "Trenton Tribe",
+          "source": "AL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4780,
+      "current_name_s68": "San Juan Cangrejeros",
+      "abbr_s68": "SJU",
+      "lg": "AL",
+      "div": "East",
+      "s67_name": "San Juan Cangrejeros",
+      "s67_owner": "Knudervalve",
+      "s67_record": "106-56",
+      "s67_pct": 0.654,
+      "s67_rs": 943,
+      "s67_ra": 718,
+      "s67_run_diff": 225,
+      "s67_ballpark": "Hiram Bithorn Stadium",
+      "world_series_s1_s67": {
+        "titles": 5,
+        "losses": 5,
+        "appearances": 10,
+        "title_seasons": [
+          23,
+          32,
+          38,
+          49,
+          50
+        ],
+        "pennant_seasons": [
+          19,
+          21,
+          23,
+          26,
+          29,
+          32,
+          38,
+          49,
+          50,
+          57
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 19,
+          "name": "Philadelphia Stomp",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 21,
+          "name": "Philadelphia Stomp",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 23,
+          "name": "Philadelphia Stomp",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 26,
+          "name": "Philadelphia Stomp",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 29,
+          "name": "Philadelphia Stomp",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 32,
+          "name": "Philadelphia Stomp",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 38,
+          "name": "San Juan Cangrejeros",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 49,
+          "name": "San Juan Cangrejeros",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 50,
+          "name": "San Juan Cangrejeros",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 57,
+          "name": "San Juan Cangrejeros",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4781,
+      "current_name_s68": "Baltimore Revolution",
+      "abbr_s68": "BAL",
+      "lg": "AL",
+      "div": "East",
+      "s67_name": "Baltimore Revolution",
+      "s67_owner": "the_oat",
+      "s67_record": "82-80",
+      "s67_pct": 0.506,
+      "s67_rs": 809,
+      "s67_ra": 820,
+      "s67_run_diff": -11,
+      "s67_ballpark": "Oriole Park at Camden Yards",
+      "world_series_s1_s67": {
+        "titles": 7,
+        "losses": 5,
+        "appearances": 12,
+        "title_seasons": [
+          10,
+          14,
+          15,
+          16,
+          20,
+          28,
+          30
+        ],
+        "pennant_seasons": [
+          8,
+          10,
+          12,
+          14,
+          15,
+          16,
+          17,
+          20,
+          28,
+          30,
+          33,
+          35
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 8,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 10,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 12,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 14,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 15,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 16,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 17,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 20,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 28,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 30,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 33,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 35,
+          "name": "Baltimore Revolution",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4782,
+      "current_name_s68": "Tokyo Yakuza",
+      "abbr_s68": "TOK",
+      "lg": "AL",
+      "div": "West",
+      "s67_name": "Tokyo Yakuza",
+      "s67_owner": "Malcolmx1414",
+      "s67_record": "77-85",
+      "s67_pct": 0.475,
+      "s67_rs": 821,
+      "s67_ra": 959,
+      "s67_run_diff": -138,
+      "s67_ballpark": "Tokyo Dome",
+      "world_series_s1_s67": {
+        "titles": 1,
+        "losses": 0,
+        "appearances": 1,
+        "title_seasons": [
+          24
+        ],
+        "pennant_seasons": [
+          24
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 24,
+          "name": "Scottsdale Camels",
+          "source": "AL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4783,
+      "current_name_s68": "Santa Cruz Sand Gnats",
+      "abbr_s68": "SCZ",
+      "lg": "AL",
+      "div": "West",
+      "s67_name": "Santa Cruz Sand Gnats",
+      "s67_owner": "nycguy11",
+      "s67_record": "89-73",
+      "s67_pct": 0.549,
+      "s67_rs": 768,
+      "s67_ra": 655,
+      "s67_run_diff": 113,
+      "s67_ballpark": "Vaniglia Stadium",
+      "world_series_s1_s67": {
+        "titles": 4,
+        "losses": 4,
+        "appearances": 8,
+        "title_seasons": [
+          39,
+          40,
+          42,
+          44
+        ],
+        "pennant_seasons": [
+          13,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          67
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 13,
+          "name": "Anaheim Hitmen",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 39,
+          "name": "Seattle Pilots",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 40,
+          "name": "Seattle Pilots",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 41,
+          "name": "Seattle Pilots",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 42,
+          "name": "Seattle Pilots",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 43,
+          "name": "Seattle Pilots",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 44,
+          "name": "Seattle Pilots",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 67,
+          "name": "Santa Cruz Sand Gnats",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4784,
+      "current_name_s68": "Tucson Saguaros",
+      "abbr_s68": "TUC",
+      "lg": "AL",
+      "div": "West",
+      "s67_name": "Colorado Mountaineers",
+      "s67_owner": "stone7365",
+      "s67_record": "53-109",
+      "s67_pct": 0.327,
+      "s67_rs": 812,
+      "s67_ra": 1142,
+      "s67_run_diff": -330,
+      "s67_ballpark": "Coors Field",
+      "world_series_s1_s67": {
+        "titles": 3,
+        "losses": 1,
+        "appearances": 4,
+        "title_seasons": [
+          52,
+          54,
+          55
+        ],
+        "pennant_seasons": [
+          52,
+          53,
+          54,
+          55
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 52,
+          "name": "Colorado Mountaineers",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 53,
+          "name": "Colorado Mountaineers",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 54,
+          "name": "Colorado Mountaineers",
+          "source": "AL Pennant (WS Champ)"
+        },
+        {
+          "season": 55,
+          "name": "Colorado Mountaineers",
+          "source": "AL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4785,
+      "current_name_s68": "Tacoma Triceratops",
+      "abbr_s68": "TAC",
+      "lg": "AL",
+      "div": "West",
+      "s67_name": "Tacoma Triceratops",
+      "s67_owner": "tlobraco",
+      "s67_record": "115-47",
+      "s67_pct": 0.71,
+      "s67_rs": 924,
+      "s67_ra": 573,
+      "s67_run_diff": 351,
+      "s67_ballpark": "Cheney Stadium",
+      "world_series_s1_s67": {
+        "titles": 0,
+        "losses": 2,
+        "appearances": 2,
+        "title_seasons": [],
+        "pennant_seasons": [
+          18,
+          60
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 18,
+          "name": "Honolulu Rainbow Warriors",
+          "source": "AL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 60,
+          "name": "Tacoma Triceratops",
+          "source": "AL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4786,
+      "current_name_s68": "Iowa City Derecho",
+      "abbr_s68": "IA",
+      "lg": "NL",
+      "div": "North",
+      "s67_name": "Iowa City Derecho",
+      "s67_owner": "nato6869",
+      "s67_record": "83-79",
+      "s67_pct": 0.512,
+      "s67_rs": 697,
+      "s67_ra": 640,
+      "s67_run_diff": 57,
+      "s67_ballpark": "Principle Park",
+      "world_series_s1_s67": {
+        "titles": 1,
+        "losses": 1,
+        "appearances": 2,
+        "title_seasons": [
+          37
+        ],
+        "pennant_seasons": [
+          24,
+          37
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 24,
+          "name": "Iowa City Badgers",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 37,
+          "name": "Chicago Chickpeas",
+          "source": "NL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4787,
+      "current_name_s68": "Buffalo Wings",
+      "abbr_s68": "BUF",
+      "lg": "NL",
+      "div": "North",
+      "s67_name": "Buffalo Wings",
+      "s67_owner": "yanks21",
+      "s67_record": "92-70",
+      "s67_pct": 0.568,
+      "s67_rs": 937,
+      "s67_ra": 781,
+      "s67_run_diff": 156,
+      "s67_ballpark": "Sahlen Field",
+      "world_series_s1_s67": {
+        "titles": 3,
+        "losses": 7,
+        "appearances": 10,
+        "title_seasons": [
+          12,
+          17,
+          31
+        ],
+        "pennant_seasons": [
+          12,
+          16,
+          17,
+          28,
+          30,
+          31,
+          32,
+          48,
+          49,
+          52
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 12,
+          "name": "Milwaukee Titans",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 16,
+          "name": "Milwaukee Titans",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 17,
+          "name": "Milwaukee Titans",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 28,
+          "name": "Milwaukee Boys of Summer",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 30,
+          "name": "Milwaukee Boys of Summer",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 31,
+          "name": "Milwaukee Juneaus",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 32,
+          "name": "Milwaukee Juneaus",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 48,
+          "name": "Cincinnati Blades",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 49,
+          "name": "Cincinnati Blades",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 52,
+          "name": "Cincinnati Blades",
+          "source": "NL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4788,
+      "current_name_s68": "Detroit Ghetto",
+      "abbr_s68": "DET",
+      "lg": "NL",
+      "div": "North",
+      "s67_name": "Detroit Ghetto",
+      "s67_owner": "gnocc",
+      "s67_record": "83-79",
+      "s67_pct": 0.512,
+      "s67_rs": 826,
+      "s67_ra": 864,
+      "s67_run_diff": -38,
+      "s67_ballpark": "Comerica Park",
+      "world_series_s1_s67": {
+        "titles": 1,
+        "losses": 1,
+        "appearances": 2,
+        "title_seasons": [
+          59
+        ],
+        "pennant_seasons": [
+          54,
+          59
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 54,
+          "name": "Detroit Lazy Susans",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 59,
+          "name": "Detroit Lazy Susans",
+          "source": "NL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4789,
+      "current_name_s68": "Augusta A's",
+      "abbr_s68": "AUG",
+      "lg": "NL",
+      "div": "North",
+      "s67_name": "Augusta A's",
+      "s67_owner": "mg050369",
+      "s67_record": "76-86",
+      "s67_pct": 0.469,
+      "s67_rs": 733,
+      "s67_ra": 775,
+      "s67_run_diff": -42,
+      "s67_ballpark": "Cobb Park",
+      "world_series_s1_s67": {
+        "titles": 0,
+        "losses": 0,
+        "appearances": 0,
+        "title_seasons": [],
+        "pennant_seasons": []
+      },
+      "observed_historical_names_from_almanac": []
+    },
+    {
+      "fid": 4790,
+      "current_name_s68": "Mexico City Migrant Caravan",
+      "abbr_s68": "MC",
+      "lg": "NL",
+      "div": "South",
+      "s67_name": "Mexico City Migrant Caravan",
+      "s67_owner": "Torsten120",
+      "s67_record": "55-107",
+      "s67_pct": 0.34,
+      "s67_rs": 588,
+      "s67_ra": 868,
+      "s67_run_diff": -280,
+      "s67_ballpark": "Alfredo Harp Helu Stadium",
+      "world_series_s1_s67": {
+        "titles": 8,
+        "losses": 4,
+        "appearances": 12,
+        "title_seasons": [
+          19,
+          41,
+          43,
+          58,
+          60,
+          61,
+          62,
+          65
+        ],
+        "pennant_seasons": [
+          19,
+          41,
+          43,
+          44,
+          45,
+          55,
+          58,
+          60,
+          61,
+          62,
+          64,
+          65
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 19,
+          "name": "Richmond Rebellion",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 41,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 43,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 44,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 45,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 55,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 58,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 60,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 61,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 62,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 64,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 65,
+          "name": "Mexico City Migrant Caravan",
+          "source": "NL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4791,
+      "current_name_s68": "Atlanta Soda Poppers",
+      "abbr_s68": "ATL",
+      "lg": "NL",
+      "div": "South",
+      "s67_name": "Atlanta Soda Poppers",
+      "s67_owner": "woodseal",
+      "s67_record": "106-56",
+      "s67_pct": 0.654,
+      "s67_rs": 861,
+      "s67_ra": 630,
+      "s67_run_diff": 231,
+      "s67_ballpark": "Turner Field",
+      "world_series_s1_s67": {
+        "titles": 0,
+        "losses": 5,
+        "appearances": 5,
+        "title_seasons": [],
+        "pennant_seasons": [
+          38,
+          42,
+          46,
+          50,
+          66
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 38,
+          "name": "Atlanta Soda Poppers",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 42,
+          "name": "Atlanta Soda Poppers",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 46,
+          "name": "Atlanta Soda Poppers",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 50,
+          "name": "Atlanta Soda Poppers",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 66,
+          "name": "Atlanta Soda Poppers",
+          "source": "NL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4792,
+      "current_name_s68": "Montgomery Crackers",
+      "abbr_s68": "MNT",
+      "lg": "NL",
+      "div": "South",
+      "s67_name": "Montgomery Crackers",
+      "s67_owner": "donbrenner56",
+      "s67_record": "98-64",
+      "s67_pct": 0.605,
+      "s67_rs": 906,
+      "s67_ra": 670,
+      "s67_run_diff": 236,
+      "s67_ballpark": "Montgomery Riverwalk Stadium",
+      "world_series_s1_s67": {
+        "titles": 3,
+        "losses": 2,
+        "appearances": 5,
+        "title_seasons": [
+          33,
+          35,
+          36
+        ],
+        "pennant_seasons": [
+          33,
+          35,
+          36,
+          39,
+          40
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 33,
+          "name": "Tampa Bay Bandits",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 35,
+          "name": "Tampa Bay Bandits",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 36,
+          "name": "Tampa Bay Bandits",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 39,
+          "name": "Tampa Bay Bandits",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 40,
+          "name": "Tampa Bay Bandits",
+          "source": "NL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4793,
+      "current_name_s68": "Charleston Chew",
+      "abbr_s68": "CHR",
+      "lg": "NL",
+      "div": "South",
+      "s67_name": "El Paso Border Wall",
+      "s67_owner": "goldglove69",
+      "s67_record": "99-63",
+      "s67_pct": 0.611,
+      "s67_rs": 831,
+      "s67_ra": 660,
+      "s67_run_diff": 171,
+      "s67_ballpark": "Momentum Bank Ballpark",
+      "world_series_s1_s67": {
+        "titles": 5,
+        "losses": 4,
+        "appearances": 9,
+        "title_seasons": [
+          25,
+          26,
+          29,
+          63,
+          67
+        ],
+        "pennant_seasons": [
+          9,
+          10,
+          22,
+          23,
+          25,
+          26,
+          29,
+          63,
+          67
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 9,
+          "name": "Kansas City O-Qua Tangin Wann",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 10,
+          "name": "Memphis Mad Hatters",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 22,
+          "name": "Little Rock Mockingbirds",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 23,
+          "name": "Little Rock Mockingbirds",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 25,
+          "name": "Little Rock Mockingbirds",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 26,
+          "name": "Little Rock Mockingbirds",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 29,
+          "name": "Little Rock Mockingbirds",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 63,
+          "name": "El Paso Border Wall",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 67,
+          "name": "El Paso Border Wall",
+          "source": "NL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4794,
+      "current_name_s68": "Philadelphia Stars",
+      "abbr_s68": "PHI",
+      "lg": "NL",
+      "div": "East",
+      "s67_name": "Philadelphia Stars",
+      "s67_owner": "ewells54",
+      "s67_record": "56-106",
+      "s67_pct": 0.346,
+      "s67_rs": 739,
+      "s67_ra": 1036,
+      "s67_run_diff": -297,
+      "s67_ballpark": "Citizens Bank Park",
+      "world_series_s1_s67": {
+        "titles": 1,
+        "losses": 2,
+        "appearances": 3,
+        "title_seasons": [
+          21
+        ],
+        "pennant_seasons": [
+          14,
+          15,
+          21
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 14,
+          "name": "Chicago Gray Stockings",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 15,
+          "name": "Chicago Gray Stockings",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 21,
+          "name": "Chicago Gray Stockings",
+          "source": "NL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4795,
+      "current_name_s68": "Richmond Raccoons",
+      "abbr_s68": "RIC",
+      "lg": "NL",
+      "div": "East",
+      "s67_name": "Florida Side Winders",
+      "s67_owner": "drewster0",
+      "s67_record": "53-109",
+      "s67_pct": 0.327,
+      "s67_rs": 617,
+      "s67_ra": 792,
+      "s67_run_diff": -175,
+      "s67_ballpark": "Dolphins Stadium",
+      "world_series_s1_s67": {
+        "titles": 5,
+        "losses": 0,
+        "appearances": 5,
+        "title_seasons": [
+          6,
+          7,
+          8,
+          11,
+          13
+        ],
+        "pennant_seasons": [
+          6,
+          7,
+          8,
+          11,
+          13
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 6,
+          "name": "Pittsburgh Pilferers",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 7,
+          "name": "Pittsburgh Pilferers",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 8,
+          "name": "Pittsburgh Pilferers",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 11,
+          "name": "Pittsburgh Pilferers",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 13,
+          "name": "Pittsburgh Polar Bears",
+          "source": "NL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4796,
+      "current_name_s68": "Norfolk Tars",
+      "abbr_s68": "NOR",
+      "lg": "NL",
+      "div": "East",
+      "s67_name": "Norfolk Tars",
+      "s67_owner": "cavone",
+      "s67_record": "77-85",
+      "s67_pct": 0.475,
+      "s67_rs": 800,
+      "s67_ra": 837,
+      "s67_run_diff": -37,
+      "s67_ballpark": "Harbor Park",
+      "world_series_s1_s67": {
+        "titles": 0,
+        "losses": 1,
+        "appearances": 1,
+        "title_seasons": [],
+        "pennant_seasons": [
+          4
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 4,
+          "name": "Philadelphia Phillies",
+          "source": "NL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4797,
+      "current_name_s68": "Pittsburgh Bridges",
+      "abbr_s68": "PIT",
+      "lg": "NL",
+      "div": "East",
+      "s67_name": "Pittsburgh Crawfords",
+      "s67_owner": "dfdarby",
+      "s67_record": "83-79",
+      "s67_pct": 0.512,
+      "s67_rs": 943,
+      "s67_ra": 936,
+      "s67_run_diff": 7,
+      "s67_ballpark": "PNC Park",
+      "world_series_s1_s67": {
+        "titles": 1,
+        "losses": 1,
+        "appearances": 2,
+        "title_seasons": [
+          34
+        ],
+        "pennant_seasons": [
+          34,
+          51
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 34,
+          "name": "Washington D.C. Generals",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 51,
+          "name": "Cleveland Cattle Prods",
+          "source": "NL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4798,
+      "current_name_s68": "Sacramento Bees",
+      "abbr_s68": "SAC",
+      "lg": "NL",
+      "div": "West",
+      "s67_name": "Sacramento Bees",
+      "s67_owner": "mmeier",
+      "s67_record": "78-84",
+      "s67_pct": 0.481,
+      "s67_rs": 752,
+      "s67_ra": 809,
+      "s67_run_diff": -57,
+      "s67_ballpark": "Sutter Health Park",
+      "world_series_s1_s67": {
+        "titles": 0,
+        "losses": 0,
+        "appearances": 0,
+        "title_seasons": [],
+        "pennant_seasons": []
+      },
+      "observed_historical_names_from_almanac": []
+    },
+    {
+      "fid": 4799,
+      "current_name_s68": "Vancouver Tragedy Twins",
+      "abbr_s68": "VC",
+      "lg": "NL",
+      "div": "West",
+      "s67_name": "Vancouver Tragedy Twins",
+      "s67_owner": "tragedy",
+      "s67_record": "97-65",
+      "s67_pct": 0.599,
+      "s67_rs": 835,
+      "s67_ra": 684,
+      "s67_run_diff": 151,
+      "s67_ballpark": "Nat Bailey Stadium",
+      "world_series_s1_s67": {
+        "titles": 2,
+        "losses": 3,
+        "appearances": 5,
+        "title_seasons": [
+          18,
+          47
+        ],
+        "pennant_seasons": [
+          2,
+          5,
+          18,
+          20,
+          47
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 2,
+          "name": "Salem sloth",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 5,
+          "name": "Salem sloth",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 18,
+          "name": "Vancouver Tragedy Twins",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 20,
+          "name": "Vancouver Tragedy Twins",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 47,
+          "name": "Vancouver Tragedy Twins",
+          "source": "NL Pennant (WS Champ)"
+        }
+      ]
+    },
+    {
+      "fid": 4800,
+      "current_name_s68": "Omaha Mutual",
+      "abbr_s68": "OMA",
+      "lg": "NL",
+      "div": "West",
+      "s67_name": "Omaha Mutual",
+      "s67_owner": "pbsilver11",
+      "s67_record": "88-74",
+      "s67_pct": 0.543,
+      "s67_rs": 689,
+      "s67_ra": 634,
+      "s67_run_diff": 55,
+      "s67_ballpark": "TD Ameritrade Park",
+      "world_series_s1_s67": {
+        "titles": 0,
+        "losses": 2,
+        "appearances": 2,
+        "title_seasons": [],
+        "pennant_seasons": [
+          1,
+          3
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 1,
+          "name": "Albuquerque Jackalopes",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 3,
+          "name": "Honolulu Five OOOO's",
+          "source": "NL Pennant (WS Runner-Up)"
+        }
+      ]
+    },
+    {
+      "fid": 4801,
+      "current_name_s68": "San Diego Wiley Coyotes",
+      "abbr_s68": "SD",
+      "lg": "NL",
+      "div": "West",
+      "s67_name": "San Diego Wiley Coyotes",
+      "s67_owner": "andyr104",
+      "s67_record": "77-85",
+      "s67_pct": 0.475,
+      "s67_rs": 635,
+      "s67_ra": 652,
+      "s67_run_diff": -17,
+      "s67_ballpark": "Petco Park",
+      "world_series_s1_s67": {
+        "titles": 2,
+        "losses": 2,
+        "appearances": 4,
+        "title_seasons": [
+          53,
+          57
+        ],
+        "pennant_seasons": [
+          27,
+          53,
+          56,
+          57
+        ]
+      },
+      "observed_historical_names_from_almanac": [
+        {
+          "season": 27,
+          "name": "San Diego Wiley Coyotes",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 53,
+          "name": "San Diego Wiley Coyotes",
+          "source": "NL Pennant (WS Champ)"
+        },
+        {
+          "season": 56,
+          "name": "San Diego Wiley Coyotes",
+          "source": "NL Pennant (WS Runner-Up)"
+        },
+        {
+          "season": 57,
+          "name": "San Diego Wiley Coyotes",
+          "source": "NL Pennant (WS Champ)"
+        }
+      ]
+    }
+  ]
+}

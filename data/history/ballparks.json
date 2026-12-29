@@ -1,0 +1,712 @@
+{
+  "world": "Satchel Paige",
+  "season": 67,
+  "level": "ML",
+  "coverage": "32/32 ML ballparks (dimensions & park effects; capacity/surface/elevation/roof not exposed by WhatIfSports)",
+  "ballparks": [
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Alfredo Harp Helu Stadium",
+      "franchise_s67": "MC Migrant Caravan",
+      "fid": 4790,
+      "owner_s67": "Torsten120",
+      "dimensions": {
+        "lf": 325,
+        "lcf": 370,
+        "cf": 400,
+        "rcf": 370,
+        "rf": 325
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": -1,
+        "hr_lf": 0,
+        "hr_rf": 0
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Cheney Stadium",
+      "franchise_s67": "TAC Triceratops",
+      "fid": 4785,
+      "owner_s67": "tlobraco",
+      "dimensions": {
+        "lf": 325,
+        "lcf": 385,
+        "cf": 425,
+        "rcf": 385,
+        "rf": 325
+      },
+      "effects": {
+        "1b": 0,
+        "2b": -1,
+        "3b": -4,
+        "hr_lf": -2,
+        "hr_rf": -2
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Citizens Bank Park",
+      "franchise_s67": "PHI Stars",
+      "fid": 4794,
+      "owner_s67": "ewells54",
+      "dimensions": {
+        "lf": 329,
+        "lcf": 369,
+        "cf": 401,
+        "rcf": 369,
+        "rf": 330
+      },
+      "effects": {
+        "1b": -1,
+        "2b": 0,
+        "3b": 0,
+        "hr_lf": 1,
+        "hr_rf": 1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Cobb Park",
+      "franchise_s67": "AUG A's",
+      "fid": 4789,
+      "owner_s67": "mg050369",
+      "dimensions": {
+        "lf": 315,
+        "lcf": 358,
+        "cf": 400,
+        "rcf": 365,
+        "rf": 330
+      },
+      "effects": {
+        "1b": 0,
+        "2b": -1,
+        "3b": -2,
+        "hr_lf": 0,
+        "hr_rf": 0
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Comerica Park",
+      "franchise_s67": "DET Ghetto",
+      "fid": 4788,
+      "owner_s67": "gnocc",
+      "dimensions": {
+        "lf": 345,
+        "lcf": 370,
+        "cf": 420,
+        "rcf": 365,
+        "rf": 330
+      },
+      "effects": {
+        "1b": 2,
+        "2b": -2,
+        "3b": 3,
+        "hr_lf": -2,
+        "hr_rf": -2
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Coors Field",
+      "franchise_s67": "COL Mountaineers",
+      "fid": 4784,
+      "owner_s67": "stone7365",
+      "dimensions": {
+        "lf": 347,
+        "lcf": 390,
+        "cf": 415,
+        "rcf": 375,
+        "rf": 350
+      },
+      "effects": {
+        "1b": 3,
+        "2b": 2,
+        "3b": 3,
+        "hr_lf": 4,
+        "hr_rf": 4
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Dell Diamond",
+      "franchise_s67": "AUS 00's",
+      "fid": 4774,
+      "owner_s67": "mikeg740",
+      "dimensions": {
+        "lf": 335,
+        "lcf": 375,
+        "cf": 400,
+        "rcf": 375,
+        "rf": 325
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": 1,
+        "hr_lf": 0,
+        "hr_rf": 0
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Dolphins Stadium",
+      "franchise_s67": "FLA Side Winders",
+      "fid": 4795,
+      "owner_s67": "drewster0",
+      "dimensions": {
+        "lf": 328,
+        "lcf": 350,
+        "cf": 401,
+        "rcf": 373,
+        "rf": 347
+      },
+      "effects": {
+        "1b": 0,
+        "2b": -1,
+        "3b": 3,
+        "hr_lf": -2,
+        "hr_rf": -2
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Dunkin Donuts Park",
+      "franchise_s67": "HAR Heartland",
+      "fid": 4773,
+      "owner_s67": "finsrcool",
+      "dimensions": {
+        "lf": 325,
+        "lcf": 357,
+        "cf": 400,
+        "rcf": 350,
+        "rf": 308
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 1,
+        "3b": 1,
+        "hr_lf": 1,
+        "hr_rf": 1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Fenway Park",
+      "franchise_s67": "BOS Bravehearts",
+      "fid": 4779,
+      "owner_s67": "tollison23",
+      "dimensions": {
+        "lf": 310,
+        "lcf": 379,
+        "cf": 389,
+        "rcf": 380,
+        "rf": 302
+      },
+      "effects": {
+        "1b": 1,
+        "2b": 4,
+        "3b": 2,
+        "hr_lf": 0,
+        "hr_rf": -1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Globe Life Field",
+      "franchise_s67": "TEX Ft. Worth Rattlers",
+      "fid": 4777,
+      "owner_s67": "lonniemc",
+      "dimensions": {
+        "lf": 329,
+        "lcf": 372,
+        "cf": 410,
+        "rcf": 374,
+        "rf": 326
+      },
+      "effects": {
+        "1b": 2,
+        "2b": 1,
+        "3b": 2,
+        "hr_lf": 1,
+        "hr_rf": 2
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Harbor Park",
+      "franchise_s67": "NOR Tars",
+      "fid": 4796,
+      "owner_s67": "cavone",
+      "dimensions": {
+        "lf": 333,
+        "lcf": 372,
+        "cf": 400,
+        "rcf": 374,
+        "rf": 318
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": 0,
+        "hr_lf": 0,
+        "hr_rf": 0
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Hiram Bithorn Stadium",
+      "franchise_s67": "SJU Cangrejeros",
+      "fid": 4780,
+      "owner_s67": "Knudervalve",
+      "dimensions": {
+        "lf": 325,
+        "lcf": 375,
+        "cf": 404,
+        "rcf": 375,
+        "rf": 325
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 1,
+        "3b": 0,
+        "hr_lf": 1,
+        "hr_rf": 1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Kauffman Stadium",
+      "franchise_s67": "KC Kings",
+      "fid": 4778,
+      "owner_s67": "bigal888",
+      "dimensions": {
+        "lf": 330,
+        "lcf": 387,
+        "cf": 410,
+        "rcf": 387,
+        "rf": 330
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 2,
+        "3b": 3,
+        "hr_lf": -2,
+        "hr_rf": -2
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Miller Park",
+      "franchise_s67": "MIL Wallbangers",
+      "fid": 4772,
+      "owner_s67": "njcomet",
+      "dimensions": {
+        "lf": 344,
+        "lcf": 370,
+        "cf": 400,
+        "rcf": 374,
+        "rf": 345
+      },
+      "effects": {
+        "1b": -2,
+        "2b": 0,
+        "3b": 0,
+        "hr_lf": 1,
+        "hr_rf": 1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Minute Maid Park",
+      "franchise_s67": "HOU Colt 45s",
+      "fid": 4776,
+      "owner_s67": "metbham",
+      "dimensions": {
+        "lf": 315,
+        "lcf": 362,
+        "cf": 435,
+        "rcf": 373,
+        "rf": 326
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": 2,
+        "hr_lf": 2,
+        "hr_rf": 1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Momentum Bank Ballpark",
+      "franchise_s67": "ELP Border Wall",
+      "fid": 4793,
+      "owner_s67": "goldglove69",
+      "dimensions": {
+        "lf": 330,
+        "lcf": 383,
+        "cf": 410,
+        "rcf": 383,
+        "rf": 322
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": 0,
+        "hr_lf": -1,
+        "hr_rf": -1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Montgomery Riverwalk Stadium",
+      "franchise_s67": "MNT Crackers",
+      "fid": 4792,
+      "owner_s67": "donbrenner56",
+      "dimensions": {
+        "lf": 314,
+        "lcf": 380,
+        "cf": 401,
+        "rcf": 377,
+        "rf": 332
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": 2,
+        "hr_lf": 0,
+        "hr_rf": 0
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Nat Bailey Stadium",
+      "franchise_s67": "VC Tragedy Twins",
+      "fid": 4799,
+      "owner_s67": "tragedy",
+      "dimensions": {
+        "lf": 320,
+        "lcf": 365,
+        "cf": 385,
+        "rcf": 365,
+        "rf": 330
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": 0,
+        "hr_lf": 0,
+        "hr_rf": 0
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "NBT Bank Stadium",
+      "franchise_s67": "SYR Salt",
+      "fid": 4770,
+      "owner_s67": "emorust",
+      "dimensions": {
+        "lf": 330,
+        "lcf": 366,
+        "cf": 400,
+        "rcf": 366,
+        "rf": 330
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": 0,
+        "hr_lf": 0,
+        "hr_rf": 0
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Nelson W. Wolff Municipal Stadium",
+      "franchise_s67": "SA Banderas",
+      "fid": 4775,
+      "owner_s67": "dlaflamme",
+      "dimensions": {
+        "lf": 310,
+        "lcf": 356,
+        "cf": 402,
+        "rcf": 371,
+        "rf": 340
+      },
+      "effects": {
+        "1b": 0,
+        "2b": -1,
+        "3b": -4,
+        "hr_lf": 0,
+        "hr_rf": -1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Oriole Park at Camden Yards",
+      "franchise_s67": "BAL Revolution",
+      "fid": 4781,
+      "owner_s67": "the_oat",
+      "dimensions": {
+        "lf": 333,
+        "lcf": 364,
+        "cf": 400,
+        "rcf": 373,
+        "rf": 318
+      },
+      "effects": {
+        "1b": 0,
+        "2b": -1,
+        "3b": -2,
+        "hr_lf": 2,
+        "hr_rf": 2
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Petco Park",
+      "franchise_s67": "SD Wiley Coyotes",
+      "fid": 4801,
+      "owner_s67": "andyr104",
+      "dimensions": {
+        "lf": 334,
+        "lcf": 367,
+        "cf": 396,
+        "rcf": 387,
+        "rf": 322
+      },
+      "effects": {
+        "1b": -3,
+        "2b": -3,
+        "3b": 3,
+        "hr_lf": -3,
+        "hr_rf": -3
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "PNC Park",
+      "franchise_s67": "PIT Crawfords",
+      "fid": 4797,
+      "owner_s67": "dfdarby",
+      "dimensions": {
+        "lf": 325,
+        "lcf": 386,
+        "cf": 400,
+        "rcf": 375,
+        "rf": 320
+      },
+      "effects": {
+        "1b": 2,
+        "2b": 1,
+        "3b": -1,
+        "hr_lf": -2,
+        "hr_rf": -2
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Principle Park",
+      "franchise_s67": "IA Derecho",
+      "fid": 4786,
+      "owner_s67": "nato6869",
+      "dimensions": {
+        "lf": 335,
+        "lcf": 368,
+        "cf": 400,
+        "rcf": 368,
+        "rf": 335
+      },
+      "effects": {
+        "1b": 0,
+        "2b": -1,
+        "3b": -2,
+        "hr_lf": -1,
+        "hr_rf": -1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Sahlen Field",
+      "franchise_s67": "BUF Wings",
+      "fid": 4787,
+      "owner_s67": "yanks21",
+      "dimensions": {
+        "lf": 325,
+        "lcf": 371,
+        "cf": 404,
+        "rcf": 367,
+        "rf": 325
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": -1,
+        "hr_lf": 0,
+        "hr_rf": 0
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Sutter Health Park",
+      "franchise_s67": "SAC Bees",
+      "fid": 4798,
+      "owner_s67": "mmeier",
+      "dimensions": {
+        "lf": 330,
+        "lcf": 380,
+        "cf": 403,
+        "rcf": 380,
+        "rf": 325
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 0,
+        "3b": -1,
+        "hr_lf": -1,
+        "hr_rf": -1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "TD Ameritrade Park",
+      "franchise_s67": "OMA Mutual",
+      "fid": 4800,
+      "owner_s67": "pbsilver11",
+      "dimensions": {
+        "lf": 335,
+        "lcf": 375,
+        "cf": 408,
+        "rcf": 375,
+        "rf": 335
+      },
+      "effects": {
+        "1b": 0,
+        "2b": -1,
+        "3b": -1,
+        "hr_lf": -1,
+        "hr_rf": -1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Tokyo Dome",
+      "franchise_s67": "TOK Yakuza",
+      "fid": 4782,
+      "owner_s67": "Malcolmx1414",
+      "dimensions": {
+        "lf": 329,
+        "lcf": 375,
+        "cf": 400,
+        "rcf": 375,
+        "rf": 329
+      },
+      "effects": {
+        "1b": 0,
+        "2b": 2,
+        "3b": 2,
+        "hr_lf": 0,
+        "hr_rf": 0
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Turner Field",
+      "franchise_s67": "ATL Soda Poppers",
+      "fid": 4791,
+      "owner_s67": "woodseal",
+      "dimensions": {
+        "lf": 335,
+        "lcf": 380,
+        "cf": 401,
+        "rcf": 390,
+        "rf": 330
+      },
+      "effects": {
+        "1b": -1,
+        "2b": -1,
+        "3b": 0,
+        "hr_lf": 1,
+        "hr_rf": 1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Vaniglia Stadium",
+      "franchise_s67": "SCZ Sand Gnats",
+      "fid": 4783,
+      "owner_s67": "nycguy11",
+      "dimensions": {
+        "lf": 335,
+        "lcf": 368,
+        "cf": 400,
+        "rcf": 368,
+        "rf": 335
+      },
+      "effects": {
+        "1b": 0,
+        "2b": -1,
+        "3b": -2,
+        "hr_lf": -1,
+        "hr_rf": -1
+      }
+    },
+    {
+      "season": 67,
+      "level": "ML",
+      "ballpark": "Yankee Stadium",
+      "franchise_s67": "NY1 Slice",
+      "fid": 4771,
+      "owner_s67": "stephennesbi",
+      "dimensions": {
+        "lf": 318,
+        "lcf": 399,
+        "cf": 408,
+        "rcf": 385,
+        "rf": 314
+      },
+      "effects": {
+        "1b": 0,
+        "2b": -2,
+        "3b": -4,
+        "hr_lf": 2,
+        "hr_rf": 2
+      }
+    }
+  ]
+}

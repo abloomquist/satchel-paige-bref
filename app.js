@@ -1,0 +1,2210 @@
+/* Baseball-Reference — Satchel Paige (Static SPA + Local data/ Loader) */
+(function () {
+  "use strict";
+
+  const DIV_ORDER_AL = ["AL East", "AL North", "AL South", "AL West"];
+  const DIV_ORDER_NL = ["NL East", "NL North", "NL South", "NL West"];
+  const ALL_DIVS = DIV_ORDER_AL.concat(DIV_ORDER_NL);
+
+  const STATE = {
+    index: null,            // { world, current_season, seasons: [], franchises: [], franchise_records_archive: {} }
+    seasonsCache: {},       // seasonNum -> { season, dh_mode, teams, batting, pitching, fielding, fielding_ext }
+    history: {},            // almanac, awards, playoffs, franchises_history, standings_s67, ballparks, records
+    dhEraFilter: "ALL",     // ALL | UNIVERSAL | SPLIT
+    activeSeason: 68,
+    leagueFilter: "ALL",    // ALL | AL | NL
+    teamTab: "overview",    // overview | batting | pitching | fielding | catching
+    seasonTab: "standings", // standings | batting | pitching | fielding
+    playerAZ: "ALL",
+    sortState: {},          // tableId -> { key, dir }
+    playerIndex: null,      // built lazily across loaded seasons
+    loadedFromLocal: false,
+  };
+
+  /* ---------------- Utilities ---------------- */
+  function esc(v) {
+    if (v === null || v === undefined) return "";
+    return String(v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function hasVal(v) {
+    return v !== null && v !== undefined && v !== "";
+  }
+
+  function num(v, fallback) {
+    if (!hasVal(v)) return fallback !== undefined ? fallback : 0;
+    const n = Number(v);
+    return isNaN(n) ? (fallback !== undefined ? fallback : 0) : n;
+  }
+
+  function fmtInt(v) {
+    if (!hasVal(v)) return "—";
+    const n = Number(v);
+    return isNaN(n) ? "—" : Math.round(n).toLocaleString("en-US");
+  }
+
+  function fmtRate(v, dec) {
+    if (!hasVal(v)) return "—";
+    const n = Number(v);
+    if (isNaN(n)) return "—";
+    const s = n.toFixed(dec === undefined ? 3 : dec);
+    return (n >= 0 && n < 1 && dec !== 2) ? s.replace(/^0/, "") : s;
+  }
+
+  function fmtDec(v, dec) {
+    if (!hasVal(v)) return "—";
+    const n = Number(v);
+    return isNaN(n) ? "—" : n.toFixed(dec === undefined ? 2 : dec);
+  }
+
+  function ipToThirds(val, ipStr) {
+    const s = ipStr ? String(ipStr).trim() : (hasVal(val) ? String(val).trim() : "");
+    if (!s) return 0;
+    if (ipStr && /^\d+\.[012]$/.test(s)) {
+      const parts = s.split(".");
+      return parseInt(parts[0], 10) * 3 + parseInt(parts[1], 10);
+    }
+    const n = Number(s);
+    if (isNaN(n)) return 0;
+    const whole = Math.floor(n + 1e-9);
+    const frac = n - whole;
+    if (Math.abs(frac - 0.1) < 0.015 && !ipStr) return whole * 3 + 1;
+    if (Math.abs(frac - 0.2) < 0.015 && !ipStr) return whole * 3 + 2;
+    return Math.round(n * 3);
+  }
+
+  function thirdsToIpStr(thirds) {
+    const t = Math.max(0, Math.round(thirds));
+    return `${Math.floor(t / 3)}.${t % 3}`;
+  }
+
+  function slugify(name) {
+    return String(name || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
+  function lastNameInitial(name) {
+    const parts = String(name || "").trim().split(/\s+/);
+    const last = parts.length ? parts[parts.length - 1] : name;
+    const ch = (last || "?").charAt(0).toUpperCase();
+    return /^[A-Z]$/.test(ch) ? ch : "#";
+  }
+
+  function getFranchise(fid) {
+    const fStr = String(fid);
+    const list = (STATE.index && STATE.index.franchises) || [];
+    for (let i = 0; i < list.length; i++) {
+      if (String(list[i].fid) === fStr) return list[i];
+    }
+    return { fid: Number(fid) || fid, abbr: fStr, name: fStr, lg: "", div: "", owner: "" };
+  }
+
+  function getLoadedSeasonsDesc() {
+    if (!STATE.index || !STATE.index.seasons) return [];
+    return STATE.index.seasons.map(s => Number(s.season)).sort((a, b) => b - a);
+  }
+
+  /* ---------------- Data Loading ---------------- */
+  async function boot() {
+    if (window.__BREF_EMBEDDED__) {
+      STATE.index = window.__BREF_EMBEDDED__.index;
+      const sc = window.__BREF_EMBEDDED__.seasons || {};
+      Object.keys(sc).forEach(k => {
+        STATE.seasonsCache[Number(k)] = sc[k];
+      });
+      if (window.__BREF_EMBEDDED__.history) STATE.history = window.__BREF_EMBEDDED__.history;
+      STATE.activeSeason = STATE.index.current_season || getLoadedSeasonsDesc()[0] || 68;
+      populateGlobalSeasonSelect();
+      bindEvents();
+      handleRoute();
+      return;
+    }
+
+    try {
+      const resp = await fetch("data/index.json");
+      if (!resp.ok) throw new Error("Unable to load data/index.json");
+      STATE.index = await resp.json();
+      STATE.activeSeason = STATE.index.current_season || getLoadedSeasonsDesc()[0] || 68;
+      populateGlobalSeasonSelect();
+      await ensureSeasonLoaded(STATE.activeSeason);
+      bindEvents();
+      handleRoute();
+    } catch (err) {
+      const content = document.getElementById("content");
+      if (content) {
+        content.innerHTML = `<div class="empty-note">Could not load <code>data/index.json</code>. Host this folder with a local web server or click <strong>Load data/</strong> in the top bar to select your local JSON files.</div>`;
+      }
+      bindEvents();
+    }
+  }
+
+  async function ensureSeasonLoaded(seasonNum) {
+    const s = Number(seasonNum);
+    if (STATE.seasonsCache[s]) return STATE.seasonsCache[s];
+    if (STATE.loadedFromLocal) return null;
+    if (!STATE.index || !STATE.index.seasons) return null;
+    const meta = STATE.index.seasons.find(x => Number(x.season) === s);
+    if (!meta || !meta.path) return null;
+    try {
+      const resp = await fetch("data/" + meta.path);
+      if (!resp.ok) return null;
+      const obj = await resp.json();
+      STATE.seasonsCache[s] = obj;
+      STATE.playerIndex = null;
+      return obj;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function ensureAllSeasonsLoaded() {
+    const list = getLoadedSeasonsDesc();
+    const missing = list.filter(s => !STATE.seasonsCache[s]);
+    if (!missing.length || STATE.loadedFromLocal) return;
+    await Promise.all(missing.map(s => ensureSeasonLoaded(s)));
+  }
+
+  async function ensureHistoryLoaded(key) {
+    if (STATE.history && STATE.history[key]) return STATE.history[key];
+    if (window.__BREF_EMBEDDED__ && window.__BREF_EMBEDDED__.history && window.__BREF_EMBEDDED__.history[key]) {
+      STATE.history[key] = window.__BREF_EMBEDDED__.history[key];
+      return STATE.history[key];
+    }
+    const rel = (STATE.index && STATE.index.history_files && STATE.index.history_files[key]) || `history/${key}.json`;
+    try {
+      const resp = await fetch("data/" + rel);
+      if (!resp.ok) return null;
+      const obj = await resp.json();
+      STATE.history[key] = obj;
+      return obj;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function fmtEff(v) {
+    if (!hasVal(v)) return "—";
+    const n = Number(v);
+    if (isNaN(n)) return "—";
+    if (n > 0) return `<span class="pos-eff">+${n}</span>`;
+    if (n < 0) return `<span class="neg-eff">${n}</span>`;
+    return "0";
+  }
+
+  function populateGlobalSeasonSelect() {
+    const sel = document.getElementById("global-season-select");
+    if (!sel) return;
+    const seasons = getLoadedSeasonsDesc();
+    sel.innerHTML = seasons.map(s => `<option value="${s}"${s === STATE.activeSeason ? " selected" : ""}>S${s}</option>`).join("");
+  }
+
+  /* ---------------- Local Folder / File Loader ---------------- */
+  function normalizeExternalSeason(raw, fallbackSeason) {
+    const sNum = Number(raw.season || fallbackSeason);
+    const teamsDict = {};
+    if (raw.teams && typeof raw.teams === "object" && !Array.isArray(raw.teams)) {
+      Object.keys(raw.teams).forEach(k => {
+        const t = raw.teams[k];
+        const fid = String(t.fid !== undefined ? t.fid : k);
+        teamsDict[fid] = {
+          fid: Number(fid) || fid,
+          abbr: t.abbr || t.team || fid,
+          name: t.name || t.team_name || t.team || t.abbr || fid,
+          lg: t.lg || t.league || "",
+          div: t.div || t.division || "",
+          owner: t.owner || "",
+          w: num(t.w, 0),
+          l: num(t.l, 0),
+          g: num(t.g, num(t.w, 0) + num(t.l, 0)),
+          pct: hasVal(t.pct) ? num(t.pct) : ((num(t.w, 0) + num(t.l, 0)) > 0 ? num(t.w, 0) / (num(t.w, 0) + num(t.l, 0)) : 0),
+          r: hasVal(t.r) ? num(t.r) : null,
+          ra: hasVal(t.ra) ? num(t.ra) : null,
+          ties: hasVal(t.ties) ? num(t.ties) : 0,
+          playoffs: t.playoffs || "",
+          attendance: hasVal(t.attendance) ? num(t.attendance) : null,
+          bat_age: hasVal(t.bat_age || t.BatAge) ? num(t.bat_age || t.BatAge) : null,
+          p_age: hasVal(t.p_age || t.PAge) ? num(t.p_age || t.PAge) : null,
+          top_player: t.top_player || "",
+          top_player_val: hasVal(t.top_player_val) ? num(t.top_player_val) : null,
+        };
+      });
+    } else if (Array.isArray(raw.teams)) {
+      raw.teams.forEach(t => {
+        const fid = String(t.fid || t.abbr);
+        teamsDict[fid] = {
+          fid: Number(t.fid) || fid,
+          abbr: t.abbr || fid,
+          name: t.name || t.team_name || t.team || t.abbr || fid,
+          lg: t.lg || t.league || "",
+          div: t.div || t.division || "",
+          owner: t.owner || "",
+          w: num(t.w, 0),
+          l: num(t.l, 0),
+          g: num(t.g, num(t.w, 0) + num(t.l, 0)),
+          pct: hasVal(t.pct) ? num(t.pct) : ((num(t.w, 0) + num(t.l, 0)) > 0 ? num(t.w, 0) / (num(t.w, 0) + num(t.l, 0)) : 0),
+          r: hasVal(t.r) ? num(t.r) : null,
+          ra: hasVal(t.ra) ? num(t.ra) : null,
+          ties: hasVal(t.ties) ? num(t.ties) : 0,
+          playoffs: t.playoffs || "",
+          attendance: hasVal(t.attendance) ? num(t.attendance) : null,
+          bat_age: hasVal(t.bat_age || t.BatAge) ? num(t.bat_age || t.BatAge) : null,
+          p_age: hasVal(t.p_age || t.PAge) ? num(t.p_age || t.PAge) : null,
+          top_player: t.top_player || "",
+          top_player_val: hasVal(t.top_player_val) ? num(t.top_player_val) : null,
+        };
+      });
+    }
+    return {
+      season: sNum,
+      dh_mode: raw.dh_mode || (sNum >= 67 ? "universal" : "split"),
+      teams: teamsDict,
+      batting: raw.batting || raw.bat_tot || [],
+      pitching: raw.pitching || raw.pit_tot || [],
+      fielding: raw.fielding || raw.fld_tot || [],
+      fielding_ext: raw.fielding_ext || raw.fld_ext || [],
+    };
+  }
+
+  async function handleLocalFiles(fileList) {
+    const status = document.getElementById("loader-status");
+    const show = (msg) => {
+      if (status) { status.textContent = msg; status.classList.add("show"); }
+    };
+    if (!fileList || !fileList.length) return;
+    show("Reading JSON files…");
+    let newIndex = null;
+    const newSeasons = {};
+    let loadedCount = 0;
+
+    for (let i = 0; i < fileList.length; i++) {
+      const f = fileList[i];
+      if (!f.name.toLowerCase().endsWith(".json")) continue;
+      try {
+        const text = await f.text();
+        const data = JSON.parse(text);
+        if (f.name.toLowerCase() === "index.json") {
+          newIndex = data;
+        } else if (data && Array.isArray(data.archive_batting)) {
+          // Single combined DB format fallback
+          const byS = {};
+          const addRow = (arr, key) => (arr || []).forEach(r => {
+            const s = Number(r.season);
+            if (!byS[s]) byS[s] = { season: s, batting: [], pitching: [], fielding: [], fielding_ext: [], teams: {} };
+            byS[s][key].push(r);
+          });
+          addRow(data.archive_batting, "batting");
+          addRow(data.archive_pitching, "pitching");
+          addRow(data.archive_fielding, "fielding");
+          addRow(data.archive_fielding_ext, "fielding_ext");
+          Object.keys(byS).forEach(s => { newSeasons[Number(s)] = normalizeExternalSeason(byS[s], s); loadedCount++; });
+          if (!newIndex && Array.isArray(data.teams_map)) {
+            newIndex = {
+              world: (data.meta && data.meta.world) || "Satchel Paige",
+              current_season: Math.max.apply(null, Object.keys(byS).map(Number)),
+              franchises: data.teams_map.map(t => ({
+                fid: Number(t.fid), abbr: t.abbr, name: t.team, lg: t.league, div: t.div, owner: t.owner || ""
+              })),
+              seasons: [],
+            };
+          }
+        } else if ((f.webkitRelativePath && /\/history\//i.test(f.webkitRelativePath)) || (data && (Array.isArray(data.history) || Array.isArray(data.records)) && (data.fid !== undefined || data.franchise_id !== undefined))) {
+          const fidKey = String(data.fid !== undefined ? data.fid : (data.franchise_id !== undefined ? data.franchise_id : f.name.replace(/\.json$/i, "")));
+          if (!newIndex) {
+            if (!STATE.index) STATE.index = { world: "Satchel Paige", current_season: 68, seasons: [], franchises: [], franchise_records_archive: {} };
+            if (!STATE.index.franchise_records_archive) STATE.index.franchise_records_archive = {};
+            STATE.index.franchise_records_archive[fidKey] = data.history || data.records || [];
+          } else {
+            if (!newIndex.franchise_records_archive) newIndex.franchise_records_archive = {};
+            newIndex.franchise_records_archive[fidKey] = data.history || data.records || [];
+          }
+          loadedCount++;
+        } else {
+          const m = f.name.match(/s?(\d+)\.json$/i);
+          const sGuess = data.season || (m ? Number(m[1]) : null);
+          if (sGuess) {
+            newSeasons[Number(sGuess)] = normalizeExternalSeason(data, sGuess);
+            loadedCount++;
+          }
+        }
+      } catch (e) {
+        console.warn("Skipped", f.name, e);
+      }
+    }
+
+    if (!loadedCount && !newIndex) {
+      show("No valid index.json or sXX.json files found.");
+      return;
+    }
+
+    if (newIndex) {
+      STATE.index = newIndex;
+    } else if (!STATE.index) {
+      STATE.index = { world: "Satchel Paige", current_season: 68, seasons: [], franchises: [] };
+    }
+
+    Object.keys(newSeasons).forEach(k => {
+      STATE.seasonsCache[Number(k)] = newSeasons[k];
+    });
+    STATE.loadedFromLocal = true;
+
+    // Rebuild index.seasons from loaded cache
+    const allS = Object.keys(STATE.seasonsCache).map(Number).sort((a, b) => b - a);
+    STATE.index.seasons = allS.map(s => {
+      const d = STATE.seasonsCache[s];
+      return {
+        season: s,
+        path: `seasons/s${s}.json`,
+        dh_mode: d.dh_mode || (s >= 67 ? "universal" : "split"),
+        teams_count: Object.keys(d.teams || {}).length,
+        has_fielding: (d.fielding || []).length > 0,
+        has_fielding_ext: (d.fielding_ext || []).length > 0,
+        has_bat_ext: (d.batting || []).some(r => hasVal(r.PA)),
+        has_pit_ext: (d.pitching || []).some(r => hasVal(r.BFP)),
+        batting_rows: (d.batting || []).length,
+        pitching_rows: (d.pitching || []).length,
+        fielding_rows: (d.fielding || []).length,
+        fielding_ext_rows: (d.fielding_ext || []).length,
+      };
+    });
+    STATE.index.current_season = allS[0] || STATE.activeSeason;
+    STATE.activeSeason = allS.includes(STATE.activeSeason) ? STATE.activeSeason : (allS[0] || 68);
+    STATE.playerIndex = null;
+
+    // Ensure franchises list covers all fids seen across loaded seasons
+    const known = {};
+    (STATE.index.franchises || []).forEach(f => { known[String(f.fid)] = f; });
+    allS.forEach(s => {
+      const td = STATE.seasonsCache[s].teams || {};
+      Object.keys(td).forEach(fid => {
+        if (!known[fid]) {
+          known[fid] = { fid: td[fid].fid, abbr: td[fid].abbr, name: td[fid].name, lg: td[fid].lg, div: td[fid].div, owner: td[fid].owner || "" };
+        }
+      });
+    });
+    STATE.index.franchises = Object.values(known);
+
+    populateGlobalSeasonSelect();
+    show(`Loaded ${loadedCount} season file${loadedCount === 1 ? "" : "s"} (${allS.length} total seasons available: S${allS[allS.length - 1]}–S${allS[0]}).`);
+    setTimeout(() => {
+      const modal = document.getElementById("loader-modal");
+      if (modal) modal.classList.remove("open");
+      handleRoute();
+    }, 350);
+  }
+
+  /* ---------------- Indexing Players ---------------- */
+  function buildPlayerIndex() {
+    if (STATE.playerIndex) return STATE.playerIndex;
+    const map = {}; // slug -> { name, slug, bat: [], pit: [], fld: [], fex: [], teams: Set, seasons: Set, pos: Set }
+    const seasons = Object.keys(STATE.seasonsCache).map(Number).sort((a, b) => a - b);
+    seasons.forEach(s => {
+      const sd = STATE.seasonsCache[s];
+      const touch = (playerName, fid, abbr, pos) => {
+        const slug = slugify(playerName);
+        if (!slug) return null;
+        if (!map[slug]) {
+          map[slug] = {
+            name: playerName, slug: slug,
+            bat: [], pit: [], fld: [], fex: [],
+            teams: new Set(), fids: new Set(), seasons: new Set(), pos: new Set(),
+          };
+        }
+        const p = map[slug];
+        if (abbr) p.teams.add(abbr);
+        if (fid !== undefined && fid !== null) p.fids.add(String(fid));
+        p.seasons.add(s);
+        if (pos) p.pos.add(pos);
+        return p;
+      };
+      (sd.batting || []).forEach(r => {
+        const p = touch(r.player, r.fid, r.team, r.Pos);
+        if (p) p.bat.push(Object.assign({ season: s }, r));
+      });
+      (sd.pitching || []).forEach(r => {
+        const p = touch(r.player, r.fid, r.team, "P");
+        if (p) p.pit.push(Object.assign({ season: s }, r));
+      });
+      (sd.fielding || []).forEach(r => {
+        const p = touch(r.player, r.fid, r.team, r.pos);
+        if (p) p.fld.push(Object.assign({ season: s }, r));
+      });
+      (sd.fielding_ext || []).forEach(r => {
+        const p = touch(r.player, r.fid, r.team, r.pos);
+        if (p) p.fex.push(Object.assign({ season: s }, r));
+      });
+    });
+    STATE.playerIndex = map;
+    return map;
+  }
+
+  /* ---------------- Reusable Table Builder ---------------- */
+  function buildSortableTable(id, columns, rows, opts) {
+    opts = opts || {};
+    const st = STATE.sortState[id];
+    let sorted = rows.slice();
+    if (st && st.key) {
+      const col = columns.find(c => c.key === st.key);
+      sorted.sort((a, b) => {
+        const av = col && col.sortVal ? col.sortVal(a) : a[st.key];
+        const bv = col && col.sortVal ? col.sortVal(b) : b[st.key];
+        const aMiss = !hasVal(av);
+        const bMiss = !hasVal(bv);
+        if (aMiss && bMiss) return 0;
+        if (aMiss) return 1;
+        if (bMiss) return -1;
+        if (typeof av === "number" && typeof bv === "number") {
+          return st.dir === "asc" ? av - bv : bv - av;
+        }
+        const sa = String(av).toLowerCase();
+        const sb = String(bv).toLowerCase();
+        if (sa < sb) return st.dir === "asc" ? -1 : 1;
+        if (sa > sb) return st.dir === "asc" ? 1 : -1;
+        return 0;
+      });
+    }
+
+    const ths = columns.map(c => {
+      const cls = [];
+      if (c.align === "left") cls.push("left");
+      else if (c.align === "center") cls.push("center");
+      if (c.sortable !== false) cls.push("sortable");
+      if (st && st.key === c.key) cls.push(st.dir === "asc" ? "sort-asc" : "sort-desc");
+      return `<th class="${cls.join(" ")}" data-table="${esc(id)}" data-key="${esc(c.key)}" title="${esc(c.title || c.label)}">${esc(c.label)}</th>`;
+    }).join("");
+
+    const trs = sorted.map(r => {
+      const tds = columns.map(c => {
+        const cls = c.align === "left" ? "left" : (c.align === "center" ? "center" : "");
+        const val = c.render ? c.render(r) : (hasVal(r[c.key]) ? esc(r[c.key]) : "—");
+        return `<td class="${cls}${c.bold ? " bold" : ""}">${val}</td>`;
+      }).join("");
+      return `<tr${r._rowClass ? ` class="${r._rowClass}"` : ""}>${tds}</tr>`;
+    }).join("");
+
+    let footHtml = "";
+    if (opts.footerRows && opts.footerRows.length) {
+      footHtml = "<tfoot>" + opts.footerRows.map(fr => {
+        const tds = columns.map(c => {
+          const cls = c.align === "left" ? "left" : (c.align === "center" ? "center" : "");
+          const val = c.renderFoot ? c.renderFoot(fr) : (hasVal(fr[c.key]) ? esc(fr[c.key]) : "");
+          return `<td class="${cls}">${val}</td>`;
+        }).join("");
+        return `<tr class="${fr._rowClass || "total-row"}">${tds}</tr>`;
+      }).join("") + "</tfoot>";
+    }
+
+    return `<div class="table-wrap"><table class="stats" id="${esc(id)}"><thead><tr>${ths}</tr></thead><tbody>${trs || `<tr><td colspan="${columns.length}" class="left">No rows available.</td></tr>`}</tbody>${footHtml}</table></div>`;
+  }
+
+  /* ---------------- Standings & League Calculations ---------------- */
+  function getStandingsByDiv(seasonObj) {
+    const byDiv = {};
+    ALL_DIVS.forEach(d => { byDiv[d] = []; });
+    const teams = Object.values(seasonObj.teams || {});
+    teams.forEach(t => {
+      const div = t.div || `${t.lg || ""} Other`;
+      if (!byDiv[div]) byDiv[div] = [];
+      byDiv[div].push(Object.assign({}, t));
+    });
+    Object.keys(byDiv).forEach(div => {
+      byDiv[div].sort((a, b) => (b.pct - a.pct) || (b.w - a.w) || (a.l - b.l));
+      const lead = byDiv[div][0];
+      byDiv[div].forEach((t, idx) => {
+        t.finish = idx + 1;
+        if (!lead || idx === 0) t.gb = "—";
+        else {
+          const gb = ((lead.w - t.w) + (t.l - lead.l)) / 2;
+          t.gb = gb === 0 ? "—" : gb.toFixed(1).replace(/\.0$/, "");
+        }
+      });
+    });
+    return byDiv;
+  }
+
+  function renderDivisionCard(divName, rows, seasonNum) {
+    if (!rows || !rows.length) return "";
+    const trs = rows.map(t => `
+      <tr>
+        <td class="left"><a href="#/teams/${esc(t.fid)}/${seasonNum}"><strong>${esc(t.abbr)}</strong></a> <span style="color:#666;font-size:10.5px;">${esc(t.name.split(" ").slice(-1)[0])}</span></td>
+        <td>${t.w}</td>
+        <td>${t.l}</td>
+        <td>${fmtRate(t.pct, 3)}</td>
+        <td>${esc(t.gb)}</td>
+        <td>${hasVal(t.r) ? t.r : "—"}</td>
+        <td>${hasVal(t.ra) ? t.ra : "—"}</td>
+      </tr>`).join("");
+    return `
+      <div class="card" style="margin-bottom:0;">
+        <h3 class="card-title">${esc(divName)}</h3>
+        <table class="mini">
+          <thead><tr><th class="left">Tm</th><th>W</th><th>L</th><th>W-L%</th><th>GB</th><th>R</th><th>RA</th></tr></thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function getLeagueTotals(rowsBat, rowsPit) {
+    let ab = 0, h = 0, b2 = 0, b3 = 0, hr = 0, bb = 0, hbp = 0, sf = 0, r = 0, sb = 0, so = 0;
+    let hasHbp = false, hasSf = false;
+    rowsBat.forEach(x => {
+      ab += num(x.AB); h += num(x.H); b2 += num(x["2B"]); b3 += num(x["3B"]); hr += num(x.HR);
+      bb += num(x.BB); r += num(x.R); sb += num(x.SB); so += num(x.SO);
+      if (hasVal(x.HBP)) { hbp += num(x.HBP); hasHbp = true; }
+      if (hasVal(x.SF)) { sf += num(x.SF); hasSf = true; }
+    });
+    const tb = h + b2 + 2 * b3 + 3 * hr;
+    const ba = ab > 0 ? h / ab : null;
+    const obpDen = ab + bb + (hasHbp ? hbp : 0) + (hasSf ? sf : 0);
+    const obp = obpDen > 0 ? (h + bb + (hasHbp ? hbp : 0)) / obpDen : null;
+    const slg = ab > 0 ? tb / ab : null;
+    const ops = (obp !== null && slg !== null) ? obp + slg : null;
+
+    let thirds = 0, ph = 0, er = 0, pbb = 0, pso = 0, phr = 0;
+    rowsPit.forEach(x => {
+      thirds += ipToThirds(x.IP, x.IP_str);
+      ph += num(x.H); er += num(x.ER); pbb += num(x.BB); pso += num(x.SO); phr += num(x.HR);
+    });
+    const ip = thirds / 3;
+    const era = ip > 0 ? (er * 9) / ip : null;
+    const whip = ip > 0 ? (pbb + ph) / ip : null;
+    return { ab, h, hr, r, sb, so, ba, obp, slg, ops, ip, er, era, whip, phr, pso };
+  }
+
+  function renderLeaderMiniCard(title, rows, key, fmt, moreHref) {
+    const trs = rows.slice(0, 5).map((r, i) => `
+      <tr>
+        <td class="rank">${i + 1}.</td>
+        <td class="left"><a href="#/players/${slugify(r.player)}">${esc(r.player)}</a> <span style="color:#666;font-size:10px;">${esc(r.team)}</span></td>
+        <td class="bold">${fmt(r[key])}</td>
+      </tr>`).join("");
+    return `
+      <div class="card" style="margin-bottom:0;">
+        <h3 class="card-title"><span>${esc(title)}</span>${moreHref ? `<a href="${moreHref}">Full List</a>` : ""}</h3>
+        <table class="mini"><tbody>${trs || `<tr><td colspan="3" class="left">—</td></tr>`}</tbody></table>
+      </div>`;
+  }
+
+  function computeLeaders(batRows, pitRows, lgFilter) {
+    const fb = lgFilter === "ALL" ? batRows : batRows.filter(r => r.lg === lgFilter);
+    const fp = lgFilter === "ALL" ? pitRows : pitRows.filter(r => r.lg === lgFilter);
+    const maxAB = fb.reduce((m, r) => Math.max(m, num(r.AB)), 0);
+    const qualAB = maxAB >= 450 ? 250 : Math.max(30, Math.floor(maxAB * 0.45));
+    const maxIP = fp.reduce((m, r) => Math.max(m, ipToThirds(r.IP, r.IP_str) / 3), 0);
+    const qualIP = maxIP >= 120 ? 80 : Math.max(10, Math.floor(maxIP * 0.45));
+
+    const qualBat = fb.filter(r => num(r.AB) >= qualAB);
+    const qualPit = fp.filter(r => ipToThirds(r.IP, r.IP_str) / 3 >= qualIP);
+
+    const sortDesc = (arr, fn) => arr.slice().sort((a, b) => num(fn(b), -9999) - num(fn(a), -9999));
+    const sortAsc = (arr, fn) => arr.slice().sort((a, b) => num(fn(a), 9999) - num(fn(b), 9999));
+
+    return {
+      qualAB, qualIP,
+      ba: sortDesc(qualBat, r => r.AVG),
+      obp: sortDesc(qualBat, r => r.OBP),
+      slg: sortDesc(qualBat, r => r.SLG),
+      ops: sortDesc(qualBat, r => r.OPS),
+      hr: sortDesc(fb, r => r.HR),
+      rbi: sortDesc(fb.filter(r => hasVal(r.RBI)), r => r.RBI),
+      h: sortDesc(fb, r => r.H),
+      r: sortDesc(fb.filter(r => hasVal(r.R)), r => r.R),
+      sb: sortDesc(fb, r => r.SB),
+      b2: sortDesc(fb, r => r["2B"]),
+      b3: sortDesc(fb, r => r["3B"]),
+      bb: sortDesc(fb, r => r.BB),
+      w: sortDesc(fp, r => r.W),
+      era: sortAsc(qualPit, r => r.ERA),
+      whip: sortAsc(qualPit, r => r.WHIP),
+      so: sortDesc(fp, r => r.SO),
+      sv: sortDesc(fp, r => r.SV),
+      ip: sortDesc(fp, r => ipToThirds(r.IP, r.IP_str)),
+      cg: sortDesc(fp.filter(r => hasVal(r.CG)), r => r.CG),
+      sho: sortDesc(fp.filter(r => hasVal(r.SHO)), r => r.SHO),
+    };
+  }
+
+  /* ---------------- Routes ---------------- */
+  async function renderHome() {
+    const s = STATE.activeSeason;
+    const sd = await ensureSeasonLoaded(s);
+    if (!sd) return `<div class="empty-note">Season ${s} is not loaded yet.</div>`;
+
+    const byDiv = getStandingsByDiv(sd);
+    const lgt = getLeagueTotals(sd.batting || [], sd.pitching || []);
+    const leaders = computeLeaders(sd.batting || [], sd.pitching || [], "ALL");
+    const franchises = (STATE.index && STATE.index.franchises) || [];
+
+    const alDivHtml = DIV_ORDER_AL.map(d => renderDivisionCard(d, byDiv[d], s)).join("");
+    const nlDivHtml = DIV_ORDER_NL.map(d => renderDivisionCard(d, byDiv[d], s)).join("");
+
+    const divTeamList = (divs) => divs.map(d => {
+      const list = franchises.filter(f => f.div === d).sort((a, b) => a.abbr.localeCompare(b.abbr));
+      if (!list.length) return "";
+      return `<div class="div-list"><strong>${esc(d.replace(/^(AL|NL)\s+/, ""))}:</strong>${list.map(f => `<a href="#/teams/${f.fid}">${esc(f.abbr)}</a>`).join("")}</div>`;
+    }).join("");
+
+    const trendingHtml = leaders.ops.slice(0, 8).map(r =>
+      `<a href="#/players/${slugify(r.player)}" style="display:inline-block;margin:2px 8px 2px 0;font-size:12px;">${esc(r.player)} (${esc(r.team)})</a>`
+    ).join("");
+
+    return `
+      <div class="stats-pullout">
+        <div class="sp-label">Season ${s}</div>
+        <div class="sp-items">
+          <div class="sp-cell"><div class="sp-k">Teams</div><div class="sp-v">${Object.keys(sd.teams || {}).length}</div></div>
+          <div class="sp-cell"><div class="sp-k">Lg BA</div><div class="sp-v">${fmtRate(lgt.ba, 3)}</div></div>
+          <div class="sp-cell"><div class="sp-k">Lg OBP</div><div class="sp-v">${fmtRate(lgt.obp, 3)}</div></div>
+          <div class="sp-cell"><div class="sp-k">Lg SLG</div><div class="sp-v">${fmtRate(lgt.slg, 3)}</div></div>
+          <div class="sp-cell"><div class="sp-k">Lg OPS</div><div class="sp-v">${fmtRate(lgt.ops, 3)}</div></div>
+          <div class="sp-cell"><div class="sp-k">Lg ERA</div><div class="sp-v">${fmtDec(lgt.era, 2)}</div></div>
+          <div class="sp-cell"><div class="sp-k">HR</div><div class="sp-v">${fmtInt(lgt.hr)}</div></div>
+          <div class="sp-cell"><div class="sp-k">SO</div><div class="sp-v">${fmtInt(lgt.pso)}</div></div>
+        </div>
+      </div>
+
+      <div class="home-grid">
+        <div>
+          <h2 class="section-title" style="margin-top:0;">Season ${s} Standings <span class="sub"><a href="#/seasons/${s}">Season Page</a></span></h2>
+          <div style="font-size:11.5px;font-weight:700;color:#900;margin:4px 0;">American League</div>
+          <div class="standings-grid" style="margin-bottom:10px;">${alDivHtml}</div>
+          <div style="font-size:11.5px;font-weight:700;color:#900;margin:4px 0;">National League</div>
+          <div class="standings-grid">${nlDivHtml}</div>
+
+          <h2 class="section-title">Every Major League Team <span class="sub"><a href="#/teams">Franchise Index</a></span></h2>
+          <div class="card">
+            <div class="card-body team-index-grid">
+              <div><div style="font-weight:700;font-size:11.5px;color:#900;margin-bottom:4px;">American League</div>${divTeamList(DIV_ORDER_AL)}</div>
+              <div><div style="font-weight:700;font-size:11.5px;color:#900;margin-bottom:4px;">National League</div>${divTeamList(DIV_ORDER_NL)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="section-title" style="margin-top:0;">Season ${s} Leaders <span class="sub"><a href="#/leaders/${s}">All Leaders</a></span></h2>
+          <div class="leaders-mini-grid">
+            ${renderLeaderMiniCard("Batting Average", leaders.ba, "AVG", v => fmtRate(v, 3), `#/leaders/${s}`)}
+            ${renderLeaderMiniCard("Home Runs", leaders.hr, "HR", fmtInt, `#/leaders/${s}`)}
+            ${renderLeaderMiniCard("On-Base + Slugging", leaders.ops, "OPS", v => fmtRate(v, 3), `#/leaders/${s}`)}
+            ${renderLeaderMiniCard("Earned Run Average", leaders.era, "ERA", v => fmtDec(v, 2), `#/leaders/${s}`)}
+            ${renderLeaderMiniCard("Wins", leaders.w, "W", fmtInt, `#/leaders/${s}`)}
+            ${renderLeaderMiniCard("Strikeouts", leaders.so, "SO", fmtInt, `#/leaders/${s}`)}
+          </div>
+
+          <h2 class="section-title">Notable Players <span class="sub"><a href="#/players">All Players</a></span></h2>
+          <div class="card"><div class="card-body">${trendingHtml || "—"}</div></div>
+
+          <h2 class="section-title">Loaded Seasons <span class="sub"><a href="#/seasons">S1–S67 Almanac</a></span></h2>
+          <div class="card"><div class="card-body">
+            ${getLoadedSeasonsDesc().map(yr => `<a href="#/seasons/${yr}" style="display:inline-block;margin:2px 6px 2px 0;font-weight:${yr === s ? "700" : "400"};">Season ${yr}</a>`).join("")}
+          </div></div>
+          ${(() => {
+            const alm = STATE.history && STATE.history.almanac;
+            if (!alm || !Array.isArray(alm.seasons)) return "";
+            const rec = alm.seasons.slice(-5).reverse();
+            const trs = rec.map(r => {
+              const ch = r.ws_champion || {};
+              const ru = r.ws_runner_up || {};
+              return `<tr><td class="center"><a href="#/seasons/${r.season}"><strong>${r.season}</strong></a></td><td class="left"><a href="#/teams/${ch.fid}">${esc(ch.name)}</a></td><td class="left"><a href="#/teams/${ru.fid}">${esc(ru.name)}</a></td></tr>`;
+            }).join("");
+            return `<h2 class="section-title">Recent World Series <span class="sub"><a href="#/playoffs">Playoffs &amp; History</a></span></h2>
+              <div class="card"><table class="mini"><thead><tr><th class="center">Yr</th><th class="left">Champion</th><th class="left">Runner-Up</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+          })()}
+        </div>
+      </div>
+    `;
+  }
+
+  async function renderTeams() {
+    await ensureAllSeasonsLoaded();
+    const seasons = getLoadedSeasonsDesc();
+    const rows = (STATE.index.franchises || []).map(f => {
+      let w = 0, l = 0, yrs = 0, minS = null, maxS = null;
+      seasons.forEach(s => {
+        const td = STATE.seasonsCache[s] && STATE.seasonsCache[s].teams;
+        const t = td && td[String(f.fid)];
+        if (t) {
+          w += num(t.w); l += num(t.l); yrs++;
+          if (minS === null || s < minS) minS = s;
+          if (maxS === null || s > maxS) maxS = s;
+        }
+      });
+      const g = w + l;
+      return {
+        fid: f.fid, name: f.name, abbr: f.abbr, lg: f.lg, div: f.div, owner: f.owner || "",
+        from: minS, to: maxS, yrs, w, l, pct: g > 0 ? w / g : 0,
+        wsTitles: (f.ws_s1_s67 && f.ws_s1_s67.titles) || 0,
+        ballpark: f.s67_ballpark || "",
+      };
+    });
+
+    const cols = [
+      { key: "name", label: "Franchise", align: "left", render: r => `<a href="#/teams/${r.fid}"><strong>${esc(r.name)}</strong></a>` },
+      { key: "abbr", label: "Tm", align: "center" },
+      { key: "lg", label: "Lg", align: "center" },
+      { key: "div", label: "Division", align: "left" },
+      { key: "from", label: "From", render: r => hasVal(r.from) ? `S${r.from}` : "—" },
+      { key: "to", label: "To", render: r => hasVal(r.to) ? `S${r.to}` : "—" },
+      { key: "yrs", label: "Yrs", render: r => fmtInt(r.yrs) },
+      { key: "w", label: "W", render: r => fmtInt(r.w) },
+      { key: "l", label: "L", render: r => fmtInt(r.l) },
+      { key: "pct", label: "W-L%", render: r => fmtRate(r.pct, 3) },
+      { key: "wsTitles", label: "WS", align: "center", render: r => r.wsTitles ? `<strong>${r.wsTitles}</strong>` : "0" },
+      { key: "owner", label: "Owner", align: "left" },
+      { key: "ballpark", label: "Ballpark", align: "left" },
+    ];
+
+    return `
+      <h1 class="page-title">Satchel Paige Franchises</h1>
+      <p style="margin:0 0 10px;color:#555;font-size:12px;">Click any franchise to view its year-by-year record and historical name/owner eras.</p>
+      ${buildSortableTable("tbl-franchises", cols, rows)}
+    `;
+  }
+
+  function resolveOwnerForSeason(f, seasonNum) {
+    if (f && Array.isArray(f.eras)) {
+      for (let i = 0; i < f.eras.length; i++) {
+        const er = f.eras[i];
+        const m = String(er.seasons || "").match(/S?(\d+)\s*[–-]\s*S?(\d+)/i);
+        if (m) {
+          const lo = parseInt(m[1], 10), hi = parseInt(m[2], 10);
+          if (seasonNum >= lo && seasonNum <= hi && er.owner) return er.owner;
+        }
+        const m1 = String(er.seasons || "").match(/^S?(\d+)$/i);
+        if (m1 && parseInt(m1[1], 10) === seasonNum && er.owner) return er.owner;
+      }
+    }
+    return (f && f.owner) || "";
+  }
+
+  function resolveEraNameForSeason(f, seasonNum) {
+    if (f && Array.isArray(f.eras)) {
+      for (let i = 0; i < f.eras.length; i++) {
+        const er = f.eras[i];
+        const notes = String(er.notes || "");
+        const m = String(er.seasons || "").match(/S?(\d+)\s*[–-]\s*S?(\d+)/i);
+        if (m) {
+          const lo = parseInt(m[1], 10), hi = parseInt(m[2], 10);
+          if (seasonNum >= lo && seasonNum <= hi) {
+            if (notes.toLowerCase().includes("muckluck")) return "KC Mucklucks";
+          }
+        }
+      }
+    }
+    return (f && f.name) || "";
+  }
+
+  function formatOrdinal(n) {
+    if (!n) return "";
+    const s = ["th", "st", "nd", "rd"];
+    const v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+
+  function computeTopPlayerForTeamSeason(sd, fid) {
+    const fStr = String(fid);
+    const bat = (sd.batting || []).filter(r => String(r.fid) === fStr);
+    const pit = (sd.pitching || []).filter(r => String(r.fid) === fStr);
+    let best = null;
+    if (bat.length) {
+      const qual = bat.filter(r => num(r.AB) >= 100);
+      const pool = qual.length ? qual : bat;
+      let bestScore = -1e9;
+      pool.forEach(r => {
+        const score = hasVal(r.RC) ? num(r.RC) : (num(r.OPS) * Math.max(1, num(r.AB)));
+        if (score > bestScore) {
+          bestScore = score;
+          best = {
+            name: r.player,
+            slug: slugify(r.player),
+            stat: hasVal(r.RC) ? fmtDec(r.RC, 1) : fmtRate(r.OPS, 3),
+          };
+        }
+      });
+    } else if (pit.length) {
+      let bestIp = -1;
+      pit.forEach(r => {
+        const ip3 = ipToThirds(r.IP, r.IP_str);
+        if (ip3 > bestIp) {
+          bestIp = ip3;
+          best = { name: r.player, slug: slugify(r.player), stat: fmtDec(r.ERA, 2) };
+        }
+      });
+    }
+    return best;
+  }
+
+  async function renderFranchise(fid) {
+    await ensureAllSeasonsLoaded();
+    const f = getFranchise(fid);
+    const seasons = getLoadedSeasonsDesc();
+    const yrMap = {}; // seasonNum -> unified row
+    let totW = 0, totL = 0, totTies = 0;
+
+    seasons.forEach(s => {
+      const sd = STATE.seasonsCache[s];
+      if (!sd || !sd.teams) return;
+      const t = sd.teams[String(fid)];
+      if (!t) return;
+      const byDiv = getStandingsByDiv(sd);
+      const dList = byDiv[t.div] || [];
+      const found = dList.find(x => String(x.fid) === String(fid));
+      const finish = found ? found.finish : null;
+      const divSize = dList.length || 4;
+      const gbRaw = found ? found.gb : "—";
+      const gbDisp = (!gbRaw || gbRaw === "—" || gbRaw === "--") ? "--" : (String(gbRaw).includes(".") ? String(gbRaw) : `${gbRaw}.0`);
+      const w = num(t.w), l = num(t.l), ties = num(t.ties, 0);
+      const g = num(t.g, w + l + ties);
+      const rVal = hasVal(t.r) ? num(t.r) : null;
+      const raVal = hasVal(t.ra) ? num(t.ra) : null;
+      let pythPct = null;
+      if (rVal !== null && raVal !== null && (rVal > 0 || raVal > 0)) {
+        const r2 = Math.pow(rVal, 1.83), ra2 = Math.pow(raVal, 1.83);
+        pythPct = r2 / (r2 + ra2);
+      }
+      const nBat = (sd.batting || []).filter(r => String(r.fid) === String(fid)).length || null;
+      const nPit = (sd.pitching || []).filter(r => String(r.fid) === String(fid)).length || null;
+      const topP = t.top_player
+        ? { name: t.top_player, slug: slugify(t.top_player), stat: hasVal(t.top_player_val) ? fmtDec(t.top_player_val, 1) : "" }
+        : computeTopPlayerForTeamSeason(sd, fid);
+
+      totW += w; totL += l; totTies += ties;
+      yrMap[s] = {
+        season: s,
+        linked: true,
+        tm: t.name || f.name,
+        owner: t.owner || resolveOwnerForSeason(f, s),
+        lg: t.div || t.lg || f.div || f.lg || "",
+        g, w, l, ties,
+        pct: g > 0 ? w / g : 0,
+        pyth: pythPct,
+        finish,
+        finishDisp: finish ? `${formatOrdinal(finish)} of ${divSize}` : "",
+        gb: gbDisp,
+        gbNum: gbDisp === "--" ? 0 : parseFloat(gbDisp),
+        playoffs: t.playoffs || "",
+        r: rVal, ra: raVal,
+        attendance: hasVal(t.attendance) ? num(t.attendance) : null,
+        batAge: hasVal(t.bat_age) ? num(t.bat_age) : null,
+        pAge: hasVal(t.p_age) ? num(t.p_age) : null,
+        nBat, nPit,
+        topPlayer: topP,
+      };
+    });
+
+    // Merge earlier archive records (e.g. from franchise_records_archive or data/history/*.json) into the EXACT same table
+    const archiveRec = (STATE.index.franchise_records_archive && STATE.index.franchise_records_archive[String(fid)]) || [];
+    archiveRec.forEach(x => {
+      const s = Number(x.season || x.year);
+      if (!s) return;
+      if (yrMap[s]) {
+        if (!yrMap[s].playoffs && x.playoffs) yrMap[s].playoffs = x.playoffs;
+        if (!hasVal(yrMap[s].attendance) && hasVal(x.attendance)) yrMap[s].attendance = num(x.attendance);
+        if (!hasVal(yrMap[s].batAge) && hasVal(x.bat_age || x.BatAge)) yrMap[s].batAge = num(x.bat_age || x.BatAge);
+        if (!hasVal(yrMap[s].pAge) && hasVal(x.p_age || x.PAge)) yrMap[s].pAge = num(x.p_age || x.PAge);
+        if (x.owner && !yrMap[s].owner) yrMap[s].owner = x.owner;
+        if (x.team_name && !yrMap[s].tm) yrMap[s].tm = x.team_name;
+        return;
+      }
+      const w = num(x.w), l = num(x.l), ties = num(x.ties, 0);
+      const g = num(x.g, w + l + ties);
+      const rVal = hasVal(x.r) ? num(x.r) : null;
+      const raVal = hasVal(x.ra) ? num(x.ra) : null;
+      let pythPct = null;
+      if (hasVal(x.pyth)) pythPct = num(x.pyth);
+      else if (rVal !== null && raVal !== null && (rVal > 0 || raVal > 0)) {
+        const r2 = Math.pow(rVal, 1.83), ra2 = Math.pow(raVal, 1.83);
+        pythPct = r2 / (r2 + ra2);
+      }
+      const finishStr = x.finish_text || (x.place ? (String(x.place).includes("of") ? x.place : `${x.place} of 4`) : "");
+      const notePlayoff = x.playoffs || (x.note && !/in progress/i.test(x.note) ? x.note : "");
+      const gbRaw = hasVal(x.gb) ? String(x.gb) : "";
+      const gbDisp = (!gbRaw || gbRaw === "—" || gbRaw === "--") ? "" : (gbRaw.includes(".") ? gbRaw : `${gbRaw}.0`);
+      const topP = x.top_player
+        ? { name: x.top_player, slug: slugify(x.top_player), stat: hasVal(x.top_player_val) ? fmtDec(x.top_player_val, 1) : "" }
+        : null;
+      totW += w; totL += l; totTies += ties;
+      yrMap[s] = {
+        season: s,
+        linked: false,
+        tm: x.team_name || x.tm || resolveEraNameForSeason(f, s),
+        owner: x.owner || resolveOwnerForSeason(f, s),
+        lg: x.lg || f.div || f.lg || "",
+        g, w, l, ties,
+        pct: hasVal(x.pct) ? num(x.pct) : (g > 0 ? w / g : 0),
+        pyth: pythPct,
+        finish: parseInt(String(x.place || "0"), 10) || null,
+        finishDisp: finishStr,
+        gb: gbDisp,
+        gbNum: gbDisp ? parseFloat(gbDisp) : null,
+        playoffs: notePlayoff,
+        r: rVal, ra: raVal,
+        attendance: hasVal(x.attendance) ? num(x.attendance) : null,
+        batAge: hasVal(x.bat_age || x.BatAge) ? num(x.bat_age || x.BatAge) : null,
+        pAge: hasVal(x.p_age || x.PAge) ? num(x.p_age || x.PAge) : null,
+        nBat: hasVal(x.n_bat || x.num_bat) ? num(x.n_bat || x.num_bat) : null,
+        nPit: hasVal(x.n_pit || x.num_pit) ? num(x.n_pit || x.num_pit) : null,
+        topPlayer: topP,
+      };
+    });
+
+    const tableId = "tbl-hist-" + fid;
+    const rows = Object.values(yrMap);
+    const st = STATE.sortState[tableId] || { key: "season", dir: "desc" };
+    const cols = [
+      { key: "season", label: "Year", align: "center" },
+      { key: "tm", label: "Tm", align: "left" },
+      { key: "owner", label: "Owner", align: "left" },
+      { key: "lg", label: "Lg", align: "left" },
+      { key: "g", label: "G" },
+      { key: "w", label: "W" },
+      { key: "l", label: "L" },
+      { key: "ties", label: "Ties" },
+      { key: "pct", label: "W-L%" },
+      { key: "pyth", label: "pythW-L%" },
+      { key: "finish", label: "Finish", align: "center" },
+      { key: "gb", label: "GB" },
+      { key: "playoffs", label: "Playoffs", align: "left" },
+      { key: "r", label: "R" },
+      { key: "ra", label: "RA" },
+      { key: "attendance", label: "Attendance" },
+      { key: "batAge", label: "BatAge" },
+      { key: "pAge", label: "PAge" },
+      { key: "nBat", label: "#Bat" },
+      { key: "nPit", label: "#P" },
+      { key: "topPlayerName", label: "Top Player", align: "left" },
+    ];
+
+    rows.sort((a, b) => {
+      const k = st.key;
+      const getV = r => {
+        if (k === "gb") return r.gbNum;
+        if (k === "topPlayerName") return r.topPlayer ? r.topPlayer.name : "";
+        return r[k];
+      };
+      const av = getV(a), bv = getV(b);
+      const aM = !hasVal(av), bM = !hasVal(bv);
+      if (aM && bM) return b.season - a.season;
+      if (aM) return 1;
+      if (bM) return -1;
+      if (typeof av === "number" && typeof bv === "number") return st.dir === "asc" ? av - bv : bv - av;
+      const sa = String(av).toLowerCase(), sb = String(bv).toLowerCase();
+      if (sa < sb) return st.dir === "asc" ? -1 : 1;
+      if (sa > sb) return st.dir === "asc" ? 1 : -1;
+      return b.season - a.season;
+    });
+
+    const headerCells = cols.map(c => {
+      const cls = [];
+      if (c.align === "left") cls.push("left");
+      else if (c.align === "center") cls.push("center");
+      cls.push("sortable");
+      if (st.key === c.key) cls.push(st.dir === "asc" ? "sort-asc" : "sort-desc");
+      return `<th class="${cls.join(" ")}" data-table="${esc(tableId)}" data-key="${esc(c.key)}">${esc(c.label)}</th>`;
+    }).join("");
+
+    const footerCells = cols.map(c => {
+      const cls = c.align === "left" ? "left" : (c.align === "center" ? "center" : "");
+      return `<th class="${cls}">${esc(c.label)}</th>`;
+    }).join("");
+
+    const bodyRows = rows.map(r => {
+      const yrCell = r.linked
+        ? `<a href="#/teams/${fid}/${r.season}">${r.season}</a>`
+        : `${r.season}`;
+      const tmCell = r.linked
+        ? `<a href="#/teams/${fid}/${r.season}">${esc(r.tm)}</a>`
+        : `${esc(r.tm)}`;
+      const lgCell = r.linked
+        ? `<a href="#/seasons/${r.season}">${esc(r.lg)}</a>`
+        : `${esc(r.lg)}`;
+      const topCell = r.topPlayer
+        ? `<a href="#/players/${esc(r.topPlayer.slug)}">${esc(r.topPlayer.name)}</a>${r.topPlayer.stat ? ` (${esc(r.topPlayer.stat)})` : ""}`
+        : "";
+      const playoffCell = r.playoffs
+        ? (r.linked ? `<a href="#/teams/${fid}/${r.season}">${esc(r.playoffs)}</a>` : esc(r.playoffs))
+        : "";
+
+      return `<tr>
+        <td class="center">${yrCell}</td>
+        <td class="left">${tmCell}</td>
+        <td class="left">${esc(r.owner)}</td>
+        <td class="left">${lgCell}</td>
+        <td>${fmtInt(r.g)}</td>
+        <td>${fmtInt(r.w)}</td>
+        <td>${fmtInt(r.l)}</td>
+        <td>${fmtInt(r.ties)}</td>
+        <td>${fmtRate(r.pct, 3)}</td>
+        <td>${r.pyth !== null ? fmtRate(r.pyth, 3) : ""}</td>
+        <td class="center">${esc(r.finishDisp)}</td>
+        <td>${esc(r.gb)}</td>
+        <td class="left">${playoffCell}</td>
+        <td>${r.r !== null ? fmtInt(r.r) : ""}</td>
+        <td>${r.ra !== null ? fmtInt(r.ra) : ""}</td>
+        <td>${r.attendance !== null ? fmtInt(r.attendance) : ""}</td>
+        <td>${r.batAge !== null ? fmtDec(r.batAge, 1) : ""}</td>
+        <td>${r.pAge !== null ? fmtDec(r.pAge, 1) : ""}</td>
+        <td>${r.nBat !== null ? fmtInt(r.nBat) : ""}</td>
+        <td>${r.nPit !== null ? fmtInt(r.nPit) : ""}</td>
+        <td class="left">${topCell}</td>
+      </tr>`;
+    }).join("");
+
+    const shortName = f.name.split(" ").slice(-1)[0];
+    const latestLinked = rows.filter(r => r.linked).sort((a, b) => b.season - a.season)[0];
+    const totG = totW + totL + totTies;
+
+    return `
+      <div class="bref-fr-layout">
+        <aside class="bref-sidebar">
+          <div class="bref-sidebar-title"><a href="#/teams/${fid}">${esc(shortName)} History</a></div>
+          <div class="bref-sb-group">
+            <div class="bref-sb-heading">Year-by-Year Stats <span class="chev">&#9662;</span></div>
+            <ul class="bref-sb-links">
+              ${latestLinked ? `<li><a href="#/teams/${fid}/${latestLinked.season}">${latestLinked.season} ${esc(shortName)}</a></li>` : ""}
+              <li><a href="#/teams/${fid}">Franchise History</a></li>
+              <li><a href="#/teams">All Franchises</a></li>
+            </ul>
+          </div>
+          <div class="bref-sb-group">
+            <div class="bref-sb-heading">Leaders <span class="chev">&#9662;</span></div>
+            <ul class="bref-sb-links">
+              ${latestLinked ? `<li><a href="#/leaders/${latestLinked.season}">Season ${latestLinked.season} Leaders</a></li>` : ""}
+              <li><a href="#/leaders">League Leaders</a></li>
+            </ul>
+          </div>
+          <div class="bref-sb-group">
+            <div class="bref-sb-heading">People <span class="chev">&#9662;</span></div>
+            <ul class="bref-sb-links">
+              <li><a href="#/players">Player Directory</a></li>
+            </ul>
+          </div>
+          <div class="bref-sb-group" style="border-bottom:none;">
+            <div class="bref-sb-heading">On this page <span class="chev">&#9652;</span></div>
+            <ul class="bref-sb-links">
+              <li><a href="#/teams/${fid}">Year-by-Year Record</a></li>
+              <li><a href="#/seasons">Browse Seasons</a></li>
+            </ul>
+          </div>
+        </aside>
+
+        <div class="bref-fr-main">
+          <div class="bref-fr-header">
+            <h1 class="page-title">${esc(f.name)} Team History &amp; Encyclopedia</h1>
+            <p class="bref-fr-sub"><strong>Seasons:</strong> ${rows.length} &nbsp;|&nbsp; <strong>Record:</strong> ${totW}-${totL}${totTies ? `-${totTies}` : ""} (${fmtRate(totG > 0 ? totW / totG : 0, 3)}) &nbsp;|&nbsp; <strong>Division:</strong> ${esc(f.div)}${(f.ws_s1_s67 && f.ws_s1_s67.titles) ? ` &nbsp;|&nbsp; <strong>World Series:</strong> ${f.ws_s1_s67.titles} (${(f.ws_s1_s67.title_seasons || []).map(y => "S" + y).join(", ")})` : ""}</p>
+          </div>
+          <div class="bref-hist-wrap">
+            <table class="bref-hist-table" id="${esc(tableId)}">
+              <thead><tr>${headerCells}</tr></thead>
+              <tbody>${bodyRows || `<tr><td colspan="${cols.length}" class="left">No seasons loaded.</td></tr>`}</tbody>
+              <tfoot><tr>${footerCells}</tr></tfoot>
+            </table>
+          </div>
+          ${(() => {
+            const bp = f.ballpark_s67;
+            if (!bp || !bp.dimensions) return "";
+            const dm = bp.dimensions, ef = bp.effects || {};
+            return `<div class="card">
+              <h3 class="card-title">Ballpark — ${esc(bp.ballpark)} <a href="#/ballparks">All Ballparks</a></h3>
+              <div class="card-body">
+                <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Dimensions (ft)</div>
+                <div class="park-grid">
+                  <div class="park-chip"><div class="pk-k">LF</div><div class="pk-v">${dm.lf}</div></div>
+                  <div class="park-chip"><div class="pk-k">LCF</div><div class="pk-v">${dm.lcf}</div></div>
+                  <div class="park-chip"><div class="pk-k">CF</div><div class="pk-v">${dm.cf}</div></div>
+                  <div class="park-chip"><div class="pk-k">RCF</div><div class="pk-v">${dm.rcf}</div></div>
+                  <div class="park-chip"><div class="pk-k">RF</div><div class="pk-v">${dm.rf}</div></div>
+                </div>
+                <div style="font-size:11px;font-weight:700;color:#555;margin:10px 0 3px;">Park Effects</div>
+                <div class="park-grid">
+                  <div class="park-chip"><div class="pk-k">1B</div><div class="pk-v">${fmtEff(ef["1b"])}</div></div>
+                  <div class="park-chip"><div class="pk-k">2B</div><div class="pk-v">${fmtEff(ef["2b"])}</div></div>
+                  <div class="park-chip"><div class="pk-k">3B</div><div class="pk-v">${fmtEff(ef["3b"])}</div></div>
+                  <div class="park-chip"><div class="pk-k">HR LF</div><div class="pk-v">${fmtEff(ef.hr_lf)}</div></div>
+                  <div class="park-chip"><div class="pk-k">HR RF</div><div class="pk-v">${fmtEff(ef.hr_rf)}</div></div>
+                </div>
+              </div>
+            </div>`;
+          })()}
+        </div>
+      </div>
+    `;
+  }
+
+  function batStdCols(includeTeam) {
+    const cols = [
+      { key: "player", label: "Name", align: "left", render: r => `<a href="#/players/${slugify(r.player)}"><strong>${esc(r.player)}</strong></a>` },
+    ];
+    if (includeTeam) cols.push({ key: "team", label: "Tm", align: "center", render: r => `<a href="#/teams/${r.fid}/${r.season}">${esc(r.team)}</a>` });
+    cols.push(
+      { key: "Pos", label: "Pos", align: "center" },
+      { key: "G", label: "G", render: r => fmtInt(r.G) },
+      { key: "PA", label: "PA", render: r => fmtInt(r.PA) },
+      { key: "AB", label: "AB", render: r => fmtInt(r.AB) },
+      { key: "R", label: "R", render: r => fmtInt(r.R) },
+      { key: "H", label: "H", render: r => fmtInt(r.H) },
+      { key: "2B", label: "2B", render: r => fmtInt(r["2B"]) },
+      { key: "3B", label: "3B", render: r => fmtInt(r["3B"]) },
+      { key: "HR", label: "HR", render: r => fmtInt(r.HR) },
+      { key: "RBI", label: "RBI", render: r => fmtInt(r.RBI) },
+      { key: "SB", label: "SB", render: r => fmtInt(r.SB) },
+      { key: "CS", label: "CS", render: r => fmtInt(r.CS) },
+      { key: "BB", label: "BB", render: r => fmtInt(r.BB) },
+      { key: "SO", label: "SO", render: r => fmtInt(r.SO) },
+      { key: "AVG", label: "BA", render: r => fmtRate(r.AVG, 3) },
+      { key: "OBP", label: "OBP", render: r => fmtRate(r.OBP, 3) },
+      { key: "SLG", label: "SLG", render: r => fmtRate(r.SLG, 3) },
+      { key: "OPS", label: "OPS", render: r => fmtRate(r.OPS, 3), bold: true },
+      { key: "HBP", label: "HBP", render: r => fmtInt(r.HBP) },
+    );
+    return cols;
+  }
+
+  function batAdvCols() {
+    return [
+      { key: "player", label: "Name", align: "left", render: r => `<a href="#/players/${slugify(r.player)}"><strong>${esc(r.player)}</strong></a>` },
+      { key: "Pos", label: "Pos", align: "center" },
+      { key: "G", label: "G", render: r => fmtInt(r.G) },
+      { key: "PA", label: "PA", render: r => fmtInt(r.PA) },
+      { key: "IBB", label: "IBB", render: r => fmtInt(r.IBB) },
+      { key: "SF", label: "SF", render: r => fmtInt(r.SF) },
+      { key: "SH", label: "SH", render: r => fmtInt(r.SH) },
+      { key: "GIDP", label: "GIDP", render: r => fmtInt(r.GIDP) },
+      { key: "ISO", label: "ISO", render: r => fmtRate(r.ISO, 3) },
+      { key: "SecA", label: "SecA", render: r => fmtRate(r.SecA, 3) },
+      { key: "RC", label: "RC", render: r => fmtDec(r.RC, 2) },
+    ];
+  }
+
+  function pitStdCols(includeTeam) {
+    const cols = [
+      { key: "player", label: "Name", align: "left", render: r => `<a href="#/players/${slugify(r.player)}"><strong>${esc(r.player)}</strong></a>` },
+    ];
+    if (includeTeam) cols.push({ key: "team", label: "Tm", align: "center", render: r => `<a href="#/teams/${r.fid}/${r.season}">${esc(r.team)}</a>` });
+    cols.push(
+      { key: "W", label: "W", render: r => fmtInt(r.W) },
+      { key: "L", label: "L", render: r => fmtInt(r.L) },
+      { key: "ERA", label: "ERA", render: r => fmtDec(r.ERA, 2), bold: true },
+      { key: "G", label: "G", render: r => fmtInt(r.G) },
+      { key: "GS", label: "GS", render: r => fmtInt(r.GS) },
+      { key: "CG", label: "CG", render: r => fmtInt(r.CG) },
+      { key: "SHO", label: "SHO", render: r => fmtInt(r.SHO) },
+      { key: "SV", label: "SV", render: r => fmtInt(r.SV) },
+      { key: "SVO", label: "SVO", render: r => fmtInt(r.SVO) },
+      { key: "IP", label: "IP", sortVal: r => ipToThirds(r.IP, r.IP_str), render: r => esc(r.IP_str || thirdsToIpStr(ipToThirds(r.IP, r.IP_str))) },
+      { key: "H", label: "H", render: r => fmtInt(r.H) },
+      { key: "R", label: "R", render: r => fmtInt(r.R) },
+      { key: "ER", label: "ER", render: r => fmtInt(r.ER) },
+      { key: "HR", label: "HR", render: r => fmtInt(r.HR) },
+      { key: "BB", label: "BB", render: r => fmtInt(r.BB) },
+      { key: "SO", label: "SO", render: r => fmtInt(r.SO) },
+      { key: "WHIP", label: "WHIP", render: r => fmtDec(r.WHIP, 2) },
+    );
+    return cols;
+  }
+
+  function pitAdvCols() {
+    return [
+      { key: "player", label: "Name", align: "left", render: r => `<a href="#/players/${slugify(r.player)}"><strong>${esc(r.player)}</strong></a>` },
+      { key: "G", label: "G", render: r => fmtInt(r.G) },
+      { key: "GS", label: "GS", render: r => fmtInt(r.GS) },
+      { key: "BFP", label: "BF", render: r => fmtInt(r.BFP) },
+      { key: "QS", label: "QS", render: r => fmtInt(r.QS) },
+      { key: "IR", label: "IR", render: r => fmtInt(r.IR) },
+      { key: "IRS", label: "IRS", render: r => fmtInt(r.IRS) },
+      { key: "IBB", label: "IBB", render: r => fmtInt(r.IBB) },
+      { key: "HBP", label: "HBP", render: r => fmtInt(r.HBP) },
+      { key: "WP", label: "WP", render: r => fmtInt(r.WP) },
+      { key: "BK", label: "BK", render: r => fmtInt(r.BK) },
+      { key: "GIDP", label: "GIDP", render: r => fmtInt(r.GIDP) },
+      { key: "ERC", label: "ERC", render: r => fmtDec(r.ERC, 2) },
+    ];
+  }
+
+  function fldStdCols(includeTeam) {
+    const cols = [
+      { key: "player", label: "Name", align: "left", render: r => `<a href="#/players/${slugify(r.player)}"><strong>${esc(r.player)}</strong></a>` },
+    ];
+    if (includeTeam) cols.push({ key: "team", label: "Tm", align: "center", render: r => `<a href="#/teams/${r.fid}/${r.season}">${esc(r.team)}</a>` });
+    cols.push(
+      { key: "pos", label: "Pos", align: "center" },
+      { key: "GP", label: "G", render: r => fmtInt(r.GP) },
+      { key: "GS", label: "GS", render: r => fmtInt(r.GS) },
+      { key: "Inn", label: "Inn", sortVal: r => ipToThirds(null, r.Inn), render: r => esc(r.Inn || "—") },
+      { key: "PO", label: "PO", render: r => fmtInt(r.PO) },
+      { key: "A", label: "A", render: r => fmtInt(r.A) },
+      { key: "E", label: "E", render: r => fmtInt(r.E) },
+      { key: "DP", label: "DP", render: r => fmtInt(r.DP) },
+      { key: "Fld%", label: "Fld%", render: r => fmtRate(r["Fld%"], 3) },
+      { key: "RF", label: "RF/9", render: r => fmtDec(r.RF, 2) },
+    );
+    return cols;
+  }
+
+  function fldExtCols(includeTeam) {
+    const cols = [
+      { key: "player", label: "Name", align: "left", render: r => `<a href="#/players/${slugify(r.player)}"><strong>${esc(r.player)}</strong></a>` },
+    ];
+    if (includeTeam) cols.push({ key: "team", label: "Tm", align: "center", render: r => `<a href="#/teams/${r.fid}/${r.season}">${esc(r.team)}</a>` });
+    cols.push(
+      { key: "pos", label: "Pos", align: "center" },
+      { key: "GP", label: "G", render: r => fmtInt(r.GP) },
+      { key: "GS", label: "GS", render: r => fmtInt(r.GS) },
+      { key: "Inn", label: "Inn", sortVal: r => ipToThirds(null, r.Inn), render: r => esc(r.Inn || "—") },
+      { key: "PB", label: "PB", render: r => fmtInt(r.PB) },
+      { key: "CS", label: "CS", render: r => fmtInt(r.CS) },
+      { key: "SBA", label: "SBA", render: r => fmtInt(r.SBA) },
+      { key: "CS%", label: "CS%", render: r => fmtRate(r["CS%"], 3) },
+      { key: "PK", label: "PK", render: r => fmtInt(r.PK) },
+      { key: "C_ERA", label: "C ERA", render: r => num(r.C_ERA) > 0 ? fmtDec(r.C_ERA, 2) : "—" },
+    );
+    return cols;
+  }
+
+  function batTotalsFooter(rows) {
+    const sum = k => rows.some(r => hasVal(r[k])) ? rows.reduce((a, r) => a + num(r[k]), 0) : null;
+    const ab = sum("AB") || 0, h = sum("H") || 0, b2 = sum("2B") || 0, b3 = sum("3B") || 0, hr = sum("HR") || 0;
+    const bb = sum("BB") || 0, hbp = sum("HBP"), sf = sum("SF");
+    const tb = h + b2 + 2 * b3 + 3 * hr;
+    const avg = ab > 0 ? h / ab : null;
+    const obpDen = ab + bb + (hbp || 0) + (sf || 0);
+    const obp = obpDen > 0 ? (h + bb + (hbp || 0)) / obpDen : null;
+    const slg = ab > 0 ? tb / ab : null;
+    return [{
+      _rowClass: "total-row",
+      player: "Team Totals",
+      Pos: "", G: "", PA: fmtInt(sum("PA")), AB: fmtInt(ab),
+      R: fmtInt(sum("R")), H: fmtInt(h), "2B": fmtInt(b2), "3B": fmtInt(b3), HR: fmtInt(hr),
+      RBI: fmtInt(sum("RBI")), SB: fmtInt(sum("SB")), CS: fmtInt(sum("CS")),
+      BB: fmtInt(bb), SO: fmtInt(sum("SO")), HBP: fmtInt(hbp),
+      AVG: fmtRate(avg, 3), OBP: fmtRate(obp, 3), SLG: fmtRate(slg, 3),
+      OPS: (obp !== null && slg !== null) ? fmtRate(obp + slg, 3) : "—",
+    }];
+  }
+
+  function pitTotalsFooter(rows) {
+    const sum = k => rows.some(r => hasVal(r[k])) ? rows.reduce((a, r) => a + num(r[k]), 0) : null;
+    const thirds = rows.reduce((a, r) => a + ipToThirds(r.IP, r.IP_str), 0);
+    const ip = thirds / 3;
+    const h = sum("H") || 0, er = sum("ER") || 0, bb = sum("BB") || 0;
+    return [{
+      _rowClass: "total-row",
+      player: "Team Totals",
+      W: fmtInt(sum("W")), L: fmtInt(sum("L")),
+      ERA: ip > 0 ? fmtDec((er * 9) / ip, 2) : "—",
+      G: fmtInt(sum("G")), GS: fmtInt(sum("GS")), CG: fmtInt(sum("CG")), SHO: fmtInt(sum("SHO")),
+      SV: fmtInt(sum("SV")), SVO: fmtInt(sum("SVO")),
+      IP: thirdsToIpStr(thirds),
+      H: fmtInt(h), R: fmtInt(sum("R")), ER: fmtInt(er), HR: fmtInt(sum("HR")),
+      BB: fmtInt(bb), SO: fmtInt(sum("SO")),
+      WHIP: ip > 0 ? fmtDec((bb + h) / ip, 2) : "—",
+    }];
+  }
+
+  async function renderTeamSeason(fid, seasonNum) {
+    const s = Number(seasonNum);
+    const sd = await ensureSeasonLoaded(s);
+    if (!sd) return `<div class="empty-note">Season ${s} is not loaded.</div>`;
+    const f = getFranchise(fid);
+    const t = (sd.teams || {})[String(fid)];
+    if (!t) return `<div class="empty-note">No Season ${s} data found for ${esc(f.name)}.</div>`;
+
+    const bat = (sd.batting || []).filter(r => String(r.fid) === String(fid));
+    const pit = (sd.pitching || []).filter(r => String(r.fid) === String(fid));
+    const fld = (sd.fielding || []).filter(r => String(r.fid) === String(fid));
+    const fex = (sd.fielding_ext || []).filter(r => String(r.fid) === String(fid));
+    const hasBatAdv = bat.some(r => hasVal(r.PA));
+    const hasPitAdv = pit.some(r => hasVal(r.BFP));
+
+    // Prev / Next season links
+    const availSeasons = getLoadedSeasonsDesc().filter(y => STATE.seasonsCache[y] && STATE.seasonsCache[y].teams && STATE.seasonsCache[y].teams[String(fid)]);
+    const idx = availSeasons.indexOf(s);
+    const nextS = idx > 0 ? availSeasons[idx - 1] : null;
+    const prevS = (idx >= 0 && idx < availSeasons.length - 1) ? availSeasons[idx + 1] : null;
+
+    // Pythagorean W-L
+    let pyth = "—";
+    if (hasVal(t.r) && hasVal(t.ra) && (num(t.r) > 0 || num(t.ra) > 0)) {
+      const r2 = Math.pow(num(t.r), 1.83), ra2 = Math.pow(num(t.ra), 1.83);
+      const ppct = r2 / (r2 + ra2);
+      const pw = Math.round(ppct * num(t.g));
+      pyth = `${pw}-${num(t.g) - pw} (${fmtRate(ppct, 3)})`;
+    }
+
+    const tabs = ["overview", "batting", "pitching", "fielding", "catching"];
+    const tabLabels = { overview: "Overview", batting: "Batting", pitching: "Pitching", fielding: "Fielding", catching: "Catching" };
+    const pillHtml = `<div class="pill-nav">${tabs.map(k => `<button type="button" class="pill-btn${STATE.teamTab === k ? " active" : ""}" data-team-tab="${k}">${tabLabels[k]}</button>`).join("")}</div>`;
+
+    let bodyHtml = "";
+    if (STATE.teamTab === "overview" || STATE.teamTab === "batting") {
+      bodyHtml += `<h2 class="section-title">Team Batting</h2>${buildSortableTable(`tb-${fid}-${s}`, batStdCols(false), bat, { footerRows: batTotalsFooter(bat) })}`;
+      if (hasBatAdv) {
+        bodyHtml += `<h2 class="section-title">Advanced Batting</h2>${buildSortableTable(`tba-${fid}-${s}`, batAdvCols(), bat)}`;
+      }
+    }
+    if (STATE.teamTab === "overview" || STATE.teamTab === "pitching") {
+      bodyHtml += `<h2 class="section-title">Team Pitching</h2>${buildSortableTable(`tp-${fid}-${s}`, pitStdCols(false), pit, { footerRows: pitTotalsFooter(pit) })}`;
+      if (hasPitAdv) {
+        bodyHtml += `<h2 class="section-title">Advanced Pitching</h2>${buildSortableTable(`tpa-${fid}-${s}`, pitAdvCols(), pit)}`;
+      }
+    }
+    if (STATE.teamTab === "overview" || STATE.teamTab === "fielding") {
+      bodyHtml += `<h2 class="section-title">Team Fielding</h2>`;
+      bodyHtml += fld.length
+        ? buildSortableTable(`tf-${fid}-${s}`, fldStdCols(false), fld)
+        : `<div class="empty-note">Fielding totals not yet loaded for Season ${s}.</div>`;
+    }
+    if (STATE.teamTab === "overview" || STATE.teamTab === "catching") {
+      bodyHtml += `<h2 class="section-title">Catching / Extended Fielding</h2>`;
+      bodyHtml += fex.length
+        ? buildSortableTable(`tfe-${fid}-${s}`, fldExtCols(false), fex)
+        : `<div class="empty-note">Extended fielding data not yet loaded for Season ${s}.</div>`;
+    }
+
+    return `
+      <div id="meta">
+        <div class="meta-main">
+          <h1 class="page-title">${s} ${esc(t.name)}</h1>
+          <p><strong>Record:</strong> ${t.w}-${t.l} (${fmtRate(t.pct, 3)}) &nbsp;|&nbsp; <strong>League:</strong> ${esc(t.lg)} (${esc(t.div)})</p>
+          <p><strong>Owner:</strong> ${esc(t.owner || f.owner || "—")} &nbsp;|&nbsp; <strong>Runs:</strong> ${hasVal(t.r) ? t.r : "—"} &nbsp;|&nbsp; <strong>RA:</strong> ${hasVal(t.ra) ? t.ra : "—"} &nbsp;|&nbsp; <strong>Pyth W-L:</strong> ${pyth}</p>
+          <div class="meta-nav-links">
+            ${prevS ? `<a href="#/teams/${fid}/${prevS}">&larr; Season ${prevS}</a>` : ""}
+            <a href="#/teams/${fid}">Franchise History</a>
+            ${nextS ? `<a href="#/teams/${fid}/${nextS}">Season ${nextS} &rarr;</a>` : ""}
+          </div>
+        </div>
+      </div>
+      ${pillHtml}
+      ${bodyHtml}
+    `;
+  }
+
+  async function renderPlayers() {
+    await ensureAllSeasonsLoaded();
+    const idx = buildPlayerIndex();
+    const all = Object.values(idx).sort((a, b) => a.name.localeCompare(b.name));
+    const letters = ["ALL"].concat("ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""));
+    const filtered = STATE.playerAZ === "ALL"
+      ? all
+      : all.filter(p => lastNameInitial(p.name) === STATE.playerAZ);
+
+    const rows = filtered.map(p => {
+      const yrs = p.seasons.size;
+      const sList = Array.from(p.seasons).sort((a, b) => a - b);
+      const isBat = p.bat.length > 0;
+      const ab = p.bat.reduce((s, r) => s + num(r.AB), 0);
+      const h = p.bat.reduce((s, r) => s + num(r.H), 0);
+      const hr = p.bat.reduce((s, r) => s + num(r.HR), 0);
+      const ip3 = p.pit.reduce((s, r) => s + ipToThirds(r.IP, r.IP_str), 0);
+      const er = p.pit.reduce((s, r) => s + num(r.ER), 0);
+      const w = p.pit.reduce((s, r) => s + num(r.W), 0);
+      const l = p.pit.reduce((s, r) => s + num(r.L), 0);
+      const avg = ab > 0 ? h / ab : null;
+      const era = ip3 > 0 ? (er * 9) / (ip3 / 3) : null;
+      return {
+        name: p.name, slug: p.slug,
+        pos: Array.from(p.pos).filter(Boolean).slice(0, 3).join("/") || "—",
+        yrs, span: sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`,
+        teams: Array.from(p.teams).slice(0, 4).join(", "),
+        ab: isBat ? ab : null, h: isBat ? h : null, hr: isBat ? hr : null, avg,
+        ip3: p.pit.length ? ip3 : null, wl: p.pit.length ? `${w}-${l}` : "—", era,
+      };
+    });
+
+    const azHtml = `<div class="az-bar">${letters.map(ch => `<button type="button" class="az-btn${STATE.playerAZ === ch ? " active" : ""}" data-az="${ch}">${ch}</button>`).join("")}</div>`;
+    const cols = [
+      { key: "name", label: "Player", align: "left", render: r => `<a href="#/players/${r.slug}"><strong>${esc(r.name)}</strong></a>` },
+      { key: "pos", label: "Pos", align: "center" },
+      { key: "yrs", label: "Yrs", render: r => fmtInt(r.yrs) },
+      { key: "span", label: "Seasons", align: "center" },
+      { key: "teams", label: "Teams", align: "left" },
+      { key: "ab", label: "AB", render: r => fmtInt(r.ab) },
+      { key: "h", label: "H", render: r => fmtInt(r.h) },
+      { key: "hr", label: "HR", render: r => fmtInt(r.hr) },
+      { key: "avg", label: "BA", render: r => fmtRate(r.avg, 3) },
+      { key: "ip3", label: "IP", render: r => r.ip3 !== null ? thirdsToIpStr(r.ip3) : "—" },
+      { key: "wl", label: "W-L", align: "center" },
+      { key: "era", label: "ERA", render: r => fmtDec(r.era, 2) },
+    ];
+
+    return `
+      <h1 class="page-title">Player Directory</h1>
+      <p style="margin:0 0 6px;color:#555;font-size:12px;">Showing ${rows.length.toLocaleString()} players${STATE.playerAZ !== "ALL" ? ` (${STATE.playerAZ})` : ""} across ${getLoadedSeasonsDesc().length} loaded season${getLoadedSeasonsDesc().length === 1 ? "" : "s"}.</p>
+      ${azHtml}
+      ${buildSortableTable("tbl-players", cols, rows)}
+    `;
+  }
+
+  async function renderPlayer(slug) {
+    await ensureAllSeasonsLoaded();
+    const idx = buildPlayerIndex();
+    const p = idx[slug];
+    if (!p) return `<div class="empty-note">Player not found across loaded seasons.</div>`;
+
+    const sList = Array.from(p.seasons).sort((a, b) => a - b);
+    const posStr = Array.from(p.pos).filter(Boolean).join(", ") || "—";
+    const teamLinks = Array.from(p.fids).map(fid => `<a href="#/teams/${fid}">${esc(getFranchise(fid).abbr)}</a>`).join(", ");
+
+    let pullout = "";
+    let sections = "";
+
+    // Batting Career
+    if (p.bat.length) {
+      const batRows = p.bat.slice().sort((a, b) => a.season - b.season);
+      const sum = k => batRows.some(r => hasVal(r[k])) ? batRows.reduce((s, r) => s + num(r[k]), 0) : null;
+      const g = sum("G") || 0, pa = sum("PA"), ab = sum("AB") || 0, r = sum("R"), h = sum("H") || 0;
+      const b2 = sum("2B") || 0, b3 = sum("3B") || 0, hr = sum("HR") || 0, rbi = sum("RBI");
+      const sb = sum("SB") || 0, cs = sum("CS"), bb = sum("BB") || 0, so = sum("SO") || 0, hbp = sum("HBP");
+      const sf = sum("SF"), sh = sum("SH"), ibb = sum("IBB"), gidp = sum("GIDP");
+      const tb = h + b2 + 2 * b3 + 3 * hr;
+      const avg = ab > 0 ? h / ab : null;
+      const obpDen = ab + bb + (hbp || 0) + (sf || 0);
+      const obp = obpDen > 0 ? (h + bb + (hbp || 0)) / obpDen : null;
+      const slg = ab > 0 ? tb / ab : null;
+      const ops = (obp !== null && slg !== null) ? obp + slg : null;
+      const scale = g > 0 ? 162 / g : 0;
+      const s162 = v => (v !== null && g > 0) ? Math.round(v * scale) : "—";
+
+      pullout += `
+        <div class="stats-pullout">
+          <div class="sp-label">Career<br>Batting</div>
+          <div class="sp-items">
+            <div class="sp-cell"><div class="sp-k">G</div><div class="sp-v">${fmtInt(g)}</div></div>
+            <div class="sp-cell"><div class="sp-k">AB</div><div class="sp-v">${fmtInt(ab)}</div></div>
+            <div class="sp-cell"><div class="sp-k">H</div><div class="sp-v">${fmtInt(h)}</div></div>
+            <div class="sp-cell"><div class="sp-k">HR</div><div class="sp-v">${fmtInt(hr)}</div></div>
+            <div class="sp-cell"><div class="sp-k">BA</div><div class="sp-v">${fmtRate(avg, 3)}</div></div>
+            <div class="sp-cell"><div class="sp-k">R</div><div class="sp-v">${fmtInt(r)}</div></div>
+            <div class="sp-cell"><div class="sp-k">RBI</div><div class="sp-v">${fmtInt(rbi)}</div></div>
+            <div class="sp-cell"><div class="sp-k">SB</div><div class="sp-v">${fmtInt(sb)}</div></div>
+            <div class="sp-cell"><div class="sp-k">OBP</div><div class="sp-v">${fmtRate(obp, 3)}</div></div>
+            <div class="sp-cell"><div class="sp-k">SLG</div><div class="sp-v">${fmtRate(slg, 3)}</div></div>
+            <div class="sp-cell"><div class="sp-k">OPS</div><div class="sp-v">${fmtRate(ops, 3)}</div></div>
+          </div>
+        </div>`;
+
+      const cols = [
+        { key: "season", label: "Year", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${x.season}</a>` },
+        { key: "team", label: "Tm", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
+        { key: "lg", label: "Lg", align: "center" },
+        { key: "Pos", label: "Pos", align: "center" },
+        { key: "G", label: "G", render: x => fmtInt(x.G) },
+        { key: "PA", label: "PA", render: x => fmtInt(x.PA) },
+        { key: "AB", label: "AB", render: x => fmtInt(x.AB) },
+        { key: "R", label: "R", render: x => fmtInt(x.R) },
+        { key: "H", label: "H", render: x => fmtInt(x.H) },
+        { key: "2B", label: "2B", render: x => fmtInt(x["2B"]) },
+        { key: "3B", label: "3B", render: x => fmtInt(x["3B"]) },
+        { key: "HR", label: "HR", render: x => fmtInt(x.HR) },
+        { key: "RBI", label: "RBI", render: x => fmtInt(x.RBI) },
+        { key: "SB", label: "SB", render: x => fmtInt(x.SB) },
+        { key: "CS", label: "CS", render: x => fmtInt(x.CS) },
+        { key: "BB", label: "BB", render: x => fmtInt(x.BB) },
+        { key: "SO", label: "SO", render: x => fmtInt(x.SO) },
+        { key: "AVG", label: "BA", render: x => fmtRate(x.AVG, 3) },
+        { key: "OBP", label: "OBP", render: x => fmtRate(x.OBP, 3) },
+        { key: "SLG", label: "SLG", render: x => fmtRate(x.SLG, 3) },
+        { key: "OPS", label: "OPS", render: x => fmtRate(x.OPS, 3), bold: true },
+        { key: "GIDP", label: "GIDP", render: x => fmtInt(x.GIDP) },
+        { key: "HBP", label: "HBP", render: x => fmtInt(x.HBP) },
+        { key: "SH", label: "SH", render: x => fmtInt(x.SH) },
+        { key: "SF", label: "SF", render: x => fmtInt(x.SF) },
+        { key: "IBB", label: "IBB", render: x => fmtInt(x.IBB) },
+      ];
+
+      const footRows = [
+        {
+          _rowClass: "career-row",
+          season: `${batRows.length} Yr${batRows.length === 1 ? "" : "s"}`, team: "", lg: "", Pos: "",
+          G: fmtInt(g), PA: fmtInt(pa), AB: fmtInt(ab), R: fmtInt(r), H: fmtInt(h),
+          "2B": fmtInt(b2), "3B": fmtInt(b3), HR: fmtInt(hr), RBI: fmtInt(rbi),
+          SB: fmtInt(sb), CS: fmtInt(cs), BB: fmtInt(bb), SO: fmtInt(so),
+          AVG: fmtRate(avg, 3), OBP: fmtRate(obp, 3), SLG: fmtRate(slg, 3), OPS: fmtRate(ops, 3),
+          GIDP: fmtInt(gidp), HBP: fmtInt(hbp), SH: fmtInt(sh), SF: fmtInt(sf), IBB: fmtInt(ibb),
+        },
+        {
+          _rowClass: "avg162-row",
+          season: "162 G Avg", team: "", lg: "", Pos: "",
+          G: "162", PA: s162(pa), AB: s162(ab), R: s162(r), H: s162(h),
+          "2B": s162(b2), "3B": s162(b3), HR: s162(hr), RBI: s162(rbi),
+          SB: s162(sb), CS: s162(cs), BB: s162(bb), SO: s162(so),
+          AVG: fmtRate(avg, 3), OBP: fmtRate(obp, 3), SLG: fmtRate(slg, 3), OPS: fmtRate(ops, 3),
+          GIDP: s162(gidp), HBP: s162(hbp), SH: s162(sh), SF: s162(sf), IBB: s162(ibb),
+        },
+      ];
+      sections += `<h2 class="section-title">Standard Batting</h2>${buildSortableTable("pb-" + slug, cols, batRows, { footerRows: footRows })}`;
+
+      if (batRows.some(x => hasVal(x.ISO) || hasVal(x.RC))) {
+        const aCols = [
+          { key: "season", label: "Year", align: "center" },
+          { key: "team", label: "Tm", align: "center" },
+          { key: "PA", label: "PA", render: x => fmtInt(x.PA) },
+          { key: "ISO", label: "ISO", render: x => fmtRate(x.ISO, 3) },
+          { key: "SecA", label: "SecA", render: x => fmtRate(x.SecA, 3) },
+          { key: "RC", label: "RC", render: x => fmtDec(x.RC, 2) },
+        ];
+        sections += `<h2 class="section-title">Advanced Batting</h2>${buildSortableTable("pba-" + slug, aCols, batRows)}`;
+      }
+    }
+
+    // Pitching Career
+    if (p.pit.length) {
+      const pitRows = p.pit.slice().sort((a, b) => a.season - b.season);
+      const sum = k => pitRows.some(r => hasVal(r[k])) ? pitRows.reduce((s, r) => s + num(r[k]), 0) : null;
+      const w = sum("W") || 0, l = sum("L") || 0, g = sum("G") || 0, gs = sum("GS") || 0;
+      const cg = sum("CG"), sho = sum("SHO"), sv = sum("SV") || 0, svo = sum("SVO");
+      const thirds = pitRows.reduce((s, r) => s + ipToThirds(r.IP, r.IP_str), 0);
+      const ip = thirds / 3;
+      const h = sum("H") || 0, r = sum("R"), er = sum("ER") || 0, hr = sum("HR") || 0;
+      const bb = sum("BB") || 0, so = sum("SO") || 0;
+      const era = ip > 0 ? (er * 9) / ip : null;
+      const whip = ip > 0 ? (bb + h) / ip : null;
+      const wlPct = (w + l) > 0 ? w / (w + l) : null;
+
+      pullout += `
+        <div class="stats-pullout">
+          <div class="sp-label">Career<br>Pitching</div>
+          <div class="sp-items">
+            <div class="sp-cell"><div class="sp-k">W</div><div class="sp-v">${fmtInt(w)}</div></div>
+            <div class="sp-cell"><div class="sp-k">L</div><div class="sp-v">${fmtInt(l)}</div></div>
+            <div class="sp-cell"><div class="sp-k">ERA</div><div class="sp-v">${fmtDec(era, 2)}</div></div>
+            <div class="sp-cell"><div class="sp-k">G</div><div class="sp-v">${fmtInt(g)}</div></div>
+            <div class="sp-cell"><div class="sp-k">GS</div><div class="sp-v">${fmtInt(gs)}</div></div>
+            <div class="sp-cell"><div class="sp-k">SV</div><div class="sp-v">${fmtInt(sv)}</div></div>
+            <div class="sp-cell"><div class="sp-k">IP</div><div class="sp-v">${thirdsToIpStr(thirds)}</div></div>
+            <div class="sp-cell"><div class="sp-k">SO</div><div class="sp-v">${fmtInt(so)}</div></div>
+            <div class="sp-cell"><div class="sp-k">WHIP</div><div class="sp-v">${fmtDec(whip, 2)}</div></div>
+          </div>
+        </div>`;
+
+      const pCols = [
+        { key: "season", label: "Year", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${x.season}</a>` },
+        { key: "team", label: "Tm", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
+        { key: "lg", label: "Lg", align: "center" },
+        { key: "W", label: "W", render: x => fmtInt(x.W) },
+        { key: "L", label: "L", render: x => fmtInt(x.L) },
+        { key: "wlpct", label: "W-L%", sortVal: x => (num(x.W) + num(x.L)) > 0 ? num(x.W) / (num(x.W) + num(x.L)) : null, render: x => (num(x.W) + num(x.L)) > 0 ? fmtRate(num(x.W) / (num(x.W) + num(x.L)), 3) : "—" },
+        { key: "ERA", label: "ERA", render: x => fmtDec(x.ERA, 2), bold: true },
+        { key: "G", label: "G", render: x => fmtInt(x.G) },
+        { key: "GS", label: "GS", render: x => fmtInt(x.GS) },
+        { key: "CG", label: "CG", render: x => fmtInt(x.CG) },
+        { key: "SHO", label: "SHO", render: x => fmtInt(x.SHO) },
+        { key: "SV", label: "SV", render: x => fmtInt(x.SV) },
+        { key: "SVO", label: "SVO", render: x => fmtInt(x.SVO) },
+        { key: "IP", label: "IP", sortVal: x => ipToThirds(x.IP, x.IP_str), render: x => esc(x.IP_str || thirdsToIpStr(ipToThirds(x.IP, x.IP_str))) },
+        { key: "H", label: "H", render: x => fmtInt(x.H) },
+        { key: "R", label: "R", render: x => fmtInt(x.R) },
+        { key: "ER", label: "ER", render: x => fmtInt(x.ER) },
+        { key: "HR", label: "HR", render: x => fmtInt(x.HR) },
+        { key: "BB", label: "BB", render: x => fmtInt(x.BB) },
+        { key: "SO", label: "SO", render: x => fmtInt(x.SO) },
+        { key: "WHIP", label: "WHIP", render: x => fmtDec(x.WHIP, 2) },
+      ];
+
+      const pFoot = [{
+        _rowClass: "career-row",
+        season: `${pitRows.length} Yr${pitRows.length === 1 ? "" : "s"}`, team: "", lg: "",
+        W: fmtInt(w), L: fmtInt(l), wlpct: fmtRate(wlPct, 3), ERA: fmtDec(era, 2),
+        G: fmtInt(g), GS: fmtInt(gs), CG: fmtInt(cg), SHO: fmtInt(sho),
+        SV: fmtInt(sv), SVO: fmtInt(svo), IP: thirdsToIpStr(thirds),
+        H: fmtInt(h), R: fmtInt(r), ER: fmtInt(er), HR: fmtInt(hr),
+        BB: fmtInt(bb), SO: fmtInt(so), WHIP: fmtDec(whip, 2),
+      }];
+      sections += `<h2 class="section-title">Standard Pitching</h2>${buildSortableTable("pp-" + slug, pCols, pitRows, { footerRows: pFoot })}`;
+
+      if (pitRows.some(x => hasVal(x.BFP) || hasVal(x.QS))) {
+        const paCols = [
+          { key: "season", label: "Year", align: "center" },
+          { key: "team", label: "Tm", align: "center" },
+          { key: "BFP", label: "BF", render: x => fmtInt(x.BFP) },
+          { key: "QS", label: "QS", render: x => fmtInt(x.QS) },
+          { key: "IR", label: "IR", render: x => fmtInt(x.IR) },
+          { key: "IRS", label: "IRS", render: x => fmtInt(x.IRS) },
+          { key: "IBB", label: "IBB", render: x => fmtInt(x.IBB) },
+          { key: "HBP", label: "HBP", render: x => fmtInt(x.HBP) },
+          { key: "WP", label: "WP", render: x => fmtInt(x.WP) },
+          { key: "BK", label: "BK", render: x => fmtInt(x.BK) },
+          { key: "GIDP", label: "GIDP", render: x => fmtInt(x.GIDP) },
+        ];
+        sections += `<h2 class="section-title">Advanced Pitching</h2>${buildSortableTable("ppa-" + slug, paCols, pitRows)}`;
+      }
+    }
+
+    if (p.fld.length) {
+      const fRows = p.fld.slice().sort((a, b) => a.season - b.season);
+      sections += `<h2 class="section-title">Standard Fielding</h2>${buildSortableTable("pf-" + slug, fldStdCols(true), fRows)}`;
+    }
+    if (p.fex.length) {
+      const feRows = p.fex.slice().sort((a, b) => a.season - b.season);
+      sections += `<h2 class="section-title">Catching / Extended Fielding</h2>${buildSortableTable("pfe-" + slug, fldExtCols(true), feRows)}`;
+    }
+
+    return `
+      <div id="meta">
+        <div class="meta-main">
+          <h1 class="page-title">${esc(p.name)}</h1>
+          <p><strong>Position(s):</strong> ${esc(posStr)}</p>
+          <p><strong>Team(s):</strong> ${teamLinks || "—"}</p>
+          <p><strong>Seasons:</strong> ${sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`} (${sList.length} yr${sList.length === 1 ? "" : "s"})</p>
+        </div>
+      </div>
+      ${pullout}
+      ${sections}
+    `;
+  }
+
+  async function renderSeasons() {
+    await ensureAllSeasonsLoaded();
+    const list = getLoadedSeasonsDesc();
+    const rows = list.map(s => {
+      const sd = STATE.seasonsCache[s];
+      const lgt = getLeagueTotals(sd.batting || [], sd.pitching || []);
+      return {
+        season: s,
+        teams: Object.keys(sd.teams || {}).length,
+        dh: sd.dh_mode === "universal" ? "MLB" : "AL / NL",
+        ba: lgt.ba, obp: lgt.obp, slg: lgt.slg, ops: lgt.ops,
+        hr: lgt.hr, era: lgt.era, whip: lgt.whip,
+      };
+    });
+    const cols = [
+      { key: "season", label: "Year", align: "center", render: r => `<a href="#/seasons/${r.season}"><strong>Season ${r.season}</strong></a>` },
+      { key: "teams", label: "Teams", render: r => fmtInt(r.teams) },
+      { key: "dh", label: "Lg", align: "center" },
+      { key: "ba", label: "BA", render: r => fmtRate(r.ba, 3) },
+      { key: "obp", label: "OBP", render: r => fmtRate(r.obp, 3) },
+      { key: "slg", label: "SLG", render: r => fmtRate(r.slg, 3) },
+      { key: "ops", label: "OPS", render: r => fmtRate(r.ops, 3) },
+      { key: "hr", label: "HR", render: r => fmtInt(r.hr) },
+      { key: "era", label: "ERA", render: r => fmtDec(r.era, 2) },
+      { key: "whip", label: "WHIP", render: r => fmtDec(r.whip, 2) },
+    ];
+    return `
+      <h1 class="page-title">Satchel Paige Seasons</h1>
+      <p style="margin:0 0 10px;color:#555;font-size:12px;">Click any year to view division standings, league averages, and full player statistics.</p>
+      ${buildSortableTable("tbl-seasons", cols, rows)}
+      ${await renderAlmanacSection()}
+    `;
+  }
+
+  async function renderAlmanacSection() {
+    const alm = await ensureHistoryLoaded("almanac");
+    if (!alm || !Array.isArray(alm.seasons)) return "";
+    const ef = STATE.dhEraFilter || "ALL";
+    const list = alm.seasons.slice().reverse().filter(r => {
+      const isUniv = String(r.dh_era || "").toLowerCase().includes("universal");
+      if (ef === "UNIVERSAL") return isUniv;
+      if (ef === "SPLIT") return !isUniv;
+      return true;
+    });
+    const rows = list.map(r => {
+      const ch = r.ws_champion || {}, ru = r.ws_runner_up || {};
+      const aw = r.awards || {};
+      const mvpAl = aw.mvp && aw.mvp.AL ? `${aw.mvp.AL.player} (${aw.mvp.AL.team})` : "—";
+      const mvpNl = aw.mvp && aw.mvp.NL ? `${aw.mvp.NL.player} (${aw.mvp.NL.team})` : "—";
+      const cyAl = aw.cy_young && aw.cy_young.AL ? aw.cy_young.AL.player : "—";
+      const cyNl = aw.cy_young && aw.cy_young.NL ? aw.cy_young.NL.player : "—";
+      return {
+        season: r.season,
+        dh_era: String(r.dh_era || "").includes("Universal") ? "Universal DH" : "Split AL/NL",
+        champ: ch.name || "—", champ_fid: ch.fid,
+        ru: ru.name || "—", ru_fid: ru.fid,
+        mvpAl, mvpNl, cyAl, cyNl,
+      };
+    });
+    const cols = [
+      { key: "season", label: "Year", align: "center", render: r => `<strong>${r.season}</strong>` },
+      { key: "champ", label: "WS Champion", align: "left", render: r => r.champ_fid ? `<a href="#/teams/${r.champ_fid}"><strong>${esc(r.champ)}</strong></a>` : esc(r.champ) },
+      { key: "ru", label: "Runner-Up", align: "left", render: r => r.ru_fid ? `<a href="#/teams/${r.ru_fid}">${esc(r.ru)}</a>` : esc(r.ru) },
+      { key: "mvpAl", label: "AL MVP", align: "left" },
+      { key: "mvpNl", label: "NL MVP", align: "left" },
+      { key: "cyAl", label: "AL Cy Young", align: "left" },
+      { key: "cyNl", label: "NL Cy Young", align: "left" },
+      { key: "dh_era", label: "DH Rule", align: "center" },
+    ];
+    return `
+      <h2 class="section-title">World Series &amp; Award Winners (S1–S67 Almanac)</h2>
+      <div class="pill-nav">
+        ${[["ALL", "All Seasons (67)"], ["UNIVERSAL", "Universal DH (S67+)"], ["SPLIT", "Split AL/NL (S1–S66)"]].map(([k, lbl]) =>
+          `<button type="button" class="pill-btn${ef === k ? " active" : ""}" data-dh-filter="${k}">${lbl}</button>`
+        ).join("")}
+      </div>
+      ${buildSortableTable("tbl-almanac", cols, rows)}
+    `;
+  }
+
+  async function renderPlayoffs() {
+    const po = await ensureHistoryLoaded("playoffs");
+    if (!po) return `<div class="empty-note">Playoff history data is not loaded.</div>`;
+    const br = po.season_67_ml_bracket || {};
+    const seriesCard = (title, m) => {
+      if (!m) return "";
+      const wLink = m.winner_fid ? `<a href="#/teams/${m.winner_fid}">${esc(m.winner)}</a>` : esc(m.winner);
+      const lLink = m.loser_fid ? `<a href="#/teams/${m.loser_fid}">${esc(m.loser)}</a>` : esc(m.loser);
+      return `<div class="series-card">
+        <div class="sc-head"><span>${esc(title)}</span><span>${esc(m.series_score || "")}</span></div>
+        <div class="sc-row winner"><span>${wLink}${m.winner_wl ? ` <span style="font-weight:400;color:#666;font-size:11px;">(${esc(m.winner_wl)})</span>` : ""}</span><span>W</span></div>
+        <div class="sc-row"><span>${lLink}${m.loser_wl ? ` <span style="color:#666;font-size:11px;">(${esc(m.loser_wl)})</span>` : ""}</span><span>L</span></div>
+      </div>`;
+    };
+    const al = br.AL || {}, nl = br.NL || {}, ws = br.world_series || null;
+    const wsRows = (po.world_series_history_s1_s67 || []).slice().sort((a, b) => Number(b.season) - Number(a.season));
+    const wsCols = [
+      { key: "season", label: "Year", align: "center", render: r => `<strong>${r.season}</strong>` },
+      { key: "winner", label: "Champion", align: "left", render: r => {
+          const ch = r.ws_champion || r;
+          const nm = ch.name || r.winner || "—";
+          const fid = ch.fid || r.winner_fid;
+          return fid ? `<a href="#/teams/${fid}"><strong>${esc(nm)}</strong></a>` : esc(nm);
+        }, sortVal: r => (r.ws_champion && r.ws_champion.name) || r.winner || "" },
+      { key: "w_lg", label: "Lg", align: "center", render: r => esc((r.ws_champion && r.ws_champion.lg) || r.winner_lg || "—") },
+      { key: "loser", label: "Runner-Up", align: "left", render: r => {
+          const ru = r.ws_runner_up || r;
+          const nm = ru.name || r.loser || "—";
+          const fid = ru.fid || r.loser_fid;
+          return fid ? `<a href="#/teams/${fid}">${esc(nm)}</a>` : esc(nm);
+        }, sortVal: r => (r.ws_runner_up && r.ws_runner_up.name) || r.loser || "" },
+      { key: "l_lg", label: "Lg", align: "center", render: r => esc((r.ws_runner_up && r.ws_runner_up.lg) || r.loser_lg || "—") },
+      { key: "series_score", label: "Series", align: "center", render: r => esc(r.series_score || "—") },
+    ];
+    return `
+      <h1 class="page-title">Postseason History &amp; Brackets</h1>
+      <h2 class="section-title">Season 67 Playoff Bracket</h2>
+      <div class="bracket-grid">
+        <div>
+          ${(al.play_in || []).map((m, i) => seriesCard(`AL Wild Card ${i + 1}`, m)).join("")}
+          ${(al.alds || []).map((m, i) => seriesCard(`ALDS ${i + 1}`, m)).join("")}
+          ${al.alcs ? seriesCard("ALCS", al.alcs) : ""}
+        </div>
+        <div>
+          ${ws ? seriesCard("World Series — Season 67", ws) : ""}
+        </div>
+        <div>
+          ${(nl.play_in || []).map((m, i) => seriesCard(`NL Wild Card ${i + 1}`, m)).join("")}
+          ${(nl.nlds || []).map((m, i) => seriesCard(`NLDS ${i + 1}`, m)).join("")}
+          ${nl.nlcs ? seriesCard("NLCS", nl.nlcs) : ""}
+        </div>
+      </div>
+      <h2 class="section-title">World Series History (S1–S67)</h2>
+      ${buildSortableTable("tbl-ws-history", wsCols, wsRows)}
+    `;
+  }
+
+  async function renderAwards() {
+    const aw = await ensureHistoryLoaded("awards");
+    if (!aw || !Array.isArray(aw.seasons)) return `<div class="empty-note">Awards data is not loaded.</div>`;
+    const list = aw.seasons.slice().sort((a, b) => Number(b.season) - Number(a.season));
+    const s67 = list.find(x => Number(x.season) === 67);
+    const firemanHtml = (s67 && s67.fireman) ? `
+      <div class="stats-pullout">
+        <div class="sp-label">S67<br>Fireman</div>
+        <div class="sp-items">
+          <div class="sp-cell" style="text-align:left;min-width:220px;"><div class="sp-k">AL Fireman of the Year</div><div class="sp-v" style="font-size:14px;">${esc(s67.fireman.AL.player)} <span style="font-weight:400;font-size:11.5px;color:#555;">(${esc(s67.fireman.AL.team)})</span></div></div>
+          <div class="sp-cell" style="text-align:left;min-width:220px;"><div class="sp-k">NL Fireman of the Year</div><div class="sp-v" style="font-size:14px;">${esc(s67.fireman.NL.player)} <span style="font-weight:400;font-size:11.5px;color:#555;">(${esc(s67.fireman.NL.team)})</span></div></div>
+        </div>
+      </div>` : "";
+    const fmtAw = (obj, lg) => (obj && obj[lg]) ? `${obj[lg].player} (${obj[lg].team})` : "—";
+    const rows = list.map(r => ({
+      season: r.season,
+      mvpAl: fmtAw(r.mvp, "AL"), mvpNl: fmtAw(r.mvp, "NL"),
+      cyAl: fmtAw(r.cy_young, "AL"), cyNl: fmtAw(r.cy_young, "NL"),
+      royAl: fmtAw(r.roy, "AL"), royNl: fmtAw(r.roy, "NL"),
+    }));
+    const cols = [
+      { key: "season", label: "Year", align: "center", render: r => `<strong>${r.season}</strong>` },
+      { key: "mvpAl", label: "AL MVP", align: "left" },
+      { key: "mvpNl", label: "NL MVP", align: "left" },
+      { key: "cyAl", label: "AL Cy Young", align: "left" },
+      { key: "cyNl", label: "NL Cy Young", align: "left" },
+      { key: "royAl", label: "AL ROY", align: "left" },
+      { key: "royNl", label: "NL ROY", align: "left" },
+    ];
+    return `
+      <h1 class="page-title">Major Awards History (S1–S67)</h1>
+      ${firemanHtml}
+      ${buildSortableTable("tbl-awards", cols, rows)}
+    `;
+  }
+
+  async function renderBallparks() {
+    const bp = await ensureHistoryLoaded("ballparks");
+    if (!bp || !Array.isArray(bp.ballparks)) return `<div class="empty-note">Ballpark data is not loaded.</div>`;
+    const rows = bp.ballparks.map(b => ({
+      ballpark: b.ballpark,
+      fid: b.fid,
+      team: b.franchise_s67 || "",
+      owner: b.owner_s67 || "",
+      lf: b.dimensions && b.dimensions.lf,
+      lcf: b.dimensions && b.dimensions.lcf,
+      cf: b.dimensions && b.dimensions.cf,
+      rcf: b.dimensions && b.dimensions.rcf,
+      rf: b.dimensions && b.dimensions.rf,
+      b1: b.effects && b.effects["1b"],
+      b2: b.effects && b.effects["2b"],
+      b3: b.effects && b.effects["3b"],
+      hr_lf: b.effects && b.effects.hr_lf,
+      hr_rf: b.effects && b.effects.hr_rf,
+    }));
+    const cols = [
+      { key: "ballpark", label: "Ballpark", align: "left", bold: true },
+      { key: "team", label: "Team (S67)", align: "left", render: r => r.fid ? `<a href="#/teams/${r.fid}">${esc(r.team)}</a>` : esc(r.team) },
+      { key: "owner", label: "Owner", align: "left" },
+      { key: "lf", label: "LF", render: r => fmtInt(r.lf) },
+      { key: "lcf", label: "LCF", render: r => fmtInt(r.lcf) },
+      { key: "cf", label: "CF", render: r => fmtInt(r.cf) },
+      { key: "rcf", label: "RCF", render: r => fmtInt(r.rcf) },
+      { key: "rf", label: "RF", render: r => fmtInt(r.rf) },
+      { key: "b1", label: "1B", render: r => fmtEff(r.b1) },
+      { key: "b2", label: "2B", render: r => fmtEff(r.b2) },
+      { key: "b3", label: "3B", render: r => fmtEff(r.b3) },
+      { key: "hr_lf", label: "HR LF", render: r => fmtEff(r.hr_lf) },
+      { key: "hr_rf", label: "HR RF", render: r => fmtEff(r.hr_rf) },
+    ];
+    return `
+      <h1 class="page-title">Satchel Paige Ballparks (Season 67)</h1>
+      <p style="margin:0 0 10px;color:#555;font-size:12px;">Outfield dimensions (ft) and park effects for all 32 Major League parks.</p>
+      ${buildSortableTable("tbl-ballparks", cols, rows)}
+    `;
+  }
+
+  async function renderSeasonDetail(seasonNum) {
+    const s = Number(seasonNum);
+    const sd = await ensureSeasonLoaded(s);
+    if (!sd) return `<div class="empty-note">Season ${s} is not loaded.</div>`;
+
+    const lf = STATE.leagueFilter;
+    const batAll = (sd.batting || []).filter(r => lf === "ALL" || r.lg === lf);
+    const pitAll = (sd.pitching || []).filter(r => lf === "ALL" || r.lg === lf);
+    const fldAll = (sd.fielding || []).filter(r => lf === "ALL" || r.lg === lf);
+    const lgt = getLeagueTotals(batAll, pitAll);
+    const byDiv = getStandingsByDiv(sd);
+
+    const tabs = ["standings", "batting", "pitching", "fielding"];
+    const tabLabels = { standings: "Standings", batting: "Batting", pitching: "Pitching", fielding: "Fielding" };
+    const pillHtml = `
+      <div class="pill-nav" style="justify-content:space-between;">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          ${tabs.map(k => `<button type="button" class="pill-btn${STATE.seasonTab === k ? " active" : ""}" data-season-tab="${k}">${tabLabels[k]}</button>`).join("")}
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          ${["ALL", "AL", "NL"].map(lg => `<button type="button" class="pill-btn${lf === lg ? " active" : ""}" data-lg-filter="${lg}">${lg === "ALL" ? "MLB" : lg}</button>`).join("")}
+        </div>
+      </div>`;
+
+    let bodyHtml = "";
+    if (STATE.seasonTab === "standings") {
+      const showAL = lf === "ALL" || lf === "AL";
+      const showNL = lf === "ALL" || lf === "NL";
+      if (showAL) bodyHtml += `<h2 class="section-title">American League</h2><div class="standings-grid">${DIV_ORDER_AL.map(d => renderDivisionCard(d, byDiv[d], s)).join("")}</div>`;
+      if (showNL) bodyHtml += `<h2 class="section-title">National League</h2><div class="standings-grid">${DIV_ORDER_NL.map(d => renderDivisionCard(d, byDiv[d], s)).join("")}</div>`;
+    } else if (STATE.seasonTab === "batting") {
+      bodyHtml += `<h2 class="section-title">Standard Batting (${lf === "ALL" ? "MLB" : lf})</h2>${buildSortableTable(`sb-${s}-${lf}`, batStdCols(true), batAll)}`;
+    } else if (STATE.seasonTab === "pitching") {
+      bodyHtml += `<h2 class="section-title">Standard Pitching (${lf === "ALL" ? "MLB" : lf})</h2>${buildSortableTable(`sp-${s}-${lf}`, pitStdCols(true), pitAll)}`;
+    } else if (STATE.seasonTab === "fielding") {
+      bodyHtml += `<h2 class="section-title">Standard Fielding (${lf === "ALL" ? "MLB" : lf})</h2>`;
+      bodyHtml += fldAll.length ? buildSortableTable(`sf-${s}-${lf}`, fldStdCols(true), fldAll) : `<div class="empty-note">Fielding totals not yet loaded for Season ${s}.</div>`;
+    }
+
+    return `
+      <h1 class="page-title">Season ${s} Summary</h1>
+      <div class="stats-pullout">
+        <div class="sp-label">${lf === "ALL" ? "MLB" : lf}<br>S${s}</div>
+        <div class="sp-items">
+          <div class="sp-cell"><div class="sp-k">BA</div><div class="sp-v">${fmtRate(lgt.ba, 3)}</div></div>
+          <div class="sp-cell"><div class="sp-k">OBP</div><div class="sp-v">${fmtRate(lgt.obp, 3)}</div></div>
+          <div class="sp-cell"><div class="sp-k">SLG</div><div class="sp-v">${fmtRate(lgt.slg, 3)}</div></div>
+          <div class="sp-cell"><div class="sp-k">OPS</div><div class="sp-v">${fmtRate(lgt.ops, 3)}</div></div>
+          <div class="sp-cell"><div class="sp-k">HR</div><div class="sp-v">${fmtInt(lgt.hr)}</div></div>
+          <div class="sp-cell"><div class="sp-k">ERA</div><div class="sp-v">${fmtDec(lgt.era, 2)}</div></div>
+          <div class="sp-cell"><div class="sp-k">WHIP</div><div class="sp-v">${fmtDec(lgt.whip, 2)}</div></div>
+          <div class="sp-cell"><div class="sp-k">SO</div><div class="sp-v">${fmtInt(lgt.pso)}</div></div>
+        </div>
+      </div>
+      ${pillHtml}
+      ${bodyHtml}
+    `;
+  }
+
+  async function renderLeaders(seasonArg) {
+    const s = seasonArg ? Number(seasonArg) : STATE.activeSeason;
+    const sd = await ensureSeasonLoaded(s);
+    if (!sd) return `<div class="empty-note">Season ${s} is not loaded.</div>`;
+
+    const lf = STATE.leagueFilter;
+    const L = computeLeaders(sd.batting || [], sd.pitching || [], lf);
+    const pillHtml = `
+      <div class="pill-nav">
+        ${["ALL", "AL", "NL"].map(lg => `<button type="button" class="pill-btn${lf === lg ? " active" : ""}" data-lg-filter="${lg}">${lg === "ALL" ? "MLB" : lg}</button>`).join("")}
+      </div>`;
+
+    const fullCard = (title, rows, key, fmt) => {
+      const trs = rows.slice(0, 10).map((r, i) => `
+        <tr>
+          <td class="rank">${i + 1}.</td>
+          <td class="left"><a href="#/players/${slugify(r.player)}">${esc(r.player)}</a> <span style="color:#666;font-size:10px;">${esc(r.team)}</span></td>
+          <td class="bold">${fmt(r[key])}</td>
+        </tr>`).join("");
+      return `<div class="card" style="margin-bottom:0;"><h3 class="card-title">${esc(title)}</h3><table class="mini"><tbody>${trs || `<tr><td colspan="3" class="left">—</td></tr>`}</tbody></table></div>`;
+    };
+
+    return `
+      <h1 class="page-title">Season ${s} Leaders (${lf === "ALL" ? "MLB" : lf})</h1>
+      <p style="margin:0 0 8px;color:#555;font-size:12px;">Qualifiers: ${L.qualAB}+ AB for rate batting stats, ${L.qualIP}+ IP for rate pitching stats.</p>
+      ${pillHtml}
+      <h2 class="section-title">Batting Leaders</h2>
+      <div class="leaders-grid">
+        ${fullCard("Batting Average", L.ba, "AVG", v => fmtRate(v, 3))}
+        ${fullCard("On-Base %", L.obp, "OBP", v => fmtRate(v, 3))}
+        ${fullCard("Slugging %", L.slg, "SLG", v => fmtRate(v, 3))}
+        ${fullCard("OPS", L.ops, "OPS", v => fmtRate(v, 3))}
+        ${fullCard("Home Runs", L.hr, "HR", fmtInt)}
+        ${fullCard("Runs Batted In", L.rbi, "RBI", fmtInt)}
+        ${fullCard("Hits", L.h, "H", fmtInt)}
+        ${fullCard("Runs Scored", L.r, "R", fmtInt)}
+        ${fullCard("Doubles", L.b2, "2B", fmtInt)}
+        ${fullCard("Triples", L.b3, "3B", fmtInt)}
+        ${fullCard("Stolen Bases", L.sb, "SB", fmtInt)}
+        ${fullCard("Bases on Balls", L.bb, "BB", fmtInt)}
+      </div>
+      <h2 class="section-title">Pitching Leaders</h2>
+      <div class="leaders-grid">
+        ${fullCard("Wins", L.w, "W", fmtInt)}
+        ${fullCard("ERA", L.era, "ERA", v => fmtDec(v, 2))}
+        ${fullCard("WHIP", L.whip, "WHIP", v => fmtDec(v, 2))}
+        ${fullCard("Strikeouts", L.so, "SO", fmtInt)}
+        ${fullCard("Saves", L.sv, "SV", fmtInt)}
+        ${fullCard("Innings Pitched", L.ip, "IP_str", v => esc(v || "—"))}
+        ${fullCard("Complete Games", L.cg, "CG", fmtInt)}
+        ${fullCard("Shutouts", L.sho, "SHO", fmtInt)}
+      </div>
+    `;
+  }
+
+  /* ---------------- Router ---------------- */
+  function setActiveNav(key) {
+    document.querySelectorAll("#main-nav a[data-nav]").forEach(a => {
+      a.classList.toggle("active", a.getAttribute("data-nav") === key);
+    });
+  }
+
+  async function handleRoute() {
+    const hash = (window.location.hash || "#/").replace(/^#/, "") || "/";
+    const parts = hash.split("/").filter(Boolean);
+    const content = document.getElementById("content");
+    if (!content) return;
+
+    let html = "";
+    if (!parts.length) {
+      setActiveNav("home");
+      html = await renderHome();
+    } else if (parts[0] === "teams") {
+      setActiveNav("teams");
+      if (parts.length === 1) html = await renderTeams();
+      else if (parts.length === 2) html = await renderFranchise(parts[1]);
+      else html = await renderTeamSeason(parts[1], parts[2]);
+    } else if (parts[0] === "players") {
+      setActiveNav("players");
+      if (parts.length === 1) html = await renderPlayers();
+      else html = await renderPlayer(parts[1]);
+    } else if (parts[0] === "seasons") {
+      setActiveNav("seasons");
+      if (parts.length === 1) html = await renderSeasons();
+      else {
+        STATE.activeSeason = Number(parts[1]);
+        populateGlobalSeasonSelect();
+        html = await renderSeasonDetail(parts[1]);
+      }
+    } else if (parts[0] === "leaders") {
+      setActiveNav("leaders");
+      if (parts[1]) {
+        STATE.activeSeason = Number(parts[1]);
+        populateGlobalSeasonSelect();
+      }
+      html = await renderLeaders(parts[1]);
+    } else if (parts[0] === "playoffs") {
+      setActiveNav("playoffs");
+      html = await renderPlayoffs();
+    } else if (parts[0] === "awards") {
+      setActiveNav("awards");
+      html = await renderAwards();
+    } else if (parts[0] === "ballparks") {
+      setActiveNav("ballparks");
+      html = await renderBallparks();
+    } else {
+      setActiveNav("home");
+      html = await renderHome();
+    }
+
+    content.innerHTML = html;
+  }
+
+  /* ---------------- Events ---------------- */
+  function bindEvents() {
+    window.addEventListener("hashchange", handleRoute);
+
+    // Global season switcher
+    const sel = document.getElementById("global-season-select");
+    if (sel) {
+      sel.addEventListener("change", () => {
+        STATE.activeSeason = Number(sel.value);
+        const h = window.location.hash || "#/";
+        if (h.startsWith("#/leaders")) window.location.hash = `#/leaders/${STATE.activeSeason}`;
+        else if (h.startsWith("#/seasons/")) window.location.hash = `#/seasons/${STATE.activeSeason}`;
+        else if (/^#\/teams\/\d+\/\d+/.test(h)) {
+          const fid = h.split("/")[2];
+          window.location.hash = `#/teams/${fid}/${STATE.activeSeason}`;
+        } else handleRoute();
+      });
+    }
+
+    // Delegated clicks for tabs, sorting, A-Z filter
+    document.addEventListener("click", (e) => {
+      const sortTh = e.target.closest("th.sortable");
+      if (sortTh) {
+        const tid = sortTh.getAttribute("data-table");
+        const key = sortTh.getAttribute("data-key");
+        const cur = STATE.sortState[tid];
+        if (cur && cur.key === key) STATE.sortState[tid] = { key, dir: cur.dir === "asc" ? "desc" : "asc" };
+        else STATE.sortState[tid] = { key, dir: (key === "name" || key === "player" || key === "ERA" || key === "WHIP") ? "asc" : "desc" };
+        handleRoute();
+        return;
+      }
+
+      const tTab = e.target.closest("[data-team-tab]");
+      if (tTab) {
+        STATE.teamTab = tTab.getAttribute("data-team-tab");
+        handleRoute();
+        return;
+      }
+
+      const sTab = e.target.closest("[data-season-tab]");
+      if (sTab) {
+        STATE.seasonTab = sTab.getAttribute("data-season-tab");
+        handleRoute();
+        return;
+      }
+
+      const lgBtn = e.target.closest("[data-lg-filter]");
+      if (lgBtn) {
+        STATE.leagueFilter = lgBtn.getAttribute("data-lg-filter");
+        handleRoute();
+        return;
+      }
+
+      const dhBtn = e.target.closest("[data-dh-filter]");
+      if (dhBtn) {
+        STATE.dhEraFilter = dhBtn.getAttribute("data-dh-filter");
+        handleRoute();
+        return;
+      }
+
+      const azBtn = e.target.closest("[data-az]");
+      if (azBtn) {
+        STATE.playerAZ = azBtn.getAttribute("data-az");
+        handleRoute();
+        return;
+      }
+    });
+
+    // Search
+    const searchInput = document.getElementById("search-input");
+    const searchResults = document.getElementById("search-results");
+    const searchForm = document.getElementById("search-form");
+
+    const runSearch = async (q) => {
+      if (!searchResults) return;
+      const term = String(q || "").trim().toLowerCase();
+      if (term.length < 2) { searchResults.classList.remove("open"); searchResults.innerHTML = ""; return; }
+      const matches = [];
+      (STATE.index && STATE.index.franchises || []).forEach(f => {
+        if (f.name.toLowerCase().includes(term) || f.abbr.toLowerCase().includes(term)) {
+          matches.push({ label: `${f.name} (${f.abbr})`, kind: "Team", href: `#/teams/${f.fid}` });
+        }
+      });
+      getLoadedSeasonsDesc().forEach(s => {
+        if (`season ${s}`.includes(term) || `s${s}` === term || String(s) === term) {
+          matches.push({ label: `Season ${s}`, kind: "Season", href: `#/seasons/${s}` });
+        }
+      });
+      const idx = buildPlayerIndex();
+      Object.values(idx).forEach(p => {
+        if (matches.length < 18 && p.name.toLowerCase().includes(term)) {
+          matches.push({ label: p.name, kind: "Player", href: `#/players/${p.slug}` });
+        }
+      });
+      if (!matches.length) {
+        searchResults.innerHTML = `<div class="search-item" style="color:#777;">No matches</div>`;
+      } else {
+        searchResults.innerHTML = matches.slice(0, 15).map(m =>
+          `<div class="search-item" data-href="${esc(m.href)}"><span>${esc(m.label)}</span><span class="kind">${esc(m.kind)}</span></div>`
+        ).join("");
+      }
+      searchResults.classList.add("open");
+    };
+
+    if (searchInput) {
+      searchInput.addEventListener("input", () => runSearch(searchInput.value));
+      searchInput.addEventListener("focus", () => { if (searchInput.value.trim().length >= 2) runSearch(searchInput.value); });
+    }
+    if (searchResults) {
+      searchResults.addEventListener("click", (e) => {
+        const item = e.target.closest(".search-item[data-href]");
+        if (item) {
+          window.location.hash = item.getAttribute("data-href");
+          searchResults.classList.remove("open");
+          if (searchInput) searchInput.value = "";
+        }
+      });
+    }
+    if (searchForm) {
+      searchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const first = searchResults && searchResults.querySelector(".search-item[data-href]");
+        if (first) {
+          window.location.hash = first.getAttribute("data-href");
+          searchResults.classList.remove("open");
+          if (searchInput) searchInput.value = "";
+        }
+      });
+    }
+    document.addEventListener("click", (e) => {
+      if (searchResults && !e.target.closest(".search-wrap")) searchResults.classList.remove("open");
+    });
+
+    // Loader modal
+    const modal = document.getElementById("loader-modal");
+    const openModal = () => { if (modal) modal.classList.add("open"); };
+    const closeModal = () => { if (modal) modal.classList.remove("open"); };
+    const openTop = document.getElementById("open-loader-top");
+    const openFoot = document.getElementById("open-loader-foot");
+    const closeBtn = document.getElementById("close-loader-btn");
+    const pickDir = document.getElementById("pick-dir-btn");
+    const pickFiles = document.getElementById("pick-files-btn");
+    const dirInput = document.getElementById("dir-input");
+    const filesInput = document.getElementById("files-input");
+
+    if (openTop) openTop.addEventListener("click", openModal);
+    if (openFoot) openFoot.addEventListener("click", openModal);
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
+    if (modal) modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+    if (pickDir && dirInput) pickDir.addEventListener("click", () => dirInput.click());
+    if (pickFiles && filesInput) pickFiles.addEventListener("click", () => filesInput.click());
+    if (dirInput) dirInput.addEventListener("change", (e) => handleLocalFiles(e.target.files));
+    if (filesInput) filesInput.addEventListener("change", (e) => handleLocalFiles(e.target.files));
+  }
+
+  // Expose minimal API for automated verification
+  window.__BREF_APP__ = { STATE, handleRoute, renderHome, renderTeams, renderFranchise, renderTeamSeason, renderPlayers, renderPlayer, renderSeasons, renderSeasonDetail, renderLeaders, renderPlayoffs, renderAwards, renderBallparks };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();

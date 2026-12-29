@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Baseball-Reference — Satchel Paige</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="sr-topbar">
+    <div class="sr-topbar-inner">
+      <div class="sr-brand-list">
+        <a href="#/"><strong>Sports Reference&reg;</strong></a>
+        <span class="sep">|</span>
+        <a href="#/">Baseball</a>
+        <span class="sep">|</span>
+        <span>Satchel Paige</span>
+      </div>
+      <div class="sr-brand-list">
+        <button type="button" class="sr-link-btn" id="open-loader-top">Load data/</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="wrap">
+    <header id="header">
+      <div class="header-top">
+        <a href="#/" class="brand">
+          <span class="brand-title">Baseball-<span class="accent">Reference</span></span>
+          <span class="brand-sub">Satchel Paige</span>
+        </a>
+        <div class="search-wrap">
+          <form class="search-form" id="search-form" autocomplete="off">
+            <input type="text" id="search-input" class="search-input" placeholder="Search Players, Teams, Seasons" aria-label="Search Players, Teams, Seasons" />
+            <button type="submit" class="search-btn">Search</button>
+          </form>
+          <div class="search-results" id="search-results"></div>
+        </div>
+      </div>
+    </header>
+
+    <nav id="nav" aria-label="Main navigation">
+      <ul class="nav-list" id="main-nav">
+        <li><a href="#/" data-nav="home">Home</a></li>
+        <li><a href="#/players" data-nav="players">Players</a></li>
+        <li><a href="#/teams" data-nav="teams">Teams</a></li>
+        <li><a href="#/seasons" data-nav="seasons">Seasons</a></li>
+        <li><a href="#/leaders" data-nav="leaders">Leaders</a></li>
+        <li><a href="#/playoffs" data-nav="playoffs">Playoffs</a></li>
+        <li><a href="#/awards" data-nav="awards">Awards</a></li>
+        <li><a href="#/ballparks" data-nav="ballparks">Ballparks</a></li>
+        <li class="nav-right">
+          <label for="global-season-select">Season:</label>
+          <select id="global-season-select" aria-label="Select Season"></select>
+        </li>
+      </ul>
+    </nav>
+
+    <main id="content">
+      <div class="empty-note">Loading Satchel Paige statistics…</div>
+    </main>
+
+    <footer id="footer">
+      <div>Satchel Paige Baseball Archive</div>
+      <div class="footer-links">
+        <a href="#/">Home</a>
+        <a href="#/players">Players</a>
+        <a href="#/teams">Teams</a>
+        <a href="#/seasons">Seasons</a>
+        <a href="#/leaders">Leaders</a>
+        <a href="#/playoffs">Playoffs</a>
+        <a href="#/awards">Awards</a>
+        <a href="#/ballparks">Ballparks</a>
+        <a href="javascript:void(0)" id="open-loader-foot">Load data/</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Local data/ folder loader modal -->
+  <div class="modal-backdrop" id="loader-modal" role="dialog" aria-modal="true" aria-labelledby="loader-title">
+    <div class="modal-box">
+      <h3 id="loader-title">Load Local Season Data</h3>
+      <p>Select your local <code>data/</code> folder containing <code>index.json</code> and <code>seasons/sXX.json</code> files (or pick individual JSON files). All seasons, standings, team pages, and multi-year player career totals update immediately in your browser.</p>
+      <input type="file" id="dir-input" webkitdirectory directory multiple style="display:none" />
+      <input type="file" id="files-input" multiple accept=".json,application/json" style="display:none" />
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="pick-dir-btn">Choose data/ Folder</button>
+        <button type="button" class="btn" id="pick-files-btn">Choose JSON Files</button>
+        <button type="button" class="btn" id="close-loader-btn">Close</button>
+      </div>
+      <div class="loader-status" id="loader-status"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

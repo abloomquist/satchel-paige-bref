@@ -1,0 +1,3624 @@
+{
+  "world": "Satchel Paige",
+  "coverage": "Seasons 1-67 (67/67 complete)",
+  "seasons": [
+    {
+      "season": 1,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Burlington Not Gnil Rub",
+        "fid": 4773
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Albuquerque Jackalopes",
+        "fid": 4800
+      },
+      "nl_pennant": {
+        "name": "Albuquerque Jackalopes",
+        "fid": 4800
+      },
+      "al_pennant": {
+        "name": "Burlington Not Gnil Rub",
+        "fid": 4773
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Juan Lee",
+            "team": "SD Means Whales Vagina"
+          },
+          "AL": {
+            "player": "Ryan Pittinger",
+            "team": "BUR Not Gnil Rub"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Troy Heving",
+            "team": "IA MonkeyButlers"
+          },
+          "AL": {
+            "player": "Clarence Thomas",
+            "team": "COL Mile High __~ Club"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Pedro Pascual",
+            "team": "ALB Jackalopes"
+          },
+          "AL": {
+            "player": "Julian Castillo",
+            "team": "SJ Squeegies"
+          }
+        }
+      }
+    },
+    {
+      "season": 2,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Chicago Cubbies",
+        "fid": 4770
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Salem sloth",
+        "fid": 4799
+      },
+      "nl_pennant": {
+        "name": "Salem sloth",
+        "fid": 4799
+      },
+      "al_pennant": {
+        "name": "Chicago Cubbies",
+        "fid": 4770
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Pedro Pascual",
+            "team": "ALB Jackalopes"
+          },
+          "AL": {
+            "player": "Roger Malone",
+            "team": "COL Crew"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Mateo Manzanillo",
+            "team": "ALB Jackalopes"
+          },
+          "AL": {
+            "player": "Clarence Thomas",
+            "team": "BUR Not Gnil Rub"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Geronimo Osuna",
+            "team": "KC Bison"
+          },
+          "AL": {
+            "player": "Terrell Quinn",
+            "team": "MC Grimseekers"
+          }
+        }
+      }
+    },
+    {
+      "season": 3,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Columbus Fury",
+        "fid": 4773
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Honolulu Five OOOO's",
+        "fid": 4800
+      },
+      "nl_pennant": {
+        "name": "Honolulu Five OOOO's",
+        "fid": 4800
+      },
+      "al_pennant": {
+        "name": "Columbus Fury",
+        "fid": 4773
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Pedro Pascual",
+            "team": "HON Five OOOO's"
+          },
+          "AL": {
+            "player": "Roger Malone",
+            "team": "COL Carnivores"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Jimmie Brownson",
+            "team": "PHI Phillies"
+          },
+          "AL": {
+            "player": "Clarence Thomas",
+            "team": "CLB Fury"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Jimmie Brownson",
+            "team": "PHI Phillies"
+          },
+          "AL": {
+            "player": "Damaso Solano",
+            "team": "STL Redbirds"
+          }
+        }
+      }
+    },
+    {
+      "season": 4,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Philadelphia Phillies",
+        "fid": 4796
+      },
+      "nl_pennant": {
+        "name": "Philadelphia Phillies",
+        "fid": 4796
+      },
+      "al_pennant": {
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Pedro Pascual",
+            "team": "HON Five OOOO's"
+          },
+          "AL": {
+            "player": "Kazuhiro Takada",
+            "team": "TEX Outlaws"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Jimmie Brownson",
+            "team": "PHI Phillies"
+          },
+          "AL": {
+            "player": "Damaso Solano",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Jesus Hernandez",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Mark Ryan",
+            "team": "SD INS"
+          }
+        }
+      }
+    },
+    {
+      "season": 5,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Chicago Stugots",
+        "fid": 4770
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Salem sloth",
+        "fid": 4799
+      },
+      "nl_pennant": {
+        "name": "Salem sloth",
+        "fid": 4799
+      },
+      "al_pennant": {
+        "name": "Chicago Stugots",
+        "fid": 4770
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Pedro Pascual",
+            "team": "ARI Awesomeness"
+          },
+          "AL": {
+            "player": "Terrell Quinn",
+            "team": "MC Grimseekers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Sherry Bottenfield",
+            "team": "ARI Awesomeness"
+          },
+          "AL": {
+            "player": "Rob Torres",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Marty Byrdak",
+            "team": "IA Ramblers"
+          },
+          "AL": {
+            "player": "Kennie Jefferies",
+            "team": "COL crooks"
+          }
+        }
+      }
+    },
+    {
+      "season": 6,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "nl_pennant": {
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "al_pennant": {
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Ronald Lemon",
+            "team": "SAL sloth"
+          },
+          "AL": {
+            "player": "Terrell Quinn",
+            "team": "MC Grimseekers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Benji Armas",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Damaso Solano",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Benji Armas",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Cristian Burns",
+            "team": "DUR Dogs"
+          }
+        }
+      }
+    },
+    {
+      "season": 7,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Trenton Trojans",
+        "fid": 4773
+      },
+      "nl_pennant": {
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "al_pennant": {
+        "name": "Trenton Trojans",
+        "fid": 4773
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Clay Beirne",
+            "team": "CIN Reds"
+          },
+          "AL": {
+            "player": "Frank Mays",
+            "team": "LAA Carnivores"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Benji Armas",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Damaso Solano",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Max Carrasco",
+            "team": "OMA Marshalls"
+          },
+          "AL": {
+            "player": "Trevor Billingsley",
+            "team": "TRE Trojans"
+          }
+        }
+      }
+    },
+    {
+      "season": 8,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "nl_pennant": {
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Pedro Pascual",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Frank Edwards",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Benji Armas",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Julian Castillo",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Harold Paquette",
+            "team": "OMA Marshalls"
+          },
+          "AL": {
+            "player": "Bip Hooper",
+            "team": "COL crooks"
+          }
+        }
+      }
+    },
+    {
+      "season": 9,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Kansas City O-Qua Tangin Wann",
+        "fid": 4793
+      },
+      "nl_pennant": {
+        "name": "Kansas City O-Qua Tangin Wann",
+        "fid": 4793
+      },
+      "al_pennant": {
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Pedro Pascual",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Kelly Nelson",
+            "team": "SAL Blues"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Julio Telemaco",
+            "team": "CH2 Gray Stockings"
+          },
+          "AL": {
+            "player": "Julian Castillo",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Esteban Hernandez",
+            "team": "SD Sharks"
+          },
+          "AL": {
+            "player": "Vladimir Sierra",
+            "team": "COL crooks"
+          }
+        }
+      }
+    },
+    {
+      "season": 10,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Memphis Mad Hatters",
+        "fid": 4793
+      },
+      "nl_pennant": {
+        "name": "Memphis Mad Hatters",
+        "fid": 4793
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Pedro Pascual",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Homer Duffy",
+            "team": "STL Redbirds"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Jimmie Brownson",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Damaso Solano",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Bruce Donovan",
+            "team": "FAR Dudes"
+          },
+          "AL": {
+            "player": "Eugenio Estrella",
+            "team": "SAL Blues"
+          }
+        }
+      }
+    },
+    {
+      "season": 11,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "nl_pennant": {
+        "name": "Pittsburgh Pilferers",
+        "fid": 4795
+      },
+      "al_pennant": {
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Bruce Donovan",
+            "team": "CLB Colts"
+          },
+          "AL": {
+            "player": "Kelly Nelson",
+            "team": "SAL Blues"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Julio Telemaco",
+            "team": "CH2 Gray Stockings"
+          },
+          "AL": {
+            "player": "Victor Rodriguez",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Kelvim Whang",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Gary Scott",
+            "team": "PHI Stomp"
+          }
+        }
+      }
+    },
+    {
+      "season": 12,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Milwaukee Titans",
+        "fid": 4787
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "nl_pennant": {
+        "name": "Milwaukee Titans",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Hugh Scott",
+            "team": "MEM Mad Hatters"
+          },
+          "AL": {
+            "player": "Clay Beirne",
+            "team": "SCO Camels"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Ramon Yamamoto",
+            "team": "PIT Pilferers"
+          },
+          "AL": {
+            "player": "Victor Delgado",
+            "team": "SAL Blues"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Oswaldo Canseco",
+            "team": "CLE Lake Shores"
+          },
+          "AL": {
+            "player": "Clay Beckett",
+            "team": "MON Wandas"
+          }
+        }
+      }
+    },
+    {
+      "season": 13,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Pittsburgh Polar Bears",
+        "fid": 4795
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Anaheim Hitmen",
+        "fid": 4783
+      },
+      "nl_pennant": {
+        "name": "Pittsburgh Polar Bears",
+        "fid": 4795
+      },
+      "al_pennant": {
+        "name": "Anaheim Hitmen",
+        "fid": 4783
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Alberto Lima",
+            "team": "MIL Titans"
+          },
+          "AL": {
+            "player": "Eugenio Estrella",
+            "team": "SAL Witchcraft Trials"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Julio Telemaco",
+            "team": "CH2 Gray Stockings"
+          },
+          "AL": {
+            "player": "Damaso Solano",
+            "team": "BAL Revolution"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Maicer Almanza",
+            "team": "RIC Rebellion"
+          },
+          "AL": {
+            "player": "Hector Diaz",
+            "team": "PHI Stomp"
+          }
+        }
+      }
+    },
+    {
+      "season": 14,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Chicago Gray Stockings",
+        "fid": 4794
+      },
+      "nl_pennant": {
+        "name": "Chicago Gray Stockings",
+        "fid": 4794
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Russ Charleston",
+            "team": "CH2 Gray Stockings"
+          },
+          "AL": {
+            "player": "Frank Edwards",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Ramon Yamamoto",
+            "team": "PIT Polar Bears"
+          },
+          "AL": {
+            "player": "Damaso Solano",
+            "team": "BAL Revolution"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Ham Frye",
+            "team": "MIL Titans"
+          },
+          "AL": {
+            "player": "Hipolito Matos",
+            "team": "NOR Whiskey Jacks"
+          }
+        }
+      }
+    },
+    {
+      "season": 15,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Chicago Gray Stockings",
+        "fid": 4794
+      },
+      "nl_pennant": {
+        "name": "Chicago Gray Stockings",
+        "fid": 4794
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Ted Westmoreland",
+            "team": "RIC Rebellion"
+          },
+          "AL": {
+            "player": "Deivi Borges",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Kelvim Whang",
+            "team": "PIT Polar Bears"
+          },
+          "AL": {
+            "player": "Hipolito Matos",
+            "team": "NOR Whiskey Jacks"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Ted Westmoreland",
+            "team": "RIC Rebellion"
+          },
+          "AL": {
+            "player": "Davey Quixote",
+            "team": "MIN Storm"
+          }
+        }
+      }
+    },
+    {
+      "season": 16,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Milwaukee Titans",
+        "fid": 4787
+      },
+      "nl_pennant": {
+        "name": "Milwaukee Titans",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Oswaldo Canseco",
+            "team": "CLE Lake Shores"
+          },
+          "AL": {
+            "player": "Bruce Donovan",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Hipolito Matos",
+            "team": "NOR Whiskey Jacks"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Quilvio Lee",
+            "team": "PHI Stomp"
+          }
+        }
+      }
+    },
+    {
+      "season": 17,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Milwaukee Titans",
+        "fid": 4787
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "nl_pennant": {
+        "name": "Milwaukee Titans",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Randall Bryant",
+            "team": "CLE Lake Shores"
+          },
+          "AL": {
+            "player": "Bruce Donovan",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Phil Leonard",
+            "team": "NOR Whiskey Jacks"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Luke Randall",
+            "team": "IA Badgers"
+          },
+          "AL": {
+            "player": "Al Francisco",
+            "team": "PHI Stomp"
+          }
+        }
+      }
+    },
+    {
+      "season": 18,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Vancouver Tragedy Twins",
+        "fid": 4799
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Honolulu Rainbow Warriors",
+        "fid": 4785
+      },
+      "nl_pennant": {
+        "name": "Vancouver Tragedy Twins",
+        "fid": 4799
+      },
+      "al_pennant": {
+        "name": "Honolulu Rainbow Warriors",
+        "fid": 4785
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Jeremi Henry",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Orber Martin",
+            "team": "PHI Stomp"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Hipolito Matos",
+            "team": "NOR Whiskey Jacks"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Victor Moreno",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Julio Mercado",
+            "team": "CHA Dukies"
+          }
+        }
+      }
+    },
+    {
+      "season": 19,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Richmond Rebellion",
+        "fid": 4790
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "nl_pennant": {
+        "name": "Richmond Rebellion",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Tim Lowe",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Aurelio Diaz",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Quilvio Lee",
+            "team": "PHI Stomp"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Paul Cairncross",
+            "team": "ARI Diamondbacks"
+          },
+          "AL": {
+            "player": "A.J. Cone",
+            "team": "KC Krazies"
+          }
+        }
+      }
+    },
+    {
+      "season": 20,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Vancouver Tragedy Twins",
+        "fid": 4799
+      },
+      "nl_pennant": {
+        "name": "Vancouver Tragedy Twins",
+        "fid": 4799
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Ted Westmoreland",
+            "team": "RIC Rebellion"
+          },
+          "AL": {
+            "player": "Maicer Almanza",
+            "team": "NOR Whiskey Jacks"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Quilvio Lee",
+            "team": "PHI Stomp"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Abraham Walker",
+            "team": "VC Tragedy Twins"
+          },
+          "AL": {
+            "player": "Alving Aramboles",
+            "team": "PHI Stomp"
+          }
+        }
+      }
+    },
+    {
+      "season": 21,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Chicago Gray Stockings",
+        "fid": 4794
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "nl_pennant": {
+        "name": "Chicago Gray Stockings",
+        "fid": 4794
+      },
+      "al_pennant": {
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Ted Westmoreland",
+            "team": "RIC Rebellion"
+          },
+          "AL": {
+            "player": "A.J. Cone",
+            "team": "KC Krazies"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Hipolito Matos",
+            "team": "IA Badgers"
+          },
+          "AL": {
+            "player": "Quilvio Lee",
+            "team": "PHI Stomp"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Buddy Burke",
+            "team": "MON Robinsons"
+          },
+          "AL": {
+            "player": "Ronnie Hurst",
+            "team": "HOU Buushwackerz"
+          }
+        }
+      }
+    },
+    {
+      "season": 22,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "New Orleans Jazz",
+        "fid": 4777
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "nl_pennant": {
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "al_pennant": {
+        "name": "New Orleans Jazz",
+        "fid": 4777
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Jeremi Henry",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Maicer Almanza",
+            "team": "SCO Camels"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Phil Leonard",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Aneury Saenz",
+            "team": "VC Tragedy Twins"
+          },
+          "AL": {
+            "player": "Dustan Bailey",
+            "team": "MTY Gringos"
+          }
+        }
+      }
+    },
+    {
+      "season": 23,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "nl_pennant": {
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "al_pennant": {
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "J.P. Romano",
+            "team": "LR Mockingbirds"
+          },
+          "AL": {
+            "player": "Junior Chang",
+            "team": "KC T-Bones"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Quilvio Lee",
+            "team": "PHI Stomp"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Enos Hayes",
+            "team": "OAK Athletics"
+          },
+          "AL": {
+            "player": "Koyie Riggs",
+            "team": "MTY Gringos"
+          }
+        }
+      }
+    },
+    {
+      "season": 24,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Scottsdale Camels",
+        "fid": 4782
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Iowa City Badgers",
+        "fid": 4786
+      },
+      "nl_pennant": {
+        "name": "Iowa City Badgers",
+        "fid": 4786
+      },
+      "al_pennant": {
+        "name": "Scottsdale Camels",
+        "fid": 4782
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Vernon Roberts",
+            "team": "WAS Generals"
+          },
+          "AL": {
+            "player": "Dustan Bailey",
+            "team": "MTY Gringos"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Quilvio Lee",
+            "team": "PHI Stomp"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Herb Bauer",
+            "team": "DUR Swamp Hogs"
+          },
+          "AL": {
+            "player": "Maicer Aguilar",
+            "team": "LAA Pepper Pickers"
+          }
+        }
+      }
+    },
+    {
+      "season": 25,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "nl_pennant": {
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "al_pennant": {
+        "name": "St. Louis Redbirds",
+        "fid": 4771
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Julian Arencibia",
+            "team": "WAS Generals"
+          },
+          "AL": {
+            "player": "A.J. Cone",
+            "team": "KC T-Bones"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Phil Leonard",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Lariel Martin",
+            "team": "MIL Bears"
+          },
+          "AL": {
+            "player": "Marvin Shannon",
+            "team": "MTY Gringos"
+          }
+        }
+      }
+    },
+    {
+      "season": 26,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "nl_pennant": {
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "al_pennant": {
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Karim Cornejo",
+            "team": "PIT Marauders"
+          },
+          "AL": {
+            "player": "Junior Chang",
+            "team": "KC T-Bones"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Thurman Olerud",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Julio Mercedes",
+            "team": "TB Bandits"
+          },
+          "AL": {
+            "player": "Takashi Cheung",
+            "team": "PHI Stomp"
+          }
+        }
+      }
+    },
+    {
+      "season": 27,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Monterrey Gringos",
+        "fid": 4776
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "nl_pennant": {
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "al_pennant": {
+        "name": "Monterrey Gringos",
+        "fid": 4776
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Howie Becker",
+            "team": "MIL Boys of Summer"
+          },
+          "AL": {
+            "player": "Marvin Shannon",
+            "team": "MTY Gringos"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pepe Sosa",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Phil Leonard",
+            "team": "STL Redbirds"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Jolbert Martinez",
+            "team": "LR Mockingbirds"
+          },
+          "AL": {
+            "player": "Rich Miclat",
+            "team": "SWB Wild"
+          }
+        }
+      }
+    },
+    {
+      "season": 28,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Milwaukee Boys of Summer",
+        "fid": 4787
+      },
+      "nl_pennant": {
+        "name": "Milwaukee Boys of Summer",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "J.P. Romano",
+            "team": "LR Mockingbirds"
+          },
+          "AL": {
+            "player": "Junior Chang",
+            "team": "KC Mucklucks"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Pedro Castillo",
+            "team": "LR Mockingbirds"
+          },
+          "AL": {
+            "player": "Willie Fernandez",
+            "team": "HOU Buushwackerz"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Tom Redding",
+            "team": "LR Mockingbirds"
+          },
+          "AL": {
+            "player": "Ozzie Sano",
+            "team": "SWB Wild"
+          }
+        }
+      }
+    },
+    {
+      "season": 29,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "nl_pennant": {
+        "name": "Little Rock Mockingbirds",
+        "fid": 4793
+      },
+      "al_pennant": {
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Tony Escobar",
+            "team": "WAS Generals"
+          },
+          "AL": {
+            "player": "Junior Chang",
+            "team": "KC Mucklucks"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Tommy Berg",
+            "team": "MIL Boys of Summer"
+          },
+          "AL": {
+            "player": "Phil Leonard",
+            "team": "STL Apex Predators"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Tony Escobar",
+            "team": "WAS Generals"
+          },
+          "AL": {
+            "player": "Allen Dobson",
+            "team": "SCO Camels"
+          }
+        }
+      }
+    },
+    {
+      "season": 30,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Milwaukee Boys of Summer",
+        "fid": 4787
+      },
+      "nl_pennant": {
+        "name": "Milwaukee Boys of Summer",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Greg Faulk",
+            "team": "PIT Marauders"
+          },
+          "AL": {
+            "player": "Marvin Shannon",
+            "team": "MTY Gringos"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Andrew Sadler",
+            "team": "MIL Boys of Summer"
+          },
+          "AL": {
+            "player": "Enos Hayes",
+            "team": "MTY Gringos"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Arthur Leonard",
+            "team": "PIT Marauders"
+          },
+          "AL": {
+            "player": "Denny Berry",
+            "team": "SAL Blues"
+          }
+        }
+      }
+    },
+    {
+      "season": 31,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Milwaukee Juneaus",
+        "fid": 4787
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Montgomery Master Batters",
+        "fid": 4776
+      },
+      "nl_pennant": {
+        "name": "Milwaukee Juneaus",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "Montgomery Master Batters",
+        "fid": 4776
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Karim Cornejo",
+            "team": "PIT Marauders"
+          },
+          "AL": {
+            "player": "Allen Dobson",
+            "team": "SCO Camels"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Tommy Berg",
+            "team": "MIL Juneaus"
+          },
+          "AL": {
+            "player": "Wally Douglass",
+            "team": "PHI Stomp"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Jumbo Long",
+            "team": "VC Tragedy Twins"
+          },
+          "AL": {
+            "player": "Jose Servet",
+            "team": "AUS Dream Crushers"
+          }
+        }
+      }
+    },
+    {
+      "season": 32,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Milwaukee Juneaus",
+        "fid": 4787
+      },
+      "nl_pennant": {
+        "name": "Milwaukee Juneaus",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "Philadelphia Stomp",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "A.J. Kent",
+            "team": "MIL Juneaus"
+          },
+          "AL": {
+            "player": "Eric Farrell",
+            "team": "PHI Stomp"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Jimmy Donald",
+            "team": "MIL Juneaus"
+          },
+          "AL": {
+            "player": "Benny Reynoso",
+            "team": "PHI Stomp"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Reggie Stokes",
+            "team": "TB Bandits"
+          },
+          "AL": {
+            "player": "Billy Acosta",
+            "team": "MNT Master Batters"
+          }
+        }
+      }
+    },
+    {
+      "season": 33,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "nl_pennant": {
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "A.J. Kent",
+            "team": "NY2 Metropolitans"
+          },
+          "AL": {
+            "player": "Takashi Cheung",
+            "team": "PHI Stomp"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Brandon Blankenship",
+            "team": "RIC Spiders"
+          },
+          "AL": {
+            "player": "Dante Kobayashi",
+            "team": "PHI Stomp"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Tatsuya Lee",
+            "team": "TB Bandits"
+          },
+          "AL": {
+            "player": "Alfonso Alburquerque",
+            "team": "HEL Big Sky"
+          }
+        }
+      }
+    },
+    {
+      "season": 34,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Washington D.C. Generals",
+        "fid": 4797
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Hartford Whaler$",
+        "fid": 4773
+      },
+      "nl_pennant": {
+        "name": "Washington D.C. Generals",
+        "fid": 4797
+      },
+      "al_pennant": {
+        "name": "Hartford Whaler$",
+        "fid": 4773
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "A.J. Kent",
+            "team": "CH1 Shoulders"
+          },
+          "AL": {
+            "player": "Allen Dobson",
+            "team": "OMA Steaks"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Frank Durbin",
+            "team": "MON Rockets"
+          },
+          "AL": {
+            "player": "Brent Holden",
+            "team": "TUC Camels"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Sherman Allen",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Royce Beckham",
+            "team": "ROC Blisters"
+          }
+        }
+      }
+    },
+    {
+      "season": 35,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "nl_pennant": {
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "al_pennant": {
+        "name": "Baltimore Revolution",
+        "fid": 4781
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "A.J. Kent",
+            "team": "CH1 Shoulders"
+          },
+          "AL": {
+            "player": "Karim Cornejo",
+            "team": "BUR Lake Monsters"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Glen O'Brien",
+            "team": "MON Rockets"
+          },
+          "AL": {
+            "player": "Royce Beckham",
+            "team": "BUR Lake Monsters"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Mark Suh",
+            "team": "LA Beernuts"
+          },
+          "AL": {
+            "player": "Ozzie Anderson",
+            "team": "HAR Whaler$"
+          }
+        }
+      }
+    },
+    {
+      "season": 36,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Madison Bumgarners",
+        "fid": 4770
+      },
+      "nl_pennant": {
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "al_pennant": {
+        "name": "Madison Bumgarners",
+        "fid": 4770
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Eduardo Burgos",
+            "team": "TB Bandits"
+          },
+          "AL": {
+            "player": "Anthony Mercedes",
+            "team": "TUC Camels"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Frank Durbin",
+            "team": "MON Rockets"
+          },
+          "AL": {
+            "player": "Royce Beckham",
+            "team": "BUR Lake Monsters"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Bennie Singleton",
+            "team": "SXF Coyotes"
+          },
+          "AL": {
+            "player": "Juan Margot",
+            "team": "NO RainMakers"
+          }
+        }
+      }
+    },
+    {
+      "season": 37,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Chicago Chickpeas",
+        "fid": 4786
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Hartford Whaler$",
+        "fid": 4773
+      },
+      "nl_pennant": {
+        "name": "Chicago Chickpeas",
+        "fid": 4786
+      },
+      "al_pennant": {
+        "name": "Hartford Whaler$",
+        "fid": 4773
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Milt Valentine",
+            "team": "CH1 Chickpeas"
+          },
+          "AL": {
+            "player": "Barry Lord",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Brian Musick",
+            "team": "CHR Chew"
+          },
+          "AL": {
+            "player": "Victor De La Vega",
+            "team": "BAL Revolution"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Irving Cruz",
+            "team": "CHR Chew"
+          },
+          "AL": {
+            "player": "Curt Banks",
+            "team": "OK Ranchers"
+          }
+        }
+      }
+    },
+    {
+      "season": 38,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "nl_pennant": {
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "al_pennant": {
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Milt Valentine",
+            "team": "CH1 Chickpeas"
+          },
+          "AL": {
+            "player": "Anthony Mercedes",
+            "team": "TUC Camels"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Brian Musick",
+            "team": "AUS Popsicles"
+          },
+          "AL": {
+            "player": "Kentrail King",
+            "team": "NO RainMakers"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Yasmany Estrada",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Nathan Banwart",
+            "team": "COL Mountaineers"
+          }
+        }
+      }
+    },
+    {
+      "season": 39,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "nl_pennant": {
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "al_pennant": {
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Milt Valentine",
+            "team": "CH1 Chickpeas"
+          },
+          "AL": {
+            "player": "Arthur Leonard",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Sherman Allen",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Horace Cooper",
+            "team": "SYR New Yorkers"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Jeremi Becker",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Akinori Cheng",
+            "team": "SEA Pilots"
+          }
+        }
+      }
+    },
+    {
+      "season": 40,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "nl_pennant": {
+        "name": "Tampa Bay Bandits",
+        "fid": 4792
+      },
+      "al_pennant": {
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Eduardo Burgos",
+            "team": "TB Bandits"
+          },
+          "AL": {
+            "player": "Anthony Mercedes",
+            "team": "TUC Camels"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Tatsuya Lee",
+            "team": "TB Bandits"
+          },
+          "AL": {
+            "player": "Felix Nakano",
+            "team": "SEA Pilots"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Torey Telis",
+            "team": "VC Tragedy Twins"
+          },
+          "AL": {
+            "player": "Freeman Wagner",
+            "team": "COL Mountaineers"
+          }
+        }
+      }
+    },
+    {
+      "season": 41,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Rickey Mulder",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Trevor Pedersen",
+            "team": "CLE Blues"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Royce Beckham",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Felix Nakano",
+            "team": "SEA Pilots"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Amos Brothers",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Dennis Chiba",
+            "team": "LR Rockers"
+          }
+        }
+      }
+    },
+    {
+      "season": 42,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "nl_pennant": {
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "al_pennant": {
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Milt Valentine",
+            "team": "CH1 Chickpeas"
+          },
+          "AL": {
+            "player": "Chad Davenport",
+            "team": "CLE Blues"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Royce Beckham",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Charlie Holmes",
+            "team": "CHA Carolina Cougars"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Ron Morgan",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Alex Sanchez",
+            "team": "KC Kings"
+          }
+        }
+      }
+    },
+    {
+      "season": 43,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Nathan Puckett",
+            "team": "NOR Tars"
+          },
+          "AL": {
+            "player": "Anthony Mercedes",
+            "team": "TUC Camels"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Royce Beckham",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Mariano Maduro",
+            "team": "SEA Pilots"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Wolf Ramsey",
+            "team": "CIN Blades"
+          },
+          "AL": {
+            "player": "Shairon Adams",
+            "team": "PHI Illadelphs"
+          }
+        }
+      }
+    },
+    {
+      "season": 44,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Seattle Pilots",
+        "fid": 4783
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Marvin Buhner",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Herb Gardner",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Wolf Ramsey",
+            "team": "CIN Blades"
+          },
+          "AL": {
+            "player": "Charlie Holmes",
+            "team": "CHA Carolina Cougars"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Ken Wallace",
+            "team": "RIC Spiders"
+          },
+          "AL": {
+            "player": "David Cervelli",
+            "team": "SJU Cangrejeros"
+          }
+        }
+      }
+    },
+    {
+      "season": 45,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "New York Utleys",
+        "fid": 4772
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "New York Utleys",
+        "fid": 4772
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Amos Brothers",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Virgil Tavarez",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Royce Beckham",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Charlie Holmes",
+            "team": "CHA Carolina Cougars"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Eugene Stahl",
+            "team": "MON Rockets"
+          },
+          "AL": {
+            "player": "Elvis Grebeck",
+            "team": "PHI Illadelphs"
+          }
+        }
+      }
+    },
+    {
+      "season": 46,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "New York Utleys",
+        "fid": 4772
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "nl_pennant": {
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "al_pennant": {
+        "name": "New York Utleys",
+        "fid": 4772
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Kevin Cho",
+            "team": "AUS Powers"
+          },
+          "AL": {
+            "player": "Akinori Cheng",
+            "team": "SCZ Sand Gnats"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Royce Beckham",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Charlie Holmes",
+            "team": "CHA Carolina Cougars"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Deven Cisnero",
+            "team": "WAS Dukes"
+          },
+          "AL": {
+            "player": "Vasco Rodriguez",
+            "team": "SJU Cangrejeros"
+          }
+        }
+      }
+    },
+    {
+      "season": 47,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Vancouver Tragedy Twins",
+        "fid": 4799
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "New York Utleys",
+        "fid": 4772
+      },
+      "nl_pennant": {
+        "name": "Vancouver Tragedy Twins",
+        "fid": 4799
+      },
+      "al_pennant": {
+        "name": "New York Utleys",
+        "fid": 4772
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Marvin Buhner",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Gus Nishioka",
+            "team": "LR Rockers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Royce Beckham",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Rigo Mendez",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Heinie Rodon",
+            "team": "BOS Red Sox"
+          },
+          "AL": {
+            "player": "Gorkys Arenado",
+            "team": "LR Rockers"
+          }
+        }
+      }
+    },
+    {
+      "season": 48,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Philadelphia Illadelphs",
+        "fid": 4779
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Cincinnati Blades",
+        "fid": 4787
+      },
+      "nl_pennant": {
+        "name": "Cincinnati Blades",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "Philadelphia Illadelphs",
+        "fid": 4779
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Elian Molina",
+            "team": "VC Tragedy Twins"
+          },
+          "AL": {
+            "player": "Virgil Tavarez",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Koyie Halama",
+            "team": "WIC Cattle Guards"
+          },
+          "AL": {
+            "player": "Ronn Hill",
+            "team": "PHI Illadelphs"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Fausto Hernandez",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Frankie Patrick",
+            "team": "NO RainMakers"
+          }
+        }
+      }
+    },
+    {
+      "season": 49,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Cincinnati Blades",
+        "fid": 4787
+      },
+      "nl_pennant": {
+        "name": "Cincinnati Blades",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Benji Rakers",
+            "team": "LAA Bash Brothers"
+          },
+          "AL": {
+            "player": "Virgil Tavarez",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Manuel Gonzales",
+            "team": "ARI Diamondbacks"
+          },
+          "AL": {
+            "player": "Rigo Mendez",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Tim Taft",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Anthony Schneider",
+            "team": "MAD Shoguns of Harlem"
+          }
+        }
+      }
+    },
+    {
+      "season": 50,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "nl_pennant": {
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "al_pennant": {
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Hipolito Bautista",
+            "team": "CIN Blades"
+          },
+          "AL": {
+            "player": "Elvis Grebeck",
+            "team": "TRE Tribe"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Alvin Skinner",
+            "team": "CIN Blades"
+          },
+          "AL": {
+            "player": "Rigo Mendez",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Benny Cortez",
+            "team": "CLE Cattle Prods"
+          },
+          "AL": {
+            "player": "Kenley Valentin",
+            "team": "COL Mountaineers"
+          }
+        }
+      }
+    },
+    {
+      "season": 51,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Trenton Tribe",
+        "fid": 4779
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Cleveland Cattle Prods",
+        "fid": 4797
+      },
+      "nl_pennant": {
+        "name": "Cleveland Cattle Prods",
+        "fid": 4797
+      },
+      "al_pennant": {
+        "name": "Trenton Tribe",
+        "fid": 4779
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Tim Taft",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Turner Hanrahan",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Neil Varner",
+            "team": "HOU , we have a problem."
+          },
+          "AL": {
+            "player": "Rigo Mendez",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Esteban Perez",
+            "team": "WIC Hoppers"
+          },
+          "AL": {
+            "player": "Mike Huff",
+            "team": "COL Mountaineers"
+          }
+        }
+      }
+    },
+    {
+      "season": 52,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Cincinnati Blades",
+        "fid": 4787
+      },
+      "nl_pennant": {
+        "name": "Cincinnati Blades",
+        "fid": 4787
+      },
+      "al_pennant": {
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Tim Taft",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Elvis Grebeck",
+            "team": "TRE Tribe"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Ross Flood",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Charlie Holmes",
+            "team": "CHA Carolina Cougars"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Del Ibanez",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Jhoulys Tovar",
+            "team": "TEX Ft. Worth Rattlers"
+          }
+        }
+      }
+    },
+    {
+      "season": 53,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "nl_pennant": {
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "al_pennant": {
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Rio Polanco",
+            "team": "MON Rockets"
+          },
+          "AL": {
+            "player": "Turner Hanrahan",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Wolf Ramsey",
+            "team": "CIN Blades"
+          },
+          "AL": {
+            "player": "Rigo Mendez",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Yan Pelaez",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Garabez Decker",
+            "team": "KC Kings"
+          }
+        }
+      }
+    },
+    {
+      "season": 54,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Detroit Lazy Susans",
+        "fid": 4788
+      },
+      "nl_pennant": {
+        "name": "Detroit Lazy Susans",
+        "fid": 4788
+      },
+      "al_pennant": {
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Nefi Feliz",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Virgil Tavarez",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Wilton Wheeler",
+            "team": "DET Lazy Susans"
+          },
+          "AL": {
+            "player": "Rigo Mendez",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Tony Cervantes",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Hugh Montague",
+            "team": "KC Kings"
+          }
+        }
+      }
+    },
+    {
+      "season": 55,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Colorado Mountaineers",
+        "fid": 4784
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Esteban Perez",
+            "team": "DOV Thunder Droids"
+          },
+          "AL": {
+            "player": "Virgil Tavarez",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "D'Angelo Candelaria",
+            "team": "SD Wiley Coyotes"
+          },
+          "AL": {
+            "player": "Enny Lee",
+            "team": "BAL Revolution"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Kiki Viriato",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Birdie Walker",
+            "team": "KC Kings"
+          }
+        }
+      }
+    },
+    {
+      "season": 56,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Syracuse Salt",
+        "fid": 4770
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "nl_pennant": {
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "al_pennant": {
+        "name": "Syracuse Salt",
+        "fid": 4770
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Yan Pelaez",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Virgil Tavarez",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Shane Dawkins",
+            "team": "HOU Squeeze"
+          },
+          "AL": {
+            "player": "Rigo Mendez",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Alan Charles",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Erv Crockett",
+            "team": "MAD Square Garden"
+          }
+        }
+      }
+    },
+    {
+      "season": 57,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "nl_pennant": {
+        "name": "San Diego Wiley Coyotes",
+        "fid": 4801
+      },
+      "al_pennant": {
+        "name": "San Juan Cangrejeros",
+        "fid": 4780
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Frank Nakamura",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Virgil Tavarez",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Bill Shouse",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Rigo Mendez",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Peter Burns",
+            "team": "CH1 Engineers"
+          },
+          "AL": {
+            "player": "Addison Severino",
+            "team": "BOI Blue Hawks"
+          }
+        }
+      }
+    },
+    {
+      "season": 58,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Kansas City Kings",
+        "fid": 4778
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Kansas City Kings",
+        "fid": 4778
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Erubiel Acosta",
+            "team": "HOU Squeeze"
+          },
+          "AL": {
+            "player": "Kenley Valentin",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Alex Cortez",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Livan Rivas",
+            "team": "KC Kings"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Edgar Flores",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Scooter Lohse",
+            "team": "TEX Ft. Worth Rattlers"
+          }
+        }
+      }
+    },
+    {
+      "season": 59,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Detroit Lazy Susans",
+        "fid": 4788
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Kansas City Kings",
+        "fid": 4778
+      },
+      "nl_pennant": {
+        "name": "Detroit Lazy Susans",
+        "fid": 4788
+      },
+      "al_pennant": {
+        "name": "Kansas City Kings",
+        "fid": 4778
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Edgar Flores",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Kenley Valentin",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Peter Burns",
+            "team": "CH1 Engineers"
+          },
+          "AL": {
+            "player": "Rigo Mendez",
+            "team": "SJU Cangrejeros"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Enny Castillo",
+            "team": "NOR Tars"
+          },
+          "AL": {
+            "player": "Alex Adames",
+            "team": "BAL Revolution"
+          }
+        }
+      }
+    },
+    {
+      "season": 60,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Tacoma Triceratops",
+        "fid": 4785
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Tacoma Triceratops",
+        "fid": 4785
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Hades Meusel",
+            "team": "MON Makeovers"
+          },
+          "AL": {
+            "player": "Rio Polanco",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Alex Cortez",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Birdie Walker",
+            "team": "KC Kings"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Brad Kennedy",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Miguel Jacquez",
+            "team": "BAL Revolution"
+          }
+        }
+      }
+    },
+    {
+      "season": 61,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Austin 00's",
+        "fid": 4774
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Austin 00's",
+        "fid": 4774
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Erubiel Acosta",
+            "team": "HOU Squeeze"
+          },
+          "AL": {
+            "player": "Rio Polanco",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Shane Dawkins",
+            "team": "HOU Squeeze"
+          },
+          "AL": {
+            "player": "Birdie Walker",
+            "team": "KC Kings"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Corky Taylor",
+            "team": "CHA FC Dinamo"
+          },
+          "AL": {
+            "player": "Deivi Guerrero",
+            "team": "COL Mountaineers"
+          }
+        }
+      }
+    },
+    {
+      "season": 62,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Hartford Heartland",
+        "fid": 4773
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Hartford Heartland",
+        "fid": 4773
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Corky Taylor",
+            "team": "CHA FC Dinamo"
+          },
+          "AL": {
+            "player": "Bey Lowe",
+            "team": "AUS 00's"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Rigo Mendez",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Birdie Walker",
+            "team": "KC Kings"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Zachrey Gowens",
+            "team": "NOR Tars"
+          },
+          "AL": {
+            "player": "Russell Vitters",
+            "team": "BAL Revolution"
+          }
+        }
+      }
+    },
+    {
+      "season": 63,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "El Paso Border Wall",
+        "fid": 4793
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Austin 00's",
+        "fid": 4774
+      },
+      "nl_pennant": {
+        "name": "El Paso Border Wall",
+        "fid": 4793
+      },
+      "al_pennant": {
+        "name": "Austin 00's",
+        "fid": 4774
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Edgar Flores",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Garabez Decker",
+            "team": "COL Mountaineers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Rigo Mendez",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "James Tomberlin",
+            "team": "BOS Bravehearts"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Lenny Bergen",
+            "team": "CHA FC Dinamo"
+          },
+          "AL": {
+            "player": "James Tomberlin",
+            "team": "BOS Bravehearts"
+          }
+        }
+      }
+    },
+    {
+      "season": 64,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "Austin 00's",
+        "fid": 4774
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Austin 00's",
+        "fid": 4774
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Corky Taylor",
+            "team": "TB Devil-Rays"
+          },
+          "AL": {
+            "player": "Bey Lowe",
+            "team": "AUS 00's"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Shane Dawkins",
+            "team": "ELP Border Wall"
+          },
+          "AL": {
+            "player": "Birdie Walker",
+            "team": "KC Kings"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Phillippe Lindsey",
+            "team": "AUG A's"
+          },
+          "AL": {
+            "player": "Clyde Hogan",
+            "team": "BOS Bravehearts"
+          }
+        }
+      }
+    },
+    {
+      "season": 65,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Austin 00's",
+        "fid": 4774
+      },
+      "nl_pennant": {
+        "name": "Mexico City Migrant Caravan",
+        "fid": 4790
+      },
+      "al_pennant": {
+        "name": "Austin 00's",
+        "fid": 4774
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Zachrey Gowens",
+            "team": "NOR Tars"
+          },
+          "AL": {
+            "player": "Miguel Jacquez",
+            "team": "BAL Revolution"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Shane Dawkins",
+            "team": "ELP Border Wall"
+          },
+          "AL": {
+            "player": "Birdie Walker",
+            "team": "KC Kings"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Hideo Nakajima",
+            "team": "MC Migrant Caravan"
+          },
+          "AL": {
+            "player": "Russell O'Connor",
+            "team": "HAR Heartland"
+          }
+        }
+      }
+    },
+    {
+      "season": 66,
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "ws_champion": {
+        "lg": "AL",
+        "name": "San Antonio Banderas",
+        "fid": 4775
+      },
+      "ws_runner_up": {
+        "lg": "NL",
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "nl_pennant": {
+        "name": "Atlanta Soda Poppers",
+        "fid": 4791
+      },
+      "al_pennant": {
+        "name": "San Antonio Banderas",
+        "fid": 4775
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Corky Taylor",
+            "team": "PIT Crawfords"
+          },
+          "AL": {
+            "player": "Trenidad Perez",
+            "team": "NY1 Slice"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Shane Dawkins",
+            "team": "ELP Border Wall"
+          },
+          "AL": {
+            "player": "Peter Burns",
+            "team": "TAC Triceratops"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Engel Paniagua",
+            "team": "BUF Wings"
+          },
+          "AL": {
+            "player": "Tomas Vega",
+            "team": "NY1 Slice"
+          }
+        }
+      }
+    },
+    {
+      "season": 67,
+      "dh_era": "Universal DH (S67+)",
+      "ws_champion": {
+        "lg": "NL",
+        "name": "El Paso Border Wall",
+        "fid": 4793
+      },
+      "ws_runner_up": {
+        "lg": "AL",
+        "name": "Santa Cruz Sand Gnats",
+        "fid": 4783
+      },
+      "nl_pennant": {
+        "name": "El Paso Border Wall",
+        "fid": 4793
+      },
+      "al_pennant": {
+        "name": "Santa Cruz Sand Gnats",
+        "fid": 4783
+      },
+      "awards": {
+        "mvp": {
+          "NL": {
+            "player": "Naoto Xaio",
+            "team": "BUF Wings"
+          },
+          "AL": {
+            "player": "Hector Portillo",
+            "team": "TEX Ft. Worth Rattlers"
+          }
+        },
+        "cy_young": {
+          "NL": {
+            "player": "Valerio Seanez",
+            "team": "ELP Border Wall"
+          },
+          "AL": {
+            "player": "Peter Burns",
+            "team": "TAC Triceratops"
+          }
+        },
+        "roy": {
+          "NL": {
+            "player": "Enrique Urias",
+            "team": "ATL Soda Poppers"
+          },
+          "AL": {
+            "player": "Al Tavarez",
+            "team": "SCZ Sand Gnats"
+          }
+        }
+      }
+    }
+  ]
+}
