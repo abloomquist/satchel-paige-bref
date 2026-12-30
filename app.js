@@ -2337,6 +2337,13 @@
       { key: "SLG", label: "SLG", render: r => fmtRate(r.SLG, 3) },
       { key: "OPS", label: "OPS", render: r => fmtRate(r.OPS, 3) },
       { key: "HBP", label: "HBP", render: r => fmtInt(r.HBP) },
+      { key: "rbi_2out", label: "2Out RBI", render: r => hasVal(r.rbi_2out) ? fmtInt(r.rbi_2out) : "" },
+      { key: "iso", label: "ISO", render: r => hasVal(r.iso) ? fmtRate(r.iso, 3) : (hasVal(r.ISO) ? fmtRate(r.ISO, 3) : "") },
+      { key: "babip", label: "BABIP", render: r => hasVal(r.babip) ? fmtRate(r.babip, 3) : "" },
+      { key: "woba", label: "wOBA", render: r => hasVal(r.woba) ? fmtRate(r.woba, 3) : "" },
+      { key: "wrc_plus", label: "wRC+", render: r => hasVal(r.wrc_plus) ? fmtInt(r.wrc_plus) : "" },
+      { key: "wpa", label: "WPA", render: r => bsBlankSigned(r.wpa, 2) },
+      { key: "re24", label: "RE24", render: r => bsBlankSigned(r.re24, 2) },
     );
     return cols;
   }
@@ -2380,6 +2387,20 @@
       { key: "BB", label: "BB", render: r => fmtInt(r.BB) },
       { key: "SO", label: "SO", render: r => fmtInt(r.SO) },
       { key: "WHIP", label: "WHIP", render: r => fmtDec(r.WHIP, 2) },
+      { key: "pc", label: "PC", render: r => hasVal(r.pc) ? fmtInt(r.pc) : "" },
+      { key: "pc_ip", label: "PC/IP", render: r => hasVal(r.pc_ip) ? fmtDec(r.pc_ip, 1) : "" },
+      { key: "qs", label: "QS", render: r => hasVal(r.qs) ? fmtInt(r.qs) : (hasVal(r.QS) ? fmtInt(r.QS) : "") },
+      { key: "gsc_avg", label: "GSc", render: r => hasVal(r.gsc_avg) ? fmtDec(r.gsc_avg, 1) : "" },
+      { key: "hld", label: "HLD", render: r => hasVal(r.hld) ? fmtInt(r.hld) : "" },
+      { key: "bs", label: "BS", render: r => hasVal(r.bs) ? fmtInt(r.bs) : "" },
+      { key: "gb_pct", label: "GB%", render: r => bsBlankPct(r.gb_pct, 1) },
+      { key: "fb_pct", label: "FB%", render: r => bsBlankPct(r.fb_pct, 1) },
+      { key: "k_pct", label: "K%", render: r => bsBlankPct(r.k_pct, 1) },
+      { key: "bb_pct", label: "BB%", render: r => bsBlankPct(r.bb_pct, 1) },
+      { key: "fip", label: "FIP", render: r => hasVal(r.fip) ? fmtDec(r.fip, 2) : "" },
+      { key: "xfip", label: "xFIP", render: r => hasVal(r.xfip) ? fmtDec(r.xfip, 2) : "" },
+      { key: "wpa", label: "WPA", render: r => bsBlankSigned(r.wpa, 2) },
+      { key: "re24", label: "RE24", render: r => bsBlankSigned(r.re24, 2) },
     );
     return cols;
   }
@@ -2418,6 +2439,10 @@
       { key: "DP", label: "DP", render: r => fmtInt(r.DP) },
       { key: "Fld%", label: "Fld%", render: r => fmtRate(r["Fld%"], 3) },
       { key: "RF", label: "RF/9", render: r => fmtDec(r.RF, 2) },
+      { key: "net_pm", label: "+/-", render: r => bsBlankSigned(r.net_pm, 1) },
+      { key: "sb_a", label: "SB_a", render: r => hasVal(r.sb_a) ? fmtInt(r.sb_a) : "" },
+      { key: "cs_a", label: "CS_a", render: r => hasVal(r.cs_a) ? fmtInt(r.cs_a) : "" },
+      { key: "pb", label: "PB", render: r => hasVal(r.pb) ? fmtInt(r.pb) : "" },
     );
     return cols;
   }
@@ -2659,15 +2684,16 @@
       const poSTs = await ensurePlayoffSeasonLoaded(s);
       poTeamTs = extractPlayoffTeamTables(poSTs, fid);
     }
+    const bsPlayersTs = (pModeTs !== "po" && bsTs && bsTs.players) ? bsTs.players : null;
     const rawBat = pModeTs === "po"
       ? (poTeamTs ? poTeamTs.batting.map(r => normalizePoStatRow(r, s, fid, poTeamTs.abbr, poTeamTs.lg)) : [])
-      : allBatRows.filter(r => String(r.fid) === fStr);
+      : allBatRows.filter(r => String(r.fid) === fStr).map(r => bsPlayersTs ? bsApplyBatOverlay(r, bsFindPlayerRecord(bsPlayersTs, "batting", r.player, r.pid, slugify(r.player), r.team || f.abbr)) : r);
     const rawPit = pModeTs === "po"
       ? (poTeamTs ? poTeamTs.pitching.map(r => normalizePoStatRow(r, s, fid, poTeamTs.abbr, poTeamTs.lg)) : [])
-      : (sd.pitching || []).filter(r => String(r.fid) === fStr);
+      : (sd.pitching || []).filter(r => String(r.fid) === fStr).map(r => bsPlayersTs ? bsApplyPitOverlay(r, bsFindPlayerRecord(bsPlayersTs, "pitching", r.player, r.pid, slugify(r.player), r.team || f.abbr)) : r);
     const rawFld = pModeTs === "po"
       ? (poTeamTs ? poTeamTs.fielding.map(r => normalizePoStatRow(r, s, fid, poTeamTs.abbr, poTeamTs.lg)) : [])
-      : (sd.fielding || []).filter(r => String(r.fid) === fStr);
+      : (sd.fielding || []).filter(r => String(r.fid) === fStr).map(r => bsPlayersTs ? bsApplyFldOverlay(r, bsFindPlayerRecord(bsPlayersTs, "fielding", r.player, r.pid, slugify(r.player), r.team || f.abbr)) : r);
     const rawFex = pModeTs === "po" ? [] : (sd.fielding_ext || []).filter(r => String(r.fid) === fStr);
 
     // Map fielding appearances per player for starter lineup & B-Ref Pos summary
@@ -2773,7 +2799,10 @@
       { label: "OPS", align: "right" }, { label: "OPS+", align: "right" }, { label: "rOBA", align: "right" },
       { label: "Rbat+", align: "right" }, { label: "TB", align: "right" }, { label: "GIDP", align: "right" },
       { label: "HBP", align: "right" }, { label: "SH", align: "right" }, { label: "SF", align: "right" },
-      { label: "IBB", align: "right" }, { label: "Pos", align: "left" }, { label: "Awards", align: "left" },
+      { label: "IBB", align: "right" },
+      { label: "2Out RBI", align: "right" }, { label: "ISO", align: "right" }, { label: "BABIP", align: "right" },
+      { label: "wOBA", align: "right" }, { label: "wRC+", align: "right" }, { label: "WPA", align: "right" }, { label: "RE24", align: "right" },
+      { label: "Pos", align: "left" }, { label: "Awards", align: "left" },
     ];
     const renderBatHdrRow = (isRepeat) => `<tr${isRepeat ? ' class="bref-repeat-hdr"' : ''}>${batHeaders.map(h => `<th style="text-align:${h.align};">${h.label}</th>`).join("")}</tr>`;
     const renderBatDataRow = (r, rk) => {
@@ -2810,6 +2839,13 @@
         <td style="text-align:right;">${hasVal(r.SH) ? fmtInt(r.SH) : ""}</td>
         <td style="text-align:right;">${hasVal(r.SF) ? fmtInt(r.SF) : ""}</td>
         <td style="text-align:right;">${hasVal(r.IBB) ? fmtInt(r.IBB) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.rbi_2out) ? fmtInt(r.rbi_2out) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.iso) ? fmtRate(r.iso, 3) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.babip) ? fmtRate(r.babip, 3) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.woba) ? fmtRate(r.woba, 3) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.wrc_plus) ? fmtInt(r.wrc_plus) : ""}</td>
+        <td style="text-align:right;">${bsBlankSigned(r.wpa, 2)}</td>
+        <td style="text-align:right;">${bsBlankSigned(r.re24, 2)}</td>
         <td style="text-align:left;white-space:nowrap;">${esc(r._posSum)}</td>
         <td style="text-align:left;white-space:nowrap;">${r._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(r._aw)}</span>` : ""}</td>
       </tr>`;
@@ -2870,6 +2906,10 @@
       <td style="text-align:right;">${bSum("SH") !== null ? fmtInt(bSum("SH")) : ""}</td>
       <td style="text-align:right;">${bSum("SF") !== null ? fmtInt(bSum("SF")) : ""}</td>
       <td style="text-align:right;">${bSum("IBB") !== null ? fmtInt(bSum("IBB")) : ""}</td>
+      <td style="text-align:right;">${bSum("rbi_2out") !== null ? fmtInt(bSum("rbi_2out")) : ""}</td>
+      <td></td><td></td><td></td><td></td>
+      <td style="text-align:right;">${bSum("wpa") !== null ? bsBlankSigned(bSum("wpa"), 2) : ""}</td>
+      <td style="text-align:right;">${bSum("re24") !== null ? bsBlankSigned(bSum("re24"), 2) : ""}</td>
       <td></td><td></td>
     </tr>`;
     const batTableHtml = `<div class="bref-ts-bat-wrap"><table class="stats" id="tb-${fid}-${s}"><thead>${renderBatHdrRow(false)}</thead><tbody>${batBodyHtml}</tbody><tfoot>${batFootHtml}</tfoot></table></div>`;
@@ -2917,7 +2957,12 @@
       { label: "BK", align: "right" }, { label: "WP", align: "right" }, { label: "BF", align: "right" },
       { label: "ERA+", align: "right" }, { label: "FIP", align: "right" }, { label: "WHIP", align: "right" },
       { label: "H9", align: "right" }, { label: "HR9", align: "right" }, { label: "BB9", align: "right" },
-      { label: "SO9", align: "right" }, { label: "SO/BB", align: "right" }, { label: "Awards", align: "left" },
+      { label: "SO9", align: "right" }, { label: "SO/BB", align: "right" },
+      { label: "PC", align: "right" }, { label: "PC/IP", align: "right" }, { label: "QS", align: "right" },
+      { label: "GSc", align: "right" }, { label: "HLD", align: "right" }, { label: "BS", align: "right" },
+      { label: "GB%", align: "right" }, { label: "FB%", align: "right" }, { label: "K%", align: "right" },
+      { label: "BB%", align: "right" }, { label: "xFIP", align: "right" }, { label: "WPA", align: "right" },
+      { label: "RE24", align: "right" }, { label: "Awards", align: "left" },
     ];
     const renderPitHdrRow = (isRepeat) => `<tr${isRepeat ? ' class="bref-repeat-hdr"' : ''}>${pitHeaders.map(h => `<th style="text-align:${h.align};">${h.label}</th>`).join("")}</tr>`;
     const renderPitDataRow = (r, rk) => `<tr>
@@ -2956,6 +3001,19 @@
       <td style="text-align:right;">${r._bb9 !== null ? fmtDec(r._bb9, 1) : ""}</td>
       <td style="text-align:right;">${r._so9 !== null ? fmtDec(r._so9, 1) : ""}</td>
       <td style="text-align:right;">${r._sobb !== null ? fmtDec(r._sobb, 2) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.pc) ? fmtInt(r.pc) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.pc_ip) ? fmtDec(r.pc_ip, 1) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.qs) ? fmtInt(r.qs) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.gsc_avg) ? fmtDec(r.gsc_avg, 1) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.hld) ? fmtInt(r.hld) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.bs) ? fmtInt(r.bs) : ""}</td>
+      <td style="text-align:right;">${bsBlankPct(r.gb_pct, 1)}</td>
+      <td style="text-align:right;">${bsBlankPct(r.fb_pct, 1)}</td>
+      <td style="text-align:right;">${bsBlankPct(r.k_pct, 1)}</td>
+      <td style="text-align:right;">${bsBlankPct(r.bb_pct, 1)}</td>
+      <td style="text-align:right;">${hasVal(r.xfip) ? fmtDec(r.xfip, 2) : ""}</td>
+      <td style="text-align:right;">${bsBlankSigned(r.wpa, 2)}</td>
+      <td style="text-align:right;">${bsBlankSigned(r.re24, 2)}</td>
       <td style="text-align:left;white-space:nowrap;">${r._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(r._aw)}</span>` : ""}</td>
     </tr>`;
 
@@ -3006,6 +3064,15 @@
       <td style="text-align:right;">${pIp > 0 ? fmtDec((pBb * 9) / pIp, 1) : ""}</td>
       <td style="text-align:right;">${pIp > 0 ? fmtDec((pSo * 9) / pIp, 1) : ""}</td>
       <td style="text-align:right;">${pBb > 0 ? fmtDec(pSo / pBb, 2) : ""}</td>
+      <td style="text-align:right;">${pSum("pc") !== null ? fmtInt(pSum("pc")) : ""}</td>
+      <td></td>
+      <td style="text-align:right;">${pSum("qs") !== null ? fmtInt(pSum("qs")) : ""}</td>
+      <td></td>
+      <td style="text-align:right;">${pSum("hld") !== null ? fmtInt(pSum("hld")) : ""}</td>
+      <td style="text-align:right;">${pSum("bs") !== null ? fmtInt(pSum("bs")) : ""}</td>
+      <td></td><td></td><td></td><td></td><td></td>
+      <td style="text-align:right;">${pSum("wpa") !== null ? bsBlankSigned(pSum("wpa"), 2) : ""}</td>
+      <td style="text-align:right;">${pSum("re24") !== null ? bsBlankSigned(pSum("re24"), 2) : ""}</td>
       <td></td>
     </tr>`;
     const pitTableHtml = `<div class="bref-ts-bat-wrap"><table class="stats" id="tp-${fid}-${s}"><thead>${renderPitHdrRow(false)}</thead><tbody>${pitBodyHtml}</tbody><tfoot>${pitFootHtml}</tfoot></table></div>`;
@@ -3037,7 +3104,9 @@
       { label: "G", align: "right" }, { label: "GS", align: "right" }, { label: "Inn", align: "right" },
       { label: "Ch", align: "right" }, { label: "PO", align: "right" }, { label: "A", align: "right" },
       { label: "E", align: "right" }, { label: "DP", align: "right" }, { label: "Fld%", align: "right" },
-      { label: "RF/9", align: "right" }, { label: "RF/G", align: "right" }, { label: "Awards", align: "left" },
+      { label: "RF/9", align: "right" }, { label: "RF/G", align: "right" },
+      { label: "+/-", align: "right" }, { label: "SB_a", align: "right" }, { label: "CS_a", align: "right" }, { label: "PB", align: "right" },
+      { label: "Awards", align: "left" },
     ];
     const fPo = fld.reduce((a, r) => a + r._po, 0), fA = fld.reduce((a, r) => a + r._a, 0), fE = fld.reduce((a, r) => a + r._e, 0);
     const fDp = fld.reduce((a, r) => a + r._dp, 0), fCh = fPo + fA + fE;
@@ -3057,6 +3126,10 @@
       <td style="text-align:right;">${r._fldPct !== null ? fmtRate(r._fldPct, 3) : ""}</td>
       <td style="text-align:right;">${r._rf9 !== null ? fmtDec(r._rf9, 2) : ""}</td>
       <td style="text-align:right;">${r._rfg !== null ? fmtDec(r._rfg, 2) : ""}</td>
+      <td style="text-align:right;">${bsBlankSigned(r.net_pm, 1)}</td>
+      <td style="text-align:right;">${hasVal(r.sb_a) ? fmtInt(r.sb_a) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.cs_a) ? fmtInt(r.cs_a) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.pb) ? fmtInt(r.pb) : ""}</td>
       <td style="text-align:left;white-space:nowrap;">${r._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(r._aw)}</span>` : ""}</td>
     </tr>`).join("")}</tbody><tfoot><tr class="team-total-row">
       <td style="text-align:left;">Team Totals</td><td></td><td></td>
@@ -3070,6 +3143,10 @@
       <td style="text-align:right;">${fCh > 0 ? fmtRate((fPo + fA) / fCh, 3) : ""}</td>
       <td style="text-align:right;">${fInn > 0 ? fmtDec((9 * (fPo + fA)) / fInn, 2) : ""}</td>
       <td style="text-align:right;">${tmG > 0 ? fmtDec((fPo + fA) / tmG, 2) : ""}</td>
+      <td style="text-align:right;">${fld.some(r => hasVal(r.net_pm)) ? bsBlankSigned(fld.reduce((a, r) => a + num(r.net_pm), 0), 1) : ""}</td>
+      <td style="text-align:right;">${fld.some(r => hasVal(r.sb_a)) ? fmtInt(fld.reduce((a, r) => a + num(r.sb_a), 0)) : ""}</td>
+      <td style="text-align:right;">${fld.some(r => hasVal(r.cs_a)) ? fmtInt(fld.reduce((a, r) => a + num(r.cs_a), 0)) : ""}</td>
+      <td style="text-align:right;">${fld.some(r => hasVal(r.pb)) ? fmtInt(fld.reduce((a, r) => a + num(r.pb), 0)) : ""}</td>
       <td></td>
     </tr></tfoot></table></div>` : `<div class="empty-note">Fielding totals not yet loaded for Season ${s}.</div>`;
 
@@ -3616,9 +3693,18 @@
     const getAgeForS = (yr) => getPlayerAgeForSeason({ pid: p.pid || p._player_id, name: p.name }, yr, bio);
     const pMode = STATE.playerMode || "reg";
     const plPo = pMode === "po" ? await loadPlayerPostseasonRows(p, slug) : { bat: [], pit: [], fld: [] };
-    const srcBat = pMode === "po" ? plPo.bat : p.bat;
-    const srcPit = pMode === "po" ? plPo.pit : p.pit;
-    const srcFld = pMode === "po" ? plPo.fld : p.fld;
+    const bsIdxPlPre = await ensureBoxscoresIndexLoaded();
+    const bsPlSeasonsPre = bsIdxPlPre ? getBoxscoreSeasonsDesc() : [];
+    const bsPlMap = {};
+    for (const bsS of bsPlSeasonsPre) {
+      if (sList.includes(bsS)) {
+        const entry = await ensureBoxscoresLoaded(bsS);
+        if (entry && entry.players) bsPlMap[bsS] = entry.players;
+      }
+    }
+    const srcBat = pMode === "po" ? plPo.bat : p.bat.map(r => bsPlMap[r.season] ? bsApplyBatOverlay(r, bsFindPlayerRecord(bsPlMap[r.season], "batting", r.player || p.name, r.pid || p.pid, slug, r.team)) : r);
+    const srcPit = pMode === "po" ? plPo.pit : p.pit.map(r => bsPlMap[r.season] ? bsApplyPitOverlay(r, bsFindPlayerRecord(bsPlMap[r.season], "pitching", r.player || p.name, r.pid || p.pid, slug, r.team)) : r);
+    const srcFld = pMode === "po" ? plPo.fld : p.fld.map(r => bsPlMap[r.season] ? bsApplyFldOverlay(r, bsFindPlayerRecord(bsPlMap[r.season], "fielding", r.player || p.name, r.pid || p.pid, slug, r.team)) : r);
 
     // Batting Career
     if (srcBat.length) {
@@ -3708,7 +3794,16 @@
       if (batRows.some(x => hasVal(x.SH))) bCols.push({ key: "SH", label: "SH", render: x => hasVal(x.SH) ? wrapPersonalBest(fmtInt(x.SH), "SH", num(x.SH), batBests) : "—" });
       if (batRows.some(x => hasVal(x.SF))) bCols.push({ key: "SF", label: "SF", render: x => hasVal(x.SF) ? wrapPersonalBest(fmtInt(x.SF), "SF", num(x.SF), batBests) : "—" });
       if (batRows.some(x => hasVal(x.IBB))) bCols.push({ key: "IBB", label: "IBB", render: x => hasVal(x.IBB) ? wrapPersonalBest(fmtInt(x.IBB), "IBB", num(x.IBB), batBests) : "—" });
-      bCols.push({ key: "_aw", label: "Awards", align: "left", render: x => x._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(x._aw)}</span>` : "" });
+      bCols.push(
+        { key: "rbi_2out", label: "2Out RBI", render: x => hasVal(x.rbi_2out) ? (x._rowClass ? esc(String(x.rbi_2out)) : fmtInt(x.rbi_2out)) : "" },
+        { key: "iso", label: "ISO", render: x => hasVal(x.iso) ? (x._rowClass ? esc(String(x.iso)) : fmtRate(x.iso, 3)) : "" },
+        { key: "babip", label: "BABIP", render: x => hasVal(x.babip) ? (x._rowClass ? esc(String(x.babip)) : fmtRate(x.babip, 3)) : "" },
+        { key: "woba", label: "wOBA", render: x => hasVal(x.woba) ? (x._rowClass ? esc(String(x.woba)) : fmtRate(x.woba, 3)) : "" },
+        { key: "wrc_plus", label: "wRC+", render: x => hasVal(x.wrc_plus) ? (x._rowClass ? esc(String(x.wrc_plus)) : fmtInt(x.wrc_plus)) : "" },
+        { key: "wpa", label: "WPA", render: x => x._rowClass ? (hasVal(x.wpa) ? esc(String(x.wpa)) : "") : bsBlankSigned(x.wpa, 2) },
+        { key: "re24", label: "RE24", render: x => x._rowClass ? (hasVal(x.re24) ? esc(String(x.re24)) : "") : bsBlankSigned(x.re24, 2) },
+        { key: "_aw", label: "Awards", align: "left", render: x => x._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(x._aw)}</span>` : "" }
+      );
 
       const uniqBatYrs = new Set(batRows.map(x => x.season)).size;
       const footRows = [
@@ -3879,6 +3974,19 @@
         { key: "_bb9", label: "BB9", render: x => x._bb9 !== null ? wrapPersonalBest(fmtDec(x._bb9, 1), "_bb9", x._bb9, pitBests) : "—" },
         { key: "_so9", label: "SO9", render: x => x._so9 !== null ? wrapPersonalBest(fmtDec(x._so9, 1), "_so9", x._so9, pitBests) : "—" },
         { key: "_sobb", label: "SO/BB", render: x => x._sobb !== null ? wrapPersonalBest(fmtDec(x._sobb, 2), "_sobb", x._sobb, pitBests) : "—" },
+        { key: "pc", label: "PC", render: x => hasVal(x.pc) ? fmtInt(x.pc) : "" },
+        { key: "pc_ip", label: "PC/IP", render: x => hasVal(x.pc_ip) ? fmtDec(x.pc_ip, 1) : "" },
+        { key: "qs", label: "QS", render: x => hasVal(x.qs) ? fmtInt(x.qs) : "" },
+        { key: "gsc_avg", label: "GSc", render: x => hasVal(x.gsc_avg) ? fmtDec(x.gsc_avg, 1) : "" },
+        { key: "hld", label: "HLD", render: x => hasVal(x.hld) ? fmtInt(x.hld) : "" },
+        { key: "bs", label: "BS", render: x => hasVal(x.bs) ? fmtInt(x.bs) : "" },
+        { key: "gb_pct", label: "GB%", render: x => bsBlankPct(x.gb_pct, 1) },
+        { key: "fb_pct", label: "FB%", render: x => bsBlankPct(x.fb_pct, 1) },
+        { key: "k_pct", label: "K%", render: x => bsBlankPct(x.k_pct, 1) },
+        { key: "bb_pct", label: "BB%", render: x => bsBlankPct(x.bb_pct, 1) },
+        { key: "xfip", label: "xFIP", render: x => hasVal(x.xfip) ? fmtDec(x.xfip, 2) : "" },
+        { key: "wpa", label: "WPA", render: x => bsBlankSigned(x.wpa, 2) },
+        { key: "re24", label: "RE24", render: x => bsBlankSigned(x.re24, 2) },
         { key: "_aw", label: "Awards", align: "left", render: x => x._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(x._aw)}</span>` : "" }
       );
 
@@ -4004,6 +4112,10 @@
         { key: "_fldPct", label: "Fld%", render: x => x._rowClass ? x._fldPct : (x._fldPct !== null ? fmtRate(x._fldPct, 3) : "") },
         { key: "_rf9", label: "RF/9", render: x => x._rowClass ? x._rf9 : (x._rf9 !== null ? fmtDec(x._rf9, 2) : "") },
         { key: "_rfg", label: "RF/G", render: x => x._rowClass ? x._rfg : (x._rfg !== null ? fmtDec(x._rfg, 2) : "") },
+        { key: "net_pm", label: "+/-", render: x => x._rowClass ? (hasVal(x.net_pm) ? esc(String(x.net_pm)) : "") : bsBlankSigned(x.net_pm, 1) },
+        { key: "sb_a", label: "SB_a", render: x => x._rowClass ? (hasVal(x.sb_a) ? esc(String(x.sb_a)) : "") : (hasVal(x.sb_a) ? fmtInt(x.sb_a) : "") },
+        { key: "cs_a", label: "CS_a", render: x => x._rowClass ? (hasVal(x.cs_a) ? esc(String(x.cs_a)) : "") : (hasVal(x.cs_a) ? fmtInt(x.cs_a) : "") },
+        { key: "pb", label: "PB", render: x => x._rowClass ? (hasVal(x.pb) ? esc(String(x.pb)) : "") : (hasVal(x.pb) ? fmtInt(x.pb) : "") },
         { key: "_aw", label: "Awards", align: "left", render: x => x._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(x._aw)}</span>` : "" },
       ];
 
@@ -4262,9 +4374,10 @@
         const entry = await ensureBoxscoresLoaded(bsS);
         if (!entry || !entry.players) continue;
         const pidVal = p.pid || (pRatings && pRatings.pid) || null;
-        const batR = bsFindPlayerRecord(entry.players, "batting", p.name, pidVal, slug);
-        const pitR = bsFindPlayerRecord(entry.players, "pitching", p.name, pidVal, slug);
-        const fldR = bsFindPlayerRecord(entry.players, "fielding", p.name, pidVal, slug);
+        const tmForS = (p.bat.find(x => x.season === bsS) || p.pit.find(x => x.season === bsS) || p.fld.find(x => x.season === bsS) || {}).team || "";
+        const batR = bsFindPlayerRecord(entry.players, "batting", p.name, pidVal, slug, tmForS);
+        const pitR = bsFindPlayerRecord(entry.players, "pitching", p.name, pidVal, slug, tmForS);
+        const fldR = bsFindPlayerRecord(entry.players, "fielding", p.name, pidVal, slug, tmForS);
         if (batR || pitR || fldR) bsEntriesPl.push({ season: bsS, bat: batR, pit: pitR, fld: fldR });
       }
       if (bsEntriesPl.length) {
@@ -5141,9 +5254,16 @@
     if (!sd) return `<div class="empty-note">Season ${s} is not loaded.</div>`;
 
     const lf = STATE.leagueFilter;
-    const batAll = (sd.batting || []).filter(r => lf === "ALL" || r.lg === lf);
-    const pitAll = (sd.pitching || []).filter(r => lf === "ALL" || r.lg === lf);
-    const fldAll = (sd.fielding || []).filter(r => lf === "ALL" || r.lg === lf);
+    const bsPlayersSd = (bsSd && bsSd.players) ? bsSd.players : null;
+    const batAll = (sd.batting || [])
+      .filter(r => lf === "ALL" || r.lg === lf)
+      .map(r => bsPlayersSd ? bsApplyBatOverlay(r, bsFindPlayerRecord(bsPlayersSd, "batting", r.player, r.pid, slugify(r.player), r.team)) : r);
+    const pitAll = (sd.pitching || [])
+      .filter(r => lf === "ALL" || r.lg === lf)
+      .map(r => bsPlayersSd ? bsApplyPitOverlay(r, bsFindPlayerRecord(bsPlayersSd, "pitching", r.player, r.pid, slugify(r.player), r.team)) : r);
+    const fldAll = (sd.fielding || [])
+      .filter(r => lf === "ALL" || r.lg === lf)
+      .map(r => bsPlayersSd ? bsApplyFldOverlay(r, bsFindPlayerRecord(bsPlayersSd, "fielding", r.player, r.pid, slugify(r.player), r.team)) : r);
     const lgt = getLeagueTotals(batAll, pitAll);
     const byDiv = getStandingsByDiv(sd);
 
@@ -6234,38 +6354,171 @@
     return playersData[cat] || (playersData.players && playersData.players[cat]) || null;
   }
 
-  function bsFindPlayerRecord(playersData, cat, name, pid, slug) {
+  function bsNameKey(nm) {
+    const cleaned = String(nm || "").trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
+    if (!cleaned) return null;
+    const parts = cleaned.split(" ");
+    if (parts.length < 2) return null;
+    return parts[0][0] + "|" + parts[parts.length - 1];
+  }
+
+  function bsFindPlayerRecord(playersData, cat, name, pid, slug, teamAbbr) {
     const bucket = bsGetPlayerBucket(playersData, cat);
     if (!bucket) return null;
     const targetSlug = slug || slugify(name || "");
     const targetName = String(name || "").trim().toLowerCase();
     const targetPid = pid !== undefined && pid !== null && pid !== "" ? String(pid) : null;
+    const targetTm = String(teamAbbr || "").trim().toUpperCase();
+    const list = Array.isArray(bucket) ? bucket : (typeof bucket === "object" ? Object.values(bucket) : []);
 
-    if (Array.isArray(bucket)) {
-      for (const r of bucket) {
-        if (!r || typeof r !== "object") continue;
-        if (targetPid && r.pid !== undefined && String(r.pid) === targetPid) return r;
-        const rn = String(r.player || r.name || "").trim().toLowerCase();
-        if (rn && rn === targetName) return r;
-        if (r.slug && r.slug === targetSlug) return r;
-        if (rn && slugify(rn) === targetSlug) return r;
-      }
-      return null;
-    }
-
-    if (typeof bucket === "object") {
+    if (typeof bucket === "object" && !Array.isArray(bucket)) {
       if (targetPid && bucket[targetPid]) return bucket[targetPid];
       if (targetSlug && bucket[targetSlug]) return bucket[targetSlug];
       if (name && bucket[name]) return bucket[name];
       if (targetName && bucket[targetName]) return bucket[targetName];
-      for (const v of Object.values(bucket)) {
-        if (!v || typeof v !== "object") continue;
-        if (targetPid && v.pid !== undefined && String(v.pid) === targetPid) return v;
-        const vn = String(v.player || v.name || "").trim().toLowerCase();
-        if (vn && (vn === targetName || slugify(vn) === targetSlug)) return v;
+    }
+
+    // Exact pid / full name / slug
+    for (const v of list) {
+      if (!v || typeof v !== "object") continue;
+      if (targetPid && v.pid !== undefined && String(v.pid) === targetPid) return v;
+      const vn = String(v.player || v.name || "").trim().toLowerCase();
+      if (vn && (vn === targetName || slugify(vn) === targetSlug)) return v;
+      if (v.slug && v.slug === targetSlug) return v;
+    }
+
+    // Initial + last name fallback (handles "Todd Truman" -> "T. Truman")
+    const targetKey = bsNameKey(name);
+    if (targetKey) {
+      const cands = list.filter(v => v && typeof v === "object" && bsNameKey(v.player || v.name) === targetKey);
+      if (cands.length === 1 && !targetTm) return cands[0];
+      if (cands.length >= 1 && targetTm) {
+        const tmHits = cands.filter(v => {
+          const tms = Array.isArray(v.teams) ? v.teams.map(t => String(t).toUpperCase()) : (v.team ? [String(v.team).toUpperCase()] : []);
+          return tms.includes(targetTm);
+        });
+        if (tmHits.length === 1) return tmHits[0];
       }
+      if (cands.length === 1) return cands[0];
     }
     return null;
+  }
+
+  function bsBlankPct(v, dec) {
+    if (!hasVal(v)) return "";
+    const n = Number(v);
+    if (isNaN(n)) return esc(String(v));
+    const pct = Math.abs(n) <= 1.0 && n !== 0 ? n * 100 : n;
+    return `${pct.toFixed(dec === undefined ? 1 : dec)}%`;
+  }
+
+  function bsBlankSigned(v, dec) {
+    if (!hasVal(v)) return "";
+    const n = Number(v);
+    if (isNaN(n)) return esc(String(v));
+    const d = dec === undefined ? 2 : dec;
+    const s = n.toFixed(d);
+    return n > 0 ? `+${s}` : s;
+  }
+
+  function bsApplyBatOverlay(r, bs) {
+    if (!bs || typeof bs !== "object") return r;
+    const ab = hasVal(bs.ab) ? num(bs.ab) : num(r.AB);
+    const bb = hasVal(bs.bb) ? num(bs.bb) : num(r.BB);
+    const hbp = hasVal(r.HBP) ? num(r.HBP) : 0;
+    const sf = hasVal(r.SF) ? num(r.SF) : 0;
+    const sh = hasVal(r.SH) ? num(r.SH) : 0;
+    const pa = hasVal(bs.pa) ? num(bs.pa) : (ab + bb + hbp + sf + sh);
+    return Object.assign({}, r, {
+      pid: hasVal(bs.pid) ? bs.pid : r.pid,
+      G: hasVal(bs.g) ? num(bs.g) : r.G,
+      PA: pa,
+      AB: ab,
+      R: hasVal(bs.r) ? num(bs.r) : r.R,
+      H: hasVal(bs.h) ? num(bs.h) : r.H,
+      "2B": hasVal(bs.b2) ? num(bs.b2) : r["2B"],
+      "3B": hasVal(bs.b3) ? num(bs.b3) : r["3B"],
+      HR: hasVal(bs.hr) ? num(bs.hr) : r.HR,
+      RBI: hasVal(bs.rbi) ? num(bs.rbi) : r.RBI,
+      SB: hasVal(bs.sb) ? num(bs.sb) : r.SB,
+      CS: hasVal(bs.cs) ? num(bs.cs) : r.CS,
+      BB: bb,
+      SO: hasVal(bs.so) ? num(bs.so) : r.SO,
+      AVG: hasVal(bs.avg) ? num(bs.avg) : r.AVG,
+      OBP: hasVal(bs.obp) ? num(bs.obp) : r.OBP,
+      SLG: hasVal(bs.slg) ? num(bs.slg) : r.SLG,
+      OPS: hasVal(bs.ops) ? num(bs.ops) : r.OPS,
+      rbi_2out: bs.rbi_2out,
+      iso: hasVal(bs.iso) ? num(bs.iso) : r.ISO,
+      babip: bs.babip,
+      woba: bs.woba,
+      wrc_plus: bs.wrc_plus,
+      wpa: bs.wpa,
+      re24: bs.re24,
+      _fromBs: true,
+    });
+  }
+
+  function bsApplyPitOverlay(r, bs) {
+    if (!bs || typeof bs !== "object") return r;
+    const ipStr = hasVal(bs.ip) ? String(bs.ip) : (r.IP_str || "");
+    return Object.assign({}, r, {
+      pid: hasVal(bs.pid) ? bs.pid : r.pid,
+      G: hasVal(bs.g) ? num(bs.g) : r.G,
+      GS: hasVal(bs.gs) ? num(bs.gs) : r.GS,
+      W: hasVal(bs.w) ? num(bs.w) : r.W,
+      L: hasVal(bs.l) ? num(bs.l) : r.L,
+      SV: hasVal(bs.s) ? num(bs.s) : (hasVal(bs.sv) ? num(bs.sv) : r.SV),
+      IP_str: ipStr,
+      IP: ipStr ? ipToThirds(null, ipStr) / 3 : r.IP,
+      H: hasVal(bs.h) ? num(bs.h) : r.H,
+      R: hasVal(bs.r) ? num(bs.r) : r.R,
+      ER: hasVal(bs.er) ? num(bs.er) : r.ER,
+      HR: hasVal(bs.hr) ? num(bs.hr) : r.HR,
+      BB: hasVal(bs.bb) ? num(bs.bb) : r.BB,
+      SO: hasVal(bs.so) ? num(bs.so) : r.SO,
+      BFP: hasVal(bs.bfp) ? num(bs.bfp) : r.BFP,
+      ERA: hasVal(bs.era) ? num(bs.era) : r.ERA,
+      WHIP: hasVal(bs.whip) ? num(bs.whip) : r.WHIP,
+      pc: bs.pc,
+      pc_ip: bs.pc_ip,
+      qs: hasVal(bs.qs) ? num(bs.qs) : r.QS,
+      gsc_avg: bs.gsc_avg,
+      hld: bs.hld,
+      bs: bs.bs,
+      gb_pct: bs.gb_pct,
+      fb_pct: bs.fb_pct,
+      k_pct: bs.k_pct,
+      bb_pct: bs.bb_pct,
+      fip: bs.fip,
+      xfip: bs.xfip,
+      wpa: bs.wpa,
+      re24: bs.re24,
+      _fromBs: true,
+    });
+  }
+
+  function bsApplyFldOverlay(r, bs) {
+    if (!bs || typeof bs !== "object") return r;
+    const po = hasVal(bs.po) ? num(bs.po) : num(r.PO);
+    const a = hasVal(bs.a) ? num(bs.a) : num(r.A);
+    const e = hasVal(bs.e) ? num(bs.e) : num(r.E);
+    const ch = po + a + e;
+    return Object.assign({}, r, {
+      pid: hasVal(bs.pid) ? bs.pid : r.pid,
+      GP: hasVal(bs.g) ? num(bs.g) : r.GP,
+      PO: po,
+      A: a,
+      E: e,
+      DP: hasVal(bs.dp) ? num(bs.dp) : r.DP,
+      "Fld%": ch > 0 ? (po + a) / ch : (hasVal(bs.fld_pct) ? num(bs.fld_pct) : r["Fld%"]),
+      RF: hasVal(bs.rf9) ? num(bs.rf9) : r.RF,
+      net_pm: bs.net_pm,
+      sb_a: bs.sb_a,
+      cs_a: bs.cs_a,
+      pb: bs.pb,
+      _fromBs: true,
+    });
   }
 
   function bsNormalizeBucketList(playersData, cat) {
@@ -6476,7 +6729,7 @@
         ["4 Days Rest", esc(bsFmtSplitLine(restObj["4_days"] || restObj["4"] || r.rest_4))],
         ["5+ Days Rest", esc(bsFmtSplitLine(restObj["5_plus"] || restObj["5+"] || r.rest_5))],
       ];
-      body = `${stripHtml}<div class="bs-split-grid">
+      body = `<div class="bs-split-grid">
         <div class="bs-split-card"><h4>Batted Ball &amp; Command</h4><table class="bs-kv-table"><tbody>${kvRows(battedPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
         <div class="bs-split-card"><h4>Bullpen / Leverage</h4><table class="bs-kv-table"><tbody>${kvRows(reliefPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
         <div class="bs-split-card"><h4>Home / Away &amp; Rest</h4><table class="bs-kv-table"><tbody>${kvRows(splitPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
@@ -6516,7 +6769,7 @@
         ["vs LHP", esc(bsFmtSplitLine(r.vs_lhp || sitObj.vs_lhp || sitObj.vs_l))],
         ["vs RHP", esc(bsFmtSplitLine(r.vs_rhp || sitObj.vs_rhp || sitObj.vs_r))],
       ];
-      body = `${stripHtml}<div class="bs-split-grid">
+      body = `<div class="bs-split-grid">
         <div class="bs-split-card"><h4>Situational &amp; Streaks</h4><table class="bs-kv-table"><tbody>${kvRows(sitPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
         <div class="bs-split-card"><h4>Spray &amp; Batted Ball</h4><table class="bs-kv-table"><tbody>${kvRows(sprayPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
         <div class="bs-split-card"><h4>Home / Away &amp; Platoon</h4><table class="bs-kv-table"><tbody>${kvRows(splitPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
@@ -6542,7 +6795,7 @@
     }
 
     return `
-      <h2 class="section-title">Box-Score Advanced &amp; Splits (S${latest.season}+) <span class="bs-era-badge">S68+ Box-Score Era</span></h2>
+      <h2 class="section-title">Splits &amp; Breakdowns (S${latest.season})</h2>
       <div class="pill-nav" style="margin:0 0 8px;">${tabsHtml}</div>
       ${body}
     `;
@@ -6585,31 +6838,61 @@
 
     const games = bsGetTeamGames(bsEntry, fid, abbr, tm);
     if (games.length) {
-      const trs = games.slice(0, 25).map(rawG => {
+      const pidMapTs = bsBuildPidMap(bsEntry);
+      const bsTeamsMap = bsGetMergedSource(bsEntry, "teams") || {};
+      const resolveOpp = (oppFid, fallbackLabel) => {
+        const fStr = oppFid !== undefined && oppFid !== null && oppFid !== "" ? String(oppFid) : "";
+        const bsTmRec = fStr && !Array.isArray(bsTeamsMap) ? bsTeamsMap[fStr] : null;
+        const ab = (fStr ? getCanonicalAbbr(fStr, (bsTmRec && bsTmRec.abbr) || "") : "") || (bsTmRec && bsTmRec.abbr) || fallbackLabel || "—";
+        const full = (fStr ? getCanonicalTeamName(fStr, (bsTmRec && bsTmRec.name) || ab) : "") || (bsTmRec && bsTmRec.name) || ab;
+        if (fStr && /^\d+$/.test(fStr)) {
+          return `<a href="#/teams/${esc(fStr)}/${s}" title="${esc(full)}">${esc(ab)}</a>`;
+        }
+        return esc(ab);
+      };
+      const trs = games.slice(0, 10).map(rawG => {
         const g = Array.isArray(rawG) ? bsNormalizeSummaryGameRow(rawG) : rawG;
         const gidVal = g && (g.gid || g.game_id || g.id) ? String(g.gid || g.game_id || g.id) : "";
         const dt = (g && g.date) || "—";
         const isHome = g && (String(g.home_fid || g.hf) === String(fid));
-        const opp = (g && g.opponent) || (isHome ? `vs ${(g && (g.away || g.away_abbr || g.af)) || "—"}` : `@ ${(g && (g.home || g.home_abbr || g.hf)) || "—"}`);
+        const oppFid = g ? (isHome ? (g.away_fid || g.af) : (g.home_fid || g.hf)) : "";
+        const oppFallback = g ? (isHome ? (g.away || g.away_abbr) : (g.home || g.home_abbr)) : "";
+        const oppCell = (g && g.opponent) ? esc(g.opponent) : `${isHome ? "vs" : "@"} ${resolveOpp(oppFid, oppFallback)}`;
         const score = (g && g.score) || (g && hasVal(g.rs) && hasVal(g.ra) ? `${Number(g.rs) > Number(g.ra) ? "W" : "L"} ${g.rs}-${g.ra}` : (g && hasVal(g.ar) && hasVal(g.hr) ? `${isHome ? (Number(g.hr) > Number(g.ar) ? "W" : "L") : (Number(g.ar) > Number(g.hr) ? "W" : "L")} ${isHome ? `${g.hr}-${g.ar}` : `${g.ar}-${g.hr}`}` : "—"));
         const boxHref = gidVal ? `#/boxes/${s}/${esc(gidVal)}` : "";
         const dtCell = boxHref ? `<a href="${boxHref}">${esc(dt)}</a>` : esc(dt);
         const scoreCell = boxHref ? `<a href="${boxHref}"><strong>${esc(score)}</strong></a> <a class="bref-box-link" href="${boxHref}">boxscore</a>` : `<strong>${esc(score)}</strong>`;
         const park = (g && (g.park || g.ballpark)) || "—";
-        const dec = [g && g.wp ? `W: ${g.wp}` : "", g && g.lp ? `L: ${g.lp}` : ""].filter(Boolean).join(" / ") || ((g && g.decision) || "—");
-        const pogName = (g && (g.pog || g.player_of_game)) || "";
-        const pogCell = pogName ? `<a href="#/players/${esc(slugify(pogName))}">${esc(pogName)}</a>` : "—";
+        const decParts = [];
+        if (g && g.wp) decParts.push(`W: ${bsPlayerLink(g.wp, pidMapTs)}`);
+        if (g && g.lp) decParts.push(`L: ${bsPlayerLink(g.lp, pidMapTs)}`);
+        if (g && g.sv) decParts.push(`SV: ${bsPlayerLink(g.sv, pidMapTs)}`);
+        const decHtml = decParts.length ? decParts.join(" / ") : esc((g && g.decision) || "—");
+        const pogTxt = (g && (g.pog || g.player_of_game)) || "";
+        const pogPid = (g && g.pog_pid) || "";
+        let pogCell = "—";
+        if (pogTxt && pogPid && pidMapTs[String(pogPid)]) {
+          pogCell = `<a href="#/players/${esc(pidMapTs[String(pogPid)].slug)}">${esc(pogTxt)}</a>`;
+        } else if (pogTxt) {
+          pogCell = esc(pogTxt);
+        } else if (pogPid) {
+          pogCell = bsPlayerLink(pogPid, pidMapTs);
+        }
         return `<tr>
           <td class="center">${dtCell}</td>
-          <td class="left">${esc(opp)}</td>
+          <td class="left">${oppCell}</td>
           <td class="center">${scoreCell}</td>
           <td class="left">${esc(park)}</td>
-          <td class="left">${esc(dec)}</td>
+          <td class="left">${decHtml}</td>
           <td class="left">${pogCell}</td>
         </tr>`;
       }).join("");
-      bodyHtml += `<h2 class="section-title">Recent / Season Box Scores <span class="sub">${games.length} game${games.length === 1 ? "" : "s"}</span></h2>
-        <div class="table-wrap"><table class="stats"><thead><tr><th class="center">Date</th><th class="left">Opponent</th><th class="center">Score</th><th class="left">Park</th><th class="left">W/L Pitcher</th><th class="left">POG</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+      const pastBsSeasons = getBoxscoreSeasonsDesc().filter(y => Number(y) !== Number(s));
+      const pastBsHtml = pastBsSeasons.length
+        ? `<div class="bs-past-seasons" style="margin:6px 0 0;font-size:11.5px;color:#444;">Past seasons with box scores: ${pastBsSeasons.map(y => `<a href="#/boxes/${y}?team=${esc(fid)}">S${y}</a>`).join(", ")}</div>`
+        : "";
+      bodyHtml += `<h2 class="section-title">Recent Games (Last 10) <span class="sub"><a href="#/boxes/${s}?team=${esc(fid)}">Full S${s} Box Scores &raquo;</a> (${games.length} game${games.length === 1 ? "" : "s"})</span></h2>
+        <div class="table-wrap"><table class="stats"><thead><tr><th class="center">Date</th><th class="left">Opponent</th><th class="center">Score</th><th class="left">Park</th><th class="left">W/L Pitcher</th><th class="left">POG</th></tr></thead><tbody>${trs}</tbody></table></div>${pastBsHtml}`;
     }
 
     return { headerExtra: headerLines.join(""), bodyHtml, teamObj: tm };
@@ -7042,7 +7325,7 @@
     `;
   }
 
-  async function renderBoxScoresIndex(seasonArg) {
+  async function renderBoxScoresIndex(seasonArg, teamFidArg) {
     const [bsIdx, fhAll] = await Promise.all([
       ensureBoxscoresIndexLoaded(),
       ensureHistoryLoaded("franchises_history"),
@@ -7085,14 +7368,20 @@
     }
     // Sort newest date first, then gid descending
     const seenGids = new Set();
+    const filterTeamFid = teamFidArg ? String(teamFidArg).trim() : "";
     const games = rawList.filter(g => {
       if (seenGids.has(g.gid)) return false;
       seenGids.add(g.gid);
+      if (filterTeamFid && String(g.af) !== filterTeamFid && String(g.hf) !== filterTeamFid) return false;
       return true;
     }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.gid).localeCompare(String(a.gid)));
 
+    const filterTmInfo = filterTeamFid ? resolveTm(filterTeamFid, filterTeamFid) : null;
+    const filterChip = filterTmInfo
+      ? `<span class="bs-filter-chip">Filtered by: <strong><a href="#/teams/${esc(filterTeamFid)}/${targetSeason}">${esc(filterTmInfo.name)}</a></strong> <a href="#/boxes/${targetSeason}" class="bs-filter-clear" title="Clear team filter">&times;</a></span>`
+      : "";
     const seasonPills = availSeasons.length > 1
-      ? `<div class="pill-nav" style="margin:0 0 10px;">${availSeasons.map(y => `<a href="#/boxes/${y}" class="pill-btn${y === targetSeason ? " active" : ""}">S${y}</a>`).join("")}</div>`
+      ? `<div class="pill-nav" style="margin:0 0 10px;">${availSeasons.map(y => `<a href="#/boxes/${y}${filterTeamFid ? `?team=${esc(filterTeamFid)}` : ""}" class="pill-btn${y === targetSeason ? " active" : ""}">S${y}</a>`).join("")}</div>`
       : "";
 
     if (!games.length) {
@@ -7113,7 +7402,9 @@
       const wpCell = g.wp ? bsPlayerLink(g.wp, pidMap) : "—";
       const lpCell = g.lp ? bsPlayerLink(g.lp, pidMap) : "—";
       const svCell = g.sv ? bsPlayerLink(g.sv, pidMap) : "—";
-      const pogCell = (g.pog || g.pog_pid) ? bsPlayerLink(g.pog_pid || g.pog, pidMap, g.pog) : "—";
+      const pogCell = (g.pog && g.pog_pid && pidMap[String(g.pog_pid)])
+        ? `<a href="#/players/${esc(pidMap[String(g.pog_pid)].slug)}">${esc(g.pog)}</a>`
+        : ((g.pog || g.pog_pid) ? bsPlayerLink(g.pog_pid || g.pog, pidMap, g.pog) : "—");
       return `<tr>
         <td class="center"><a href="${boxHref}">${esc(g.date || "—")}</a>${g.po ? ` <span class="bref-pos-tag">PO</span>` : ""}</td>
         <td class="left">${awayLink}</td>
@@ -7130,7 +7421,7 @@
 
     return `
       <h1 class="page-title">Satchel Paige Box Scores (Season ${targetSeason}) <span class="bs-era-badge">S${targetSeason}+</span></h1>
-      <p style="margin:0 0 8px;color:#555;font-size:12px;">${fmtInt(games.length)} game${games.length === 1 ? "" : "s"} indexed from <code>s${padSeason2(targetSeason)}_summary.json</code>. Click any date, score, or <strong>Box Score</strong> link to open the full Baseball-Reference box score.</p>
+      <p style="margin:0 0 8px;color:#555;font-size:12px;">${fmtInt(games.length)} game${games.length === 1 ? "" : "s"}${filterTmInfo ? ` for ${esc(filterTmInfo.name)}` : ""}. Click any date, score, or <strong>Box Score</strong> link to open the full Baseball-Reference box score. ${filterChip}</p>
       ${seasonPills}
       <div class="table-wrap">
         <table class="bref-box-tbl">
@@ -8373,7 +8664,10 @@
   }
 
   async function handleRoute() {
-    const hash = (window.location.hash || "#/").replace(/^#/, "") || "/";
+    const rawHash = (window.location.hash || "#/").replace(/^#/, "") || "/";
+    const qIdx = rawHash.indexOf("?");
+    const hash = qIdx >= 0 ? rawHash.slice(0, qIdx) : rawHash;
+    const hashQuery = qIdx >= 0 ? new URLSearchParams(rawHash.slice(qIdx + 1)) : new URLSearchParams();
     const parts = hash.split("/").filter(Boolean);
     const routeKey = (parts[0] || "").toLowerCase();
     const content = document.getElementById("content");
@@ -8425,8 +8719,9 @@
       html = await renderAwards();
     } else if (routeKey === "boxes") {
       setActiveNav("boxes");
-      if (parts.length === 1) html = await renderBoxScoresIndex(null);
-      else if (parts.length === 2 && /^\d+$/.test(parts[1]) && Number(parts[1]) < 1000) html = await renderBoxScoresIndex(Number(parts[1]));
+      const teamParam = hashQuery.get("team") || null;
+      if (parts.length === 1) html = await renderBoxScoresIndex(null, teamParam);
+      else if (parts.length === 2 && /^\d+$/.test(parts[1]) && Number(parts[1]) < 1000) html = await renderBoxScoresIndex(Number(parts[1]), teamParam);
       else if (parts.length >= 3) html = await renderBoxScore(parts[2], parts[1]);
       else html = await renderBoxScore(parts[1], null);
     } else if (routeKey === "feats") {

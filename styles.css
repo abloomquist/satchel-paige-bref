@@ -1539,3 +1539,21 @@ tr.season-sep td {
   margin-left: 5px;
   text-transform: lowercase;
 }
+
+.bs-filter-chip {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  background: #f4f4f0;
+  border: 1px solid #c8c8b8;
+  border-radius: 3px;
+  font-size: 11px;
+  color: #222;
+}
+.bs-filter-chip a { color: #0000cc; text-decoration: none; }
+.bs-filter-clear {
+  margin-left: 4px;
+  font-weight: 700;
+  color: #900 !important;
+  text-decoration: none;
+}
