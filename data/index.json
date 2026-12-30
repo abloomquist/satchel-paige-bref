@@ -3,7 +3,7 @@
     "world": "Satchel Paige",
     "source": "https://www.whatifsports.com/hbd/Pages/World/Statistics.aspx",
     "schema_version": "2.0",
-    "updated_at": "2026-12-30T03:06:57+00:00",
+    "updated_at": "2026-12-30T04:26:35+00:00",
     "tables": [
       "batting_totals",
       "batting_extended",
@@ -12,7 +12,7 @@
       "fielding_totals",
       "fielding_extended"
     ],
-    "season_count": 58,
+    "season_count": 68,
     "franchise_count": 32
   },
   "dh_eras": {
@@ -42,41 +42,121 @@
       "season": 67,
       "file": "seasons/s67.json",
       "dh_era": "Universal DH (S67+)",
-      "team_count": 1,
-      "complete_team_count": 1,
-      "updated_at": "2026-12-29T22:02:52+00:00"
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T04:26:09+00:00"
     },
     {
       "season": 66,
       "file": "seasons/s66.json",
       "dh_era": "Split AL/NL (Pre-S67)",
       "team_count": 32,
-      "complete_team_count": 0,
-      "updated_at": null
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T04:22:32+00:00"
     },
     {
       "season": 65,
       "file": "seasons/s65.json",
       "dh_era": "Split AL/NL (Pre-S67)",
       "team_count": 32,
-      "complete_team_count": 0,
-      "updated_at": null
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T04:19:52+00:00"
     },
     {
       "season": 64,
       "file": "seasons/s64.json",
       "dh_era": "Split AL/NL (Pre-S67)",
       "team_count": 32,
-      "complete_team_count": 0,
-      "updated_at": null
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T04:17:11+00:00"
     },
     {
       "season": 63,
       "file": "seasons/s63.json",
       "dh_era": "Split AL/NL (Pre-S67)",
-      "team_count": 8,
-      "complete_team_count": 0,
-      "updated_at": null
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T04:13:57+00:00"
+    },
+    {
+      "season": 62,
+      "file": "seasons/s62.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:52:07+00:00"
+    },
+    {
+      "season": 61,
+      "file": "seasons/s61.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:47:35+00:00"
+    },
+    {
+      "season": 60,
+      "file": "seasons/s60.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:43:54+00:00"
+    },
+    {
+      "season": 59,
+      "file": "seasons/s59.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:40:06+00:00"
+    },
+    {
+      "season": 58,
+      "file": "seasons/s58.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:36:23+00:00"
+    },
+    {
+      "season": 57,
+      "file": "seasons/s57.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:32:25+00:00"
+    },
+    {
+      "season": 56,
+      "file": "seasons/s56.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:28:15+00:00"
+    },
+    {
+      "season": 55,
+      "file": "seasons/s55.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:22:37+00:00"
+    },
+    {
+      "season": 54,
+      "file": "seasons/s54.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:17:11+00:00"
+    },
+    {
+      "season": 53,
+      "file": "seasons/s53.json",
+      "dh_era": "Split AL/NL (Pre-S67)",
+      "team_count": 32,
+      "complete_team_count": 32,
+      "updated_at": "2026-12-30T03:12:27+00:00"
     },
     {
       "season": 52,
@@ -504,21 +584,27 @@
       "current_owner": "emorust",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 57,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 62,
           "team_name": "Syracuse Salt",
           "abbr": "SYR"
         },
         {
           "start_season": 63,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Syracuse Salt",
           "abbr": "SYR",
           "lg": "AL",
           "owner": "emorust"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Syracuse Salt",
+          "abbr": "SYR"
         },
         {
           "start_season": 68,
@@ -538,21 +624,27 @@
       "current_owner": "stephennesbi",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 57,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 62,
           "team_name": "New York Slice",
           "abbr": "NEW"
         },
         {
           "start_season": 63,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "New York Slice",
           "abbr": "NY1",
           "lg": "AL",
           "owner": "stephennesbi"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "New York Slice",
+          "abbr": "NEW"
         },
         {
           "start_season": 68,
@@ -572,21 +664,27 @@
       "current_owner": "njcomet",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 57,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 62,
           "team_name": "Milwaukee Wallbangers",
           "abbr": "MIL"
         },
         {
           "start_season": 63,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Milwaukee Wallbangers",
           "abbr": "MIL",
           "lg": "AL",
           "owner": "njcomet"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Milwaukee Wallbangers",
+          "abbr": "MIL"
         },
         {
           "start_season": 68,
@@ -606,21 +704,27 @@
       "current_owner": "finsrcool",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 57,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 62,
           "team_name": "Hartford Heartland",
           "abbr": "HAR"
         },
         {
           "start_season": 63,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Hartford Heartland",
           "abbr": "HAR",
           "lg": "AL",
           "owner": "finsrcool"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Hartford Heartland",
+          "abbr": "HAR"
         },
         {
           "start_season": 68,
@@ -640,21 +744,27 @@
       "current_owner": "mikeg740",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Austin 00's",
           "abbr": "AUS"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Austin 00's",
           "abbr": "AUS",
           "lg": "AL",
           "owner": "mikeg740"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Austin 00's",
+          "abbr": "AUS"
         },
         {
           "start_season": 68,
@@ -674,21 +784,27 @@
       "current_owner": "dlaflamme",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "San Antonio Banderas",
           "abbr": "SAN"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "San Antonio Banderas",
           "abbr": "SA",
           "lg": "AL",
           "owner": "dlaflamme"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "San Antonio Banderas",
+          "abbr": "SAN"
         },
         {
           "start_season": 68,
@@ -708,21 +824,27 @@
       "current_owner": "jimt14120",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Little Rock Paper Scissors",
           "abbr": "LIT"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Little Rock Paper Scissors",
           "abbr": "LR",
           "lg": "AL",
           "owner": "jimt14120"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Little Rock Paper Scissors",
+          "abbr": "LIT"
         },
         {
           "start_season": 68,
@@ -742,21 +864,27 @@
       "current_owner": "lonniemc",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Texas Ft. Worth Rattlers",
           "abbr": "TEX"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Texas Ft. Worth Rattlers",
           "abbr": "TEX",
           "lg": "AL",
           "owner": "lonniemc"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Texas Ft. Worth Rattlers",
+          "abbr": "TEX"
         },
         {
           "start_season": 68,
@@ -776,21 +904,27 @@
       "current_owner": "bigal888",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 57,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 62,
           "team_name": "Kansas City Kings",
           "abbr": "KAN"
         },
         {
           "start_season": 63,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Kansas City Kings",
           "abbr": "KC",
           "lg": "AL",
           "owner": "bigal888"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Kansas City Kings",
+          "abbr": "KAN"
         },
         {
           "start_season": 68,
@@ -810,21 +944,27 @@
       "current_owner": "david575",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 57,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 62,
           "team_name": "Florida Vice City",
           "abbr": "FLO"
         },
         {
           "start_season": 63,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Florida Vice City",
           "abbr": "FLA",
           "lg": "AL",
           "owner": "david575"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Florida Vice City",
+          "abbr": "FLO"
         },
         {
           "start_season": 68,
@@ -844,21 +984,27 @@
       "current_owner": "Knudervalve",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 57,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 62,
           "team_name": "San Juan Cangrejeros",
           "abbr": "SAN"
         },
         {
           "start_season": 63,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "San Juan Cangrejeros",
           "abbr": "SJU",
           "lg": "AL",
           "owner": "Knudervalve"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "San Juan Cangrejeros",
+          "abbr": "SAN"
         },
         {
           "start_season": 68,
@@ -878,21 +1024,27 @@
       "current_owner": "the_oat",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 57,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 62,
           "team_name": "Baltimore Revolution",
           "abbr": "BAL"
         },
         {
           "start_season": 63,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Baltimore Revolution",
           "abbr": "BAL",
           "lg": "AL",
           "owner": "the_oat"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Baltimore Revolution",
+          "abbr": "BAL"
         },
         {
           "start_season": 68,
@@ -912,21 +1064,27 @@
       "current_owner": "Malcolmx1414",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Tokyo Yakuza",
           "abbr": "TOK"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Tokyo Yakuza",
           "abbr": "TOK",
           "lg": "AL",
           "owner": "Malcolmx1414"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Tokyo Yakuza",
+          "abbr": "TOK"
         },
         {
           "start_season": 68,
@@ -946,21 +1104,27 @@
       "current_owner": "nycguy11",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Santa Cruz Sand Gnats",
           "abbr": "SAN"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Santa Cruz Sand Gnats",
           "abbr": "SCZ",
           "lg": "AL",
           "owner": "nycguy11"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Santa Cruz Sand Gnats",
+          "abbr": "SAN"
         },
         {
           "start_season": 68,
@@ -980,21 +1144,27 @@
       "current_owner": "Officialism4",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Tucson Saguaros",
           "abbr": "TUC"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Tucson Saguaros",
           "abbr": "TUC",
           "lg": "AL",
           "owner": "Officialism4"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Tucson Saguaros",
+          "abbr": "TUC"
         },
         {
           "start_season": 68,
@@ -1014,21 +1184,27 @@
       "current_owner": "tlobraco",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Tacoma Triceratops",
           "abbr": "TAC"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Tacoma Triceratops",
           "abbr": "TAC",
           "lg": "AL",
           "owner": "tlobraco"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Tacoma Triceratops",
+          "abbr": "TAC"
         },
         {
           "start_season": 68,
@@ -1048,21 +1224,27 @@
       "current_owner": "nato6869",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Iowa City Derecho",
           "abbr": "IOW"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Iowa City Derecho",
           "abbr": "IA",
           "lg": "NL",
           "owner": "nato6869"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Iowa City Derecho",
+          "abbr": "IOW"
         },
         {
           "start_season": 68,
@@ -1082,21 +1264,27 @@
       "current_owner": "yanks21",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Buffalo Wings",
           "abbr": "BUF"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Buffalo Wings",
           "abbr": "BUF",
           "lg": "NL",
           "owner": "yanks21"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Buffalo Wings",
+          "abbr": "BUF"
         },
         {
           "start_season": 68,
@@ -1116,21 +1304,27 @@
       "current_owner": "gnocc",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Detroit Ghetto",
           "abbr": "DET"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Detroit Ghetto",
           "abbr": "DET",
           "lg": "NL",
           "owner": "gnocc"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Detroit Ghetto",
+          "abbr": "DET"
         },
         {
           "start_season": 68,
@@ -1150,21 +1344,27 @@
       "current_owner": "mg050369",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Augusta A’s",
           "abbr": "AUG"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Augusta A’s",
           "abbr": "AUG",
           "lg": "NL",
           "owner": "mg050369"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Augusta A’s",
+          "abbr": "AUG"
         },
         {
           "start_season": 68,
@@ -1184,21 +1384,27 @@
       "current_owner": "Torsten120",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Mexico City Migrant Caravan",
           "abbr": "MEX"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Mexico City Migrant Caravan",
           "abbr": "MEX",
           "lg": "NL",
           "owner": "Torsten120"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Mexico City Migrant Caravan",
+          "abbr": "MEX"
         },
         {
           "start_season": 68,
@@ -1218,18 +1424,18 @@
       "current_owner": "woodseal",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 57,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Atlanta Soda Poppers",
           "abbr": "ATL"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Atlanta Soda Poppers",
           "abbr": "ATL",
           "lg": "NL",
           "owner": "woodseal"
@@ -1258,21 +1464,27 @@
       "current_owner": "donbrenner56",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Montgomery Crackers",
           "abbr": "MON"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Montgomery Crackers",
           "abbr": "MNT",
           "lg": "NL",
           "owner": "donbrenner56"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Montgomery Crackers",
+          "abbr": "MON"
         },
         {
           "start_season": 68,
@@ -1292,21 +1504,27 @@
       "current_owner": "goldglove69",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Charleston Chew",
           "abbr": "CHA"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Charleston Chew",
           "abbr": "CHR",
           "lg": "NL",
           "owner": "goldglove69"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Charleston Chew",
+          "abbr": "CHA"
         },
         {
           "start_season": 68,
@@ -1326,21 +1544,27 @@
       "current_owner": "ewells54",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Philadelphia Stars",
           "abbr": "PHI"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Philadelphia Stars",
           "abbr": "PHI",
           "lg": "NL",
           "owner": "ewells54"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Philadelphia Stars",
+          "abbr": "PHI"
         },
         {
           "start_season": 68,
@@ -1360,21 +1584,27 @@
       "current_owner": "Rikipedia",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Richmond Raccoons",
           "abbr": "RIC"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Richmond Raccoons",
           "abbr": "RIC",
           "lg": "NL",
           "owner": "Rikipedia"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Richmond Raccoons",
+          "abbr": "RIC"
         },
         {
           "start_season": 68,
@@ -1394,21 +1624,27 @@
       "current_owner": "cavone",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Norfolk Tars",
           "abbr": "NOR"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Norfolk Tars",
           "abbr": "NOR",
           "lg": "NL",
           "owner": "cavone"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Norfolk Tars",
+          "abbr": "NOR"
         },
         {
           "start_season": 68,
@@ -1428,21 +1664,27 @@
       "current_owner": "toddemayer",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Pittsburgh Bridges",
           "abbr": "PIT"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Pittsburgh Bridges",
           "abbr": "PIT",
           "lg": "NL",
           "owner": "toddemayer"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Pittsburgh Bridges",
+          "abbr": "PIT"
         },
         {
           "start_season": 68,
@@ -1462,21 +1704,27 @@
       "current_owner": "mmeier",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Sacramento Bees",
           "abbr": "SAC"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Sacramento Bees",
           "abbr": "SAC",
           "lg": "NL",
           "owner": "mmeier"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Sacramento Bees",
+          "abbr": "SAC"
         },
         {
           "start_season": 68,
@@ -1496,21 +1744,27 @@
       "current_owner": "tragedy",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Vancouver Tragedy Twins",
           "abbr": "VAN"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Vancouver Tragedy Twins",
           "abbr": "VAN",
           "lg": "NL",
           "owner": "tragedy"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Vancouver Tragedy Twins",
+          "abbr": "VAN"
         },
         {
           "start_season": 68,
@@ -1530,21 +1784,27 @@
       "current_owner": "pbsilver11",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "Omaha Mutual",
           "abbr": "OMA"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "Omaha Mutual",
           "abbr": "OMA",
           "lg": "NL",
           "owner": "pbsilver11"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "Omaha Mutual",
+          "abbr": "OMA"
         },
         {
           "start_season": 68,
@@ -1564,21 +1824,27 @@
       "current_owner": "andyr104",
       "first_season": 1,
       "last_season": 68,
-      "seasons_count": 56,
+      "seasons_count": 68,
       "eras": [
         {
           "start_season": 1,
-          "end_season": 52,
+          "end_season": 63,
           "team_name": "San Diego Wiley Coyotes",
           "abbr": "SAN"
         },
         {
           "start_season": 64,
           "end_season": 66,
-          "team_name": "",
+          "team_name": "San Diego Wiley Coyotes",
           "abbr": "SD",
           "lg": "NL",
           "owner": "andyr104"
+        },
+        {
+          "start_season": 67,
+          "end_season": 67,
+          "team_name": "San Diego Wiley Coyotes",
+          "abbr": "SAN"
         },
         {
           "start_season": 68,
