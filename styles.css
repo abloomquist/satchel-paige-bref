@@ -1357,3 +1357,185 @@ tr.season-sep td {
   margin-left: 4px;
   vertical-align: middle;
 }
+
+/* ===== Baseball-Reference Individual Box Score Page (#/boxes/<gid>) ===== */
+.bref-box-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff;
+  background: #8b0000;
+  border-radius: 2px;
+  vertical-align: middle;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.bref-box-scorebox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 16px;
+  margin: 8px 0 14px;
+  background: #fff;
+  border: 1px solid #c8c8c8;
+  border-top: 3px solid var(--bref-red, #900);
+}
+.bref-box-teamcard {
+  min-width: 150px;
+}
+.bref-box-teamcard .tm-name {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 2px;
+}
+.bref-box-teamcard .tm-score {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #111;
+  font-variant-numeric: tabular-nums;
+}
+.bref-box-teamcard .tm-score.loser {
+  color: #666;
+}
+.bref-box-meta {
+  flex: 1 1 220px;
+  font-size: 12px;
+  color: #333;
+  line-height: 1.5;
+  border-left: 1px solid #e0e0e0;
+  padding-left: 14px;
+}
+.bref-linescore-wrap {
+  overflow-x: auto;
+  margin: 0 0 6px;
+}
+.bref-linescore {
+  border-collapse: collapse;
+  font-size: 12px;
+  background: #fff;
+  border: 1px solid #aaa;
+  min-width: 460px;
+}
+.bref-linescore th {
+  background: #e8e8e8;
+  color: #222;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-bottom: 1px solid #999;
+  text-align: center;
+}
+.bref-linescore th.tm-col,
+.bref-linescore td.tm-col {
+  text-align: left;
+  min-width: 155px;
+  white-space: nowrap;
+}
+.bref-linescore td {
+  padding: 4px 8px;
+  border-bottom: 1px solid #e0e0e0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bref-linescore th.rhe-sep,
+.bref-linescore td.rhe-sep {
+  border-left: 2px solid #888;
+}
+.bref-linescore td.rhe-r {
+  font-weight: 700;
+  background: #f7f7f3;
+}
+.bref-box-decisions {
+  margin: 4px 0 14px;
+  font-size: 12px;
+  color: #222;
+  line-height: 1.5;
+}
+.bref-box-tbl {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 11.5px;
+  background: #fff;
+  border: 1px solid #ccc;
+}
+.bref-box-tbl th {
+  background: #eee;
+  color: #222;
+  font-weight: 700;
+  padding: 4px 6px;
+  border-bottom: 1px solid #999;
+  text-align: right;
+  white-space: nowrap;
+}
+.bref-box-tbl th.left,
+.bref-box-tbl td.left {
+  text-align: left;
+  white-space: nowrap;
+}
+.bref-box-tbl th.center,
+.bref-box-tbl td.center {
+  text-align: center;
+}
+.bref-box-tbl td {
+  padding: 3px 6px;
+  border-bottom: 1px solid #e6e6e6;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bref-box-tbl tbody tr:nth-child(even) td {
+  background: #fafafa;
+}
+.bref-box-tbl tfoot td {
+  font-weight: 700;
+  background: #f2f2ee;
+  border-top: 2px solid #333;
+  padding: 4px 6px;
+}
+.bref-pos-tag {
+  font-size: 10.5px;
+  color: #666;
+  margin-left: 4px;
+  font-weight: 600;
+}
+.bref-dec-tag {
+  font-size: 10.5px;
+  color: #8b0000;
+  margin-left: 4px;
+  font-weight: 700;
+}
+.bref-box-footnotes {
+  margin: 5px 0 16px;
+  padding: 6px 10px;
+  background: #f9f9f6;
+  border: 1px solid #ddd;
+  border-top: none;
+  font-size: 11.5px;
+  color: #333;
+  line-height: 1.5;
+}
+.bref-box-pbp {
+  margin: 14px 0;
+  border: 1px solid #ccc;
+  background: #fff;
+}
+.bref-box-pbp summary {
+  padding: 7px 10px;
+  background: #e8e8e8;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.bref-box-pbp-body {
+  padding: 8px;
+  overflow-x: auto;
+}
+.bref-box-link {
+  font-size: 10.5px;
+  font-weight: 700;
+  margin-left: 5px;
+  text-transform: lowercase;
+}
