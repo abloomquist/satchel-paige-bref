@@ -175,13 +175,42 @@
     return { ...idx, world, current_season: cur, seasons, franchises };
   }
 
+  const CANONICAL_ABBR_BY_FID = {
+    "4770": "SYR", "4771": "NY1", "4772": "MIL", "4773": "HAR", "4774": "AUS", "4775": "SA",
+    "4776": "LR", "4777": "TEX", "4778": "KC", "4779": "FLA", "4780": "SJU", "4781": "BAL",
+    "4782": "TOK", "4783": "SCZ", "4784": "TUC", "4785": "TAC", "4786": "IA", "4787": "BUF",
+    "4788": "DET", "4789": "AUG", "4790": "MC", "4791": "ATL", "4792": "MNT", "4793": "CHR",
+    "4794": "PHI", "4795": "RIC", "4796": "NOR", "4797": "PIT", "4798": "SAC", "4799": "VC",
+    "4800": "OMA", "4801": "SD",
+  };
+
+  function getCanonicalAbbr(fid, fallback) {
+    const fStr = String(fid !== undefined && fid !== null ? fid : "").trim();
+    if (fStr && CANONICAL_ABBR_BY_FID[fStr]) return CANONICAL_ABBR_BY_FID[fStr];
+    const fh = STATE.history && STATE.history.franchises_history;
+    if (fh && fh.franchises && fStr) {
+      const fObj = Array.isArray(fh.franchises)
+        ? fh.franchises.find(x => x && String(x.fid) === fStr)
+        : fh.franchises[fStr];
+      if (fObj && (fObj.current_abbr || fObj.abbr)) return String(fObj.current_abbr || fObj.abbr);
+    }
+    const list = toFranchiseArray(STATE.index && STATE.index.franchises);
+    if (fStr) {
+      const idxObj = list.find(x => String(x.fid) === fStr);
+      if (idxObj && idxObj.abbr) return String(idxObj.abbr);
+    }
+    return fallback ? String(fallback) : fStr;
+  }
+
   function getFranchise(fid) {
     const fStr = String(fid);
     const list = toFranchiseArray(STATE.index && STATE.index.franchises);
     for (let i = 0; i < list.length; i++) {
-      if (String(list[i].fid) === fStr) return list[i];
+      if (String(list[i].fid) === fStr) {
+        return { ...list[i], abbr: getCanonicalAbbr(fStr, list[i].abbr || fStr) };
+      }
     }
-    return { fid: Number(fid) || fid, abbr: fStr, name: fStr, lg: "", div: "", owner: "" };
+    return { fid: Number(fid) || fid, abbr: getCanonicalAbbr(fStr, fStr), name: fStr, lg: "", div: "", owner: "" };
   }
 
   function getLoadedSeasonsDesc() {
@@ -378,7 +407,9 @@
               const fillLg = (rows) => {
                 if (!Array.isArray(rows)) return;
                 rows.forEach(r => {
-                  if (r && !r.lg && r.fid !== undefined && norm.teams[String(r.fid)]) {
+                  if (!r) return;
+                  if (r.fid !== undefined) r.team = getCanonicalAbbr(r.fid, r.team);
+                  if (!r.lg && r.fid !== undefined && norm.teams[String(r.fid)]) {
                     r.lg = norm.teams[String(r.fid)].lg || "";
                   }
                 });
@@ -449,7 +480,7 @@
         const fid = String(t.fid !== undefined ? t.fid : k);
         teamsDict[fid] = {
           fid: Number(fid) || fid,
-          abbr: t.abbr || t.team || fid,
+          abbr: getCanonicalAbbr(fid, t.abbr || t.team || fid),
           name: t.name || t.team_name || t.team || t.abbr || fid,
           lg: t.lg || t.league || "",
           div: t.div || t.division || "",
@@ -474,7 +505,7 @@
         const fid = String(t.fid || t.abbr);
         teamsDict[fid] = {
           fid: Number(t.fid) || fid,
-          abbr: t.abbr || fid,
+          abbr: getCanonicalAbbr(fid, t.abbr || fid),
           name: t.name || t.team_name || t.team || t.abbr || fid,
           lg: t.lg || t.league || "",
           div: t.div || t.division || "",
@@ -504,7 +535,7 @@
       }
       if (!out.pid && r._player_id) out.pid = String(r._player_id);
       if (out.fid === undefined || out.fid === "") out.fid = Number(fid) || fid;
-      if (!out.team) out.team = tmAbbr || String(fid);
+      out.team = getCanonicalAbbr(out.fid !== undefined ? out.fid : fid, out.team || tmAbbr || String(fid));
       if (!out.season) out.season = sNumber;
       // Alias common uppercase WhatIfSports scraper headers to canonical keys used by app.js
       if (out.AVG !== undefined && out.BA === undefined) out.BA = out.AVG;
@@ -3167,8 +3198,9 @@
       ];
       // Per-team split rows
       const bTeams = {};
-      batRows.forEach(x => { const k = String(x.team || x.fid); if (!bTeams[k]) bTeams[k] = []; bTeams[k].push(x); });
-      Object.entries(bTeams).forEach(([tmLbl, tRows]) => {
+      batRows.forEach(x => { const k = String(x.fid !== undefined ? x.fid : (x.team || "")); if (!bTeams[k]) bTeams[k] = []; bTeams[k].push(x); });
+      Object.entries(bTeams).forEach(([tmKey, tRows]) => {
+        const tmLbl = getCanonicalAbbr(tmKey, tRows[0] && tRows[0].team);
         const ts = k => tRows.some(z => hasVal(z[k])) ? tRows.reduce((a, z) => a + num(z[k]), 0) : null;
         const tg = ts("G") || 0, tpa = tRows.reduce((a, z) => a + z._pa, 0), tab = ts("AB") || 0, th = ts("H") || 0;
         const t2 = ts("2B") || 0, t3 = ts("3B") || 0, thr = ts("HR") || 0, tbb = ts("BB") || 0, thbp = ts("HBP"), tsf = ts("SF");
@@ -3341,8 +3373,9 @@
       ];
       // Per-team split rows
       const pTeams = {};
-      pitRows.forEach(x => { const k = String(x.team || x.fid); if (!pTeams[k]) pTeams[k] = []; pTeams[k].push(x); });
-      Object.entries(pTeams).forEach(([tmLbl, tRows]) => {
+      pitRows.forEach(x => { const k = String(x.fid !== undefined ? x.fid : (x.team || "")); if (!pTeams[k]) pTeams[k] = []; pTeams[k].push(x); });
+      Object.entries(pTeams).forEach(([tmKey, tRows]) => {
+        const tmLbl = getCanonicalAbbr(tmKey, tRows[0] && tRows[0].team);
         const ts = k => tRows.some(z => hasVal(z[k])) ? tRows.reduce((a, z) => a + num(z[k]), 0) : null;
         const tw = ts("W") || 0, tl = ts("L") || 0, t3 = tRows.reduce((a, z) => a + z._thirds, 0), tip = t3 / 3;
         const ter = ts("ER") || 0, th = ts("H") || 0, thr = ts("HR") || 0, tbb = ts("BB") || 0, tso = ts("SO") || 0, thbp = ts("HBP");
@@ -3483,13 +3516,14 @@
       }
       // Per-team summary rows (only if multiple teams exist)
       const fByTm = {};
-      fRows.forEach(x => { const tk = String(x.team || getFranchise(x.fid).abbr || x.fid); if (!fByTm[tk]) fByTm[tk] = []; fByTm[tk].push(x); });
+      fRows.forEach(x => { const tk = String(x.fid !== undefined ? x.fid : (x.team || "")); if (!fByTm[tk]) fByTm[tk] = []; fByTm[tk].push(x); });
       const tmKeys = Object.keys(fByTm);
       if (tmKeys.length > 1) {
         tmKeys.forEach(tk => {
           const tSub = fByTm[tk];
+          const tLbl = getCanonicalAbbr(tk, tSub[0] && tSub[0].team);
           const tYrs = new Set(tSub.map(x => x.season)).size;
-          fFoot.push(makeFldFootRow("tm-split-row", `${tk} (${tYrs} Yr${tYrs === 1 ? "" : "s"})`, tSub));
+          fFoot.push(makeFldFootRow("tm-split-row", `${tLbl} (${tYrs} Yr${tYrs === 1 ? "" : "s"})`, tSub));
         });
       }
 
@@ -3569,13 +3603,14 @@
 
       const feFoot = [makeFeFootRow("career-row", `${uniqFeYrs} Yr${uniqFeYrs === 1 ? "" : "s"}`, feRows)];
       const feByTm = {};
-      feRows.forEach(x => { const tk = String(x.team || getFranchise(x.fid).abbr || x.fid); if (!feByTm[tk]) feByTm[tk] = []; feByTm[tk].push(x); });
+      feRows.forEach(x => { const tk = String(x.fid !== undefined ? x.fid : (x.team || "")); if (!feByTm[tk]) feByTm[tk] = []; feByTm[tk].push(x); });
       const feTmKeys = Object.keys(feByTm);
       if (feTmKeys.length > 1) {
         feTmKeys.forEach(tk => {
           const tSub = feByTm[tk];
+          const tLbl = getCanonicalAbbr(tk, tSub[0] && tSub[0].team);
           const tYrs = new Set(tSub.map(x => x.season)).size;
-          feFoot.push(makeFeFootRow("tm-split-row", `${tk} (${tYrs} Yr${tYrs === 1 ? "" : "s"})`, tSub));
+          feFoot.push(makeFeFootRow("tm-split-row", `${tLbl} (${tYrs} Yr${tYrs === 1 ? "" : "s"})`, tSub));
         });
       }
 
