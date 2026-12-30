@@ -1,0 +1,384 @@
+{
+  "meta": {
+    "world": "Satchel Paige",
+    "source": "https://www.whatifsports.com/hbd/Pages/World/Coaches.aspx",
+    "schema_version": "1.0",
+    "updated_at": "2026-12-30T07:05:21+00:00",
+    "season_count": 41,
+    "unique_coach_count": 3303,
+    "total_stints": 28576
+  },
+  "available_seasons": [
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68
+  ],
+  "seasons": {
+    "28": {
+      "season": 28,
+      "file": "snapshots/c28.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:16:30+00:00"
+    },
+    "29": {
+      "season": 29,
+      "file": "snapshots/c29.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:17:56+00:00"
+    },
+    "30": {
+      "season": 30,
+      "file": "snapshots/c30.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:19:00+00:00"
+    },
+    "31": {
+      "season": 31,
+      "file": "snapshots/c31.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:20:04+00:00"
+    },
+    "32": {
+      "season": 32,
+      "file": "snapshots/c32.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:21:11+00:00"
+    },
+    "33": {
+      "season": 33,
+      "file": "snapshots/c33.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:22:18+00:00"
+    },
+    "34": {
+      "season": 34,
+      "file": "snapshots/c34.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:23:29+00:00"
+    },
+    "35": {
+      "season": 35,
+      "file": "snapshots/c35.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:24:33+00:00"
+    },
+    "36": {
+      "season": 36,
+      "file": "snapshots/c36.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:25:38+00:00"
+    },
+    "37": {
+      "season": 37,
+      "file": "snapshots/c37.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:26:36+00:00"
+    },
+    "38": {
+      "season": 38,
+      "file": "snapshots/c38.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:27:49+00:00"
+    },
+    "39": {
+      "season": 39,
+      "file": "snapshots/c39.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:28:52+00:00"
+    },
+    "40": {
+      "season": 40,
+      "file": "snapshots/c40.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:29:54+00:00"
+    },
+    "41": {
+      "season": 41,
+      "file": "snapshots/c41.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:31:03+00:00"
+    },
+    "42": {
+      "season": 42,
+      "file": "snapshots/c42.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:32:11+00:00"
+    },
+    "43": {
+      "season": 43,
+      "file": "snapshots/c43.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:33:21+00:00"
+    },
+    "44": {
+      "season": 44,
+      "file": "snapshots/c44.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:34:23+00:00"
+    },
+    "45": {
+      "season": 45,
+      "file": "snapshots/c45.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:35:28+00:00"
+    },
+    "46": {
+      "season": 46,
+      "file": "snapshots/c46.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:36:32+00:00"
+    },
+    "47": {
+      "season": 47,
+      "file": "snapshots/c47.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:37:31+00:00"
+    },
+    "48": {
+      "season": 48,
+      "file": "snapshots/c48.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:38:37+00:00"
+    },
+    "49": {
+      "season": 49,
+      "file": "snapshots/c49.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:39:41+00:00"
+    },
+    "50": {
+      "season": 50,
+      "file": "snapshots/c50.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:40:49+00:00"
+    },
+    "51": {
+      "season": 51,
+      "file": "snapshots/c51.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:41:57+00:00"
+    },
+    "52": {
+      "season": 52,
+      "file": "snapshots/c52.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:43:09+00:00"
+    },
+    "53": {
+      "season": 53,
+      "file": "snapshots/c53.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:44:11+00:00"
+    },
+    "54": {
+      "season": 54,
+      "file": "snapshots/c54.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:45:13+00:00"
+    },
+    "55": {
+      "season": 55,
+      "file": "snapshots/c55.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:46:28+00:00"
+    },
+    "56": {
+      "season": 56,
+      "file": "snapshots/c56.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:47:36+00:00"
+    },
+    "57": {
+      "season": 57,
+      "file": "snapshots/c57.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:48:37+00:00"
+    },
+    "58": {
+      "season": 58,
+      "file": "snapshots/c58.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:49:47+00:00"
+    },
+    "59": {
+      "season": 59,
+      "file": "snapshots/c59.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:50:49+00:00"
+    },
+    "60": {
+      "season": 60,
+      "file": "snapshots/c60.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:51:53+00:00"
+    },
+    "61": {
+      "season": 61,
+      "file": "snapshots/c61.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:52:59+00:00"
+    },
+    "62": {
+      "season": 62,
+      "file": "snapshots/c62.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:54:07+00:00"
+    },
+    "63": {
+      "season": 63,
+      "file": "snapshots/c63.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:55:17+00:00"
+    },
+    "64": {
+      "season": 64,
+      "file": "snapshots/c64.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:56:28+00:00"
+    },
+    "65": {
+      "season": 65,
+      "file": "snapshots/c65.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:57:41+00:00"
+    },
+    "66": {
+      "season": 66,
+      "file": "snapshots/c66.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T06:59:07+00:00"
+    },
+    "67": {
+      "season": 67,
+      "file": "snapshots/c67.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 704,
+      "updated_at": "2026-12-30T07:00:06+00:00"
+    },
+    "68": {
+      "season": 68,
+      "file": "snapshots/c68.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "coach_stint_count": 416,
+      "updated_at": "2026-12-30T07:05:07+00:00"
+    }
+  }
+}
