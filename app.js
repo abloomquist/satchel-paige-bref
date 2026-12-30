@@ -1593,6 +1593,41 @@
     const latestLinked = rows.filter(r => r.linked).sort((a, b) => b.season - a.season)[0];
     const totG = totW + totL + totTies;
 
+    // Classic Baseball-Reference Franchise Encyclopedia summary stats
+    const sortedDesc = rows.slice().sort((a, b) => b.season - a.season);
+    const firstYr = sortedDesc.length ? sortedDesc[sortedDesc.length - 1].season : null;
+    const lastYr = sortedDesc.length ? sortedDesc[0].season : null;
+    const seenTmNames = new Set();
+    const teamNamesList = [];
+    sortedDesc.forEach(r => {
+      const nm = String(r.tm || "").trim();
+      if (!nm || nm === "—" || nm === "-") return;
+      const key = nm.toLowerCase();
+      if (!seenTmNames.has(key)) {
+        seenTmNames.add(key);
+        teamNamesList.push(nm);
+      }
+    });
+    const playoffApps = rows.filter(r => r.playoffs && String(r.playoffs).trim() !== "").length;
+    const pennants = rows.filter(r => /^(Won|Lost)\s+WS\b/i.test(String(r.playoffs || "").trim())).length;
+    const wsTitles = rows.filter(r => /^Won\s+WS\b/i.test(String(r.playoffs || "").trim())).length;
+    const ownerTotals = {};
+    rows.forEach(r => {
+      const ow = String(r.owner || "").trim();
+      if (!ow || ow === "—" || ow === "-") return;
+      if (!ownerTotals[ow]) ownerTotals[ow] = { owner: ow, w: 0, l: 0 };
+      ownerTotals[ow].w += num(r.w, 0);
+      ownerTotals[ow].l += num(r.l, 0);
+    });
+    const ownerList = Object.values(ownerTotals).sort((a, b) => {
+      if (b.w !== a.w) return b.w - a.w;
+      const aPct = (a.w + a.l) > 0 ? a.w / (a.w + a.l) : 0;
+      const bPct = (b.w + b.l) > 0 ? b.w / (b.w + b.l) : 0;
+      return bPct - aPct;
+    });
+    const topOwner = ownerList[0] || null;
+    const topOwnerG = topOwner ? (topOwner.w + topOwner.l) : 0;
+
     return `
       <div class="bref-fr-layout">
         <aside class="bref-sidebar">
@@ -1631,7 +1666,15 @@
         <div class="bref-fr-main">
           <div class="bref-fr-header">
             <h1 class="page-title">${esc(displayName)} Team History &amp; Encyclopedia</h1>
-            <p class="bref-fr-sub"><strong>Seasons:</strong> ${rows.length} &nbsp;|&nbsp; <strong>Record:</strong> ${totW}-${totL}${totTies ? `-${totTies}` : ""} (${fmtRate(totG > 0 ? totW / totG : 0, 3)})${displayDiv ? ` &nbsp;|&nbsp; <strong>Division:</strong> ${esc(displayDiv)}` : ""}${(f.ws_s1_s67 && f.ws_s1_s67.titles) ? ` &nbsp;|&nbsp; <strong>World Series:</strong> ${f.ws_s1_s67.titles} (${(f.ws_s1_s67.title_seasons || []).map(y => "S" + y).join(", ")})` : ""}</p>
+            <div class="bref-fr-meta">
+              ${teamNamesList.length ? `<p><strong>Team Names:</strong> ${esc(teamNamesList.join(", "))}</p>` : ""}
+              <p><strong>Seasons:</strong> ${rows.length}${firstYr !== null ? ` (S${firstYr} to S${lastYr})` : ""}</p>
+              <p><strong>Record:</strong> ${totW}-${totL}${totTies ? `-${totTies}` : ""}, ${fmtRate(totG > 0 ? totW / totG : 0, 3)} W-L%${displayDiv ? ` &nbsp;(${esc(displayDiv)})` : ""}</p>
+              <p><strong>Playoff Appearances:</strong> ${playoffApps}</p>
+              <p><strong>Pennants:</strong> ${pennants}</p>
+              <p><strong>World Championships:</strong> ${wsTitles}</p>
+              ${topOwner ? `<p><strong>Winningest Owner:</strong> ${esc(topOwner.owner)}, ${topOwner.w}-${topOwner.l}, ${fmtRate(topOwnerG > 0 ? topOwner.w / topOwnerG : 0, 3)} W-L%</p>` : ""}
+            </div>
           </div>
           <div class="bref-hist-wrap">
             <table class="bref-hist-table" id="${esc(tableId)}">
