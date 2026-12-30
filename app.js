@@ -2999,7 +2999,6 @@
     `;
 
     const pMode = STATE.playerMode || "reg";
-    const plPo = pMode === "po" ? await loadPlayerPostseasonRows(p, slug) : { bat: [], pit: [], fld: [] };
     const regNote = `<div class="bref-ink-legend"><strong>*</strong> Left-handed &nbsp;&middot;&nbsp; <strong>#</strong> Switch-hitter (when player profile loaded). Derived metrics: <strong>rOBA</strong> = linear-weight wOBA, <strong>Rbat+</strong> = 100 &times; (rOBA / lg rOBA), <strong>OPS+</strong> = 100 &times; (OBP/lgOBP + SLG/lgSLG &minus; 1), <strong>ERA+</strong>, <strong>FIP</strong>, <strong>WAR</strong>.</div>`;
 
     let poTeamData = null;
@@ -3375,6 +3374,7 @@
     const curSeasonForAge = Number((STATE.index && STATE.index.current_season) || getLoadedSeasonsDesc()[0] || 68);
     const getAgeForS = (yr) => getPlayerAgeForSeason({ pid: p.pid || p._player_id, name: p.name }, yr, bio);
     const pMode = STATE.playerMode || "reg";
+    const plPo = pMode === "po" ? await loadPlayerPostseasonRows(p, slug) : { bat: [], pit: [], fld: [] };
 
     // Batting Career
     if (p.bat.length) {
