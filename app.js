@@ -6477,20 +6477,45 @@
   }
 
   function bsFmtSplitLine(val) {
-    if (!val) return "—";
+    if (!val && val !== 0) return "—";
     if (typeof val === "string") return val;
+    if (typeof val === "number") return isNaN(val) ? "—" : String(val);
     if (typeof val === "object") {
       if (val.line) return String(val.line);
       if (val.slash) return String(val.slash);
-      const ba = bsPick(val, ["ba", "BA", "avg", "AVG"]);
+      // Handle zero-activity pitching/batting split objects cleanly
+      const gVal = bsPick(val, ["g", "G"]);
+      const abVal = bsPick(val, ["ab", "AB"]);
+      const ipStr = bsPick(val, ["ip", "IP"]);
+      const outsVal = bsPick(val, ["outs", "OUTS"]);
+      const ipZero = (ipStr !== undefined && (String(ipStr) === "0.0" || String(ipStr) === "0")) || (outsVal !== undefined && Number(outsVal) === 0);
+      if (gVal !== undefined && Number(gVal) === 0 && (abVal === undefined || Number(abVal) === 0) && (ipStr === undefined || ipZero)) {
+        return "—";
+      }
+      let ba = bsPick(val, ["ba", "BA", "avg", "AVG"]);
       const obp = bsPick(val, ["obp", "OBP"]);
       const slg = bsPick(val, ["slg", "SLG"]);
       const ops = bsPick(val, ["ops", "OPS"]);
       const era = bsPick(val, ["era", "ERA"]);
       const whip = bsPick(val, ["whip", "WHIP"]);
-      const ip = bsPick(val, ["ip", "IP"]);
+      const h = bsPick(val, ["h", "H"]);
       const hr = bsPick(val, ["hr", "HR"]);
       const rbi = bsPick(val, ["rbi", "RBI"]);
+      // Batting split with explicit AB=0 and no slash rates
+      if (abVal !== undefined && Number(abVal) === 0 && ba === undefined && obp === undefined && slg === undefined) {
+        return "—";
+      }
+      if (era !== undefined || ipStr !== undefined) {
+        if (ipZero && era === undefined) return "—";
+        const parts = [];
+        if (era !== undefined) parts.push(`${fmtDec(era, 2)} ERA`);
+        if (whip !== undefined) parts.push(`${fmtDec(whip, 2)} WHIP`);
+        if (ipStr !== undefined) parts.push(`${ipStr} IP`);
+        return parts.join(" · ") || "—";
+      }
+      if (ba === undefined && abVal !== undefined && Number(abVal) > 0 && h !== undefined) {
+        ba = Number(h) / Number(abVal);
+      }
       if (ba !== undefined || obp !== undefined || slg !== undefined) {
         const parts = [];
         if (ba !== undefined) parts.push(fmtRate(ba, 3));
@@ -6498,26 +6523,29 @@
         if (slg !== undefined) parts.push(fmtRate(slg, 3));
         let s = parts.join("/");
         if (ops !== undefined) s += ` (${fmtRate(ops, 3)})`;
-        else if (hr !== undefined || rbi !== undefined) {
+        else if (hr !== undefined || rbi !== undefined || (h !== undefined && obp === undefined)) {
           const tail = [];
+          if (h !== undefined && obp === undefined && abVal !== undefined) tail.push(`${h}-${abVal}`);
           if (hr !== undefined) tail.push(`${hr} HR`);
           if (rbi !== undefined) tail.push(`${rbi} RBI`);
-          s += ` (${tail.join(", ")})`;
+          if (tail.length) s += ` (${tail.join(", ")})`;
         }
-        return s;
+        return s || "—";
       }
-      if (era !== undefined || ip !== undefined) {
+      if (era !== undefined || ipStr !== undefined) {
+        if (ipZero && era === undefined) return "—";
         const parts = [];
         if (era !== undefined) parts.push(`${fmtDec(era, 2)} ERA`);
         if (whip !== undefined) parts.push(`${fmtDec(whip, 2)} WHIP`);
-        if (ip !== undefined) parts.push(`${ip} IP`);
-        return parts.join(" · ");
+        if (ipStr !== undefined) parts.push(`${ipStr} IP`);
+        return parts.join(" · ") || "—";
       }
       const w = bsPick(val, ["w", "W"]);
       const l = bsPick(val, ["l", "L"]);
       if (w !== undefined && l !== undefined) return `${w}-${l}`;
+      return "—";
     }
-    return String(val);
+    return "—";
   }
 
   function bsFmtPct(v, dec) {
@@ -7032,9 +7060,21 @@
       const splitPairs = [
         ["Home", esc(bsFmtSplitLine(r.home || splitsObj.home))],
         ["Away", esc(bsFmtSplitLine(r.away || splitsObj.away))],
-        ["4 Days Rest", esc(bsFmtSplitLine(restObj["4_days"] || restObj["4"] || r.rest_4))],
-        ["5+ Days Rest", esc(bsFmtSplitLine(restObj["5_plus"] || restObj["5+"] || r.rest_5))],
+        ["As Starter", esc(bsFmtSplitLine(splitsObj.as_sp))],
+        ["As Reliever", esc(bsFmtSplitLine(splitsObj.as_rp))],
+        ["0 Days Rest", esc(bsFmtSplitLine(restObj["0"]))],
+        ["1 Day Rest", esc(bsFmtSplitLine(restObj["1"]))],
+        ["2 Days Rest", esc(bsFmtSplitLine(restObj["2"]))],
+        ["3 Days Rest", esc(bsFmtSplitLine(restObj["3"]))],
+        ["4+ Days Rest", esc(bsFmtSplitLine(restObj["4+"] || restObj["4_days"] || restObj["4"] || r.rest_4))],
       ];
+      if (r.batteries && typeof r.batteries === "object") {
+        const bats = Object.values(r.batteries).filter(b => b && b.name && num(b.g, 0) > 0).sort((a, b) => num(b.g, 0) - num(a.g, 0));
+        if (bats.length) {
+          const topB = bats[0];
+          splitPairs.push(["Top Catcher", `${esc(topB.name)} (${bsFmtSplitLine(topB)})`]);
+        }
+      }
       body = `<div class="bs-split-grid">
         <div class="bs-split-card"><h4>Batted Ball &amp; Command</h4><table class="bs-kv-table"><tbody>${kvRows(battedPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
         <div class="bs-split-card"><h4>Bullpen / Leverage</h4><table class="bs-kv-table"><tbody>${kvRows(reliefPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
@@ -7062,12 +7102,32 @@
         ["Bases Loaded", esc(bsFmtSplitLine(r.loaded || r.bases_loaded || sitObj.bases_loaded))],
         ["Hit Streak (Max)", hasVal(bsPick(r, ["hit_streak_max", "max_hit_streak", "hit_streak", "streaks"])) ? esc(String(bsPick(r, ["hit_streak_max", "max_hit_streak", "hit_streak", "streaks"]))) : "—"],
       ];
+      let sprayDisp = "—";
+      if (hasVal(r.lf_pct) || hasVal(r.cf_pct) || hasVal(r.rf_pct)) {
+        sprayDisp = `${bsFmtPct(r.lf_pct, 0)} / ${bsFmtPct(r.cf_pct, 0)} / ${bsFmtPct(r.rf_pct, 0)}`;
+      } else if (spray && typeof spray === "object") {
+        const sLf = num(spray.lf, 0) + num(spray.lcf, 0);
+        const sCf = num(spray.cf, 0);
+        const sRf = num(spray.rcf, 0) + num(spray.rf, 0);
+        const sTot = sLf + sCf + sRf;
+        if (sTot > 0) {
+          sprayDisp = `${Math.round((sLf / sTot) * 100)}% / ${Math.round((sCf / sTot) * 100)}% / ${Math.round((sRf / sTot) * 100)}%`;
+        }
+      }
+      const bbGb = num(bbObj.gb, 0), bbFb = num(bbObj.fb, 0), bbLd = num(bbObj.ld, 0), bbPu = num(bbObj.pu, 0);
+      const bbTot = bbGb + bbFb + bbLd + bbPu;
+      const fmtBbPct = (pctKeys, rawVal) => {
+        const p = bsPick(bbObj, pctKeys) !== undefined ? bsPick(bbObj, pctKeys) : bsPick(r, pctKeys);
+        if (hasVal(p)) return bsFmtPct(p, 1);
+        if (bbTot > 0) return `${((rawVal / bbTot) * 100).toFixed(1)}%`;
+        return "—";
+      };
       const sprayPairs = [
-        ["Spray LF / CF / RF", (hasVal(spray.lf || r.lf_pct) || hasVal(spray.cf || r.cf_pct) || hasVal(spray.rf || r.rf_pct)) ? `${bsFmtPct(spray.lf !== undefined ? spray.lf : r.lf_pct, 0)} / ${bsFmtPct(spray.cf !== undefined ? spray.cf : r.cf_pct, 0)} / ${bsFmtPct(spray.rf !== undefined ? spray.rf : r.rf_pct, 0)}` : "—"],
-        ["GB%", bsFmtPct(bsPick(bbObj, ["gb_pct", "GB%"]) !== undefined ? bsPick(bbObj, ["gb_pct", "GB%"]) : bsPick(r, ["gb_pct", "GB%"]), 1)],
-        ["FB%", bsFmtPct(bsPick(bbObj, ["fb_pct", "FB%"]) !== undefined ? bsPick(bbObj, ["fb_pct", "FB%"]) : bsPick(r, ["fb_pct", "FB%"]), 1)],
-        ["LD%", bsFmtPct(bsPick(bbObj, ["ld_pct", "LD%"]) !== undefined ? bsPick(bbObj, ["ld_pct", "LD%"]) : bsPick(r, ["ld_pct", "LD%"]), 1)],
-        ["PU%", bsFmtPct(bsPick(bbObj, ["pu_pct", "PU%"]) !== undefined ? bsPick(bbObj, ["pu_pct", "PU%"]) : bsPick(r, ["pu_pct", "PU%"]), 1)],
+        ["Spray LF / CF / RF", sprayDisp],
+        ["GB%", fmtBbPct(["gb_pct", "GB%"], bbGb)],
+        ["FB%", fmtBbPct(["fb_pct", "FB%"], bbFb)],
+        ["LD%", fmtBbPct(["ld_pct", "LD%"], bbLd)],
+        ["PU%", fmtBbPct(["pu_pct", "PU%"], bbPu)],
       ];
       const splitPairs = [
         ["Home", esc(bsFmtSplitLine(r.home || sitObj.home))],
