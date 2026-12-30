@@ -540,6 +540,13 @@
               seasons: [],
             };
           }
+        } else if (f.name.toLowerCase() === "ballparks_history.json" || (data && data.stadium_meta && typeof data.stadium_meta === "object")) {
+          STATE.history.ballparks_history = data;
+          loadedCount++;
+        } else if (f.name.toLowerCase() === "player_profiles.json" || (data && data.players && typeof data.players === "object" && Object.values(data.players).some(v => v && (v.bio || v.draft || v.contracts || v.salaries || v.salary_history)))) {
+          STATE.history.player_profiles = data;
+          STATE.playerIndex = null;
+          loadedCount++;
         } else if (f.name.toLowerCase() === "player_awards.json" || (data && data.players && typeof data.players === "object")) {
           STATE.history.player_awards = data;
           STATE.playerIndex = null;
@@ -1141,6 +1148,7 @@
 
   function computeTopPlayerForTeamSeason(sd, fid) {
     const fStr = String(fid);
+    if (!sd) return null;
     const bat = (sd.batting || []).filter(r => String(r.fid) === fStr);
     const pit = (sd.pitching || []).filter(r => String(r.fid) === fStr);
     let best = null;
@@ -1188,6 +1196,83 @@
     return "";
   }
 
+  function lookupStadiumMeta(bph, parkName) {
+    if (!bph || !parkName) return null;
+    const sm = bph.stadium_meta;
+    if (!sm || typeof sm !== "object") return null;
+    if (sm[parkName]) return sm[parkName];
+    const target = String(parkName).trim().toLowerCase();
+    const matchKey = Object.keys(sm).find(k => k.trim().toLowerCase() === target);
+    return matchKey ? sm[matchKey] : null;
+  }
+
+  function formatStadiumLocation(meta) {
+    if (!meta || typeof meta !== "object") return "";
+    const parts = [meta.city, meta.state_or_country || meta.state || meta.country].filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+    return parts.join(", ");
+  }
+
+  function getHistoricalBallparkForSeason(bph, fid, seasonNum) {
+    if (!bph || typeof bph !== "object") return "";
+    const fStr = String(fid);
+    const sStr = String(seasonNum);
+    const checkObj = (obj) => {
+      if (!obj || typeof obj !== "object") return "";
+      const byS = obj.ballparks_by_season || obj.history_by_season || obj.seasons || obj;
+      const entry = byS[sStr];
+      if (!entry) return "";
+      if (typeof entry === "string") return entry.trim();
+      if (typeof entry === "object") return String(entry.ballpark || entry.stadium || "").trim();
+      return "";
+    };
+    if (bph.franchises) {
+      const fEntry = Array.isArray(bph.franchises)
+        ? bph.franchises.find(x => x && String(x.fid) === fStr)
+        : bph.franchises[fStr];
+      const hit = checkObj(fEntry);
+      if (hit) return hit;
+    }
+    if (bph.by_franchise && bph.by_franchise[fStr]) {
+      const hit = checkObj(bph.by_franchise[fStr]);
+      if (hit) return hit;
+    }
+    if (bph.ballparks_by_season && bph.ballparks_by_season[fStr]) {
+      const hit = checkObj(bph.ballparks_by_season[fStr]);
+      if (hit) return hit;
+    }
+    return "";
+  }
+
+  function lookupPlayerProfile(ppData, pObj, slug) {
+    if (!ppData || typeof ppData !== "object") return null;
+    const pool = (ppData.players && typeof ppData.players === "object") ? ppData.players : ppData;
+    const candidates = [];
+    if (pObj && pObj.pid) candidates.push(String(pObj.pid));
+    if (slug) candidates.push(String(slug));
+    if (pObj && pObj.name) {
+      candidates.push(String(pObj.name));
+      candidates.push(String(pObj.name).toLowerCase());
+      candidates.push(slugify(pObj.name));
+    }
+    if (Array.isArray(pool)) {
+      const lowName = pObj && pObj.name ? String(pObj.name).trim().toLowerCase() : "";
+      const pidStr = pObj && pObj.pid ? String(pObj.pid) : "";
+      return pool.find(e => e && ((pidStr && String(e.pid || e.player_id || "") === pidStr) || (lowName && String(e.name || e.player || "").trim().toLowerCase() === lowName))) || null;
+    }
+    for (const k of candidates) {
+      if (pool[k]) return pool[k];
+    }
+    const lowName = pObj && pObj.name ? String(pObj.name).trim().toLowerCase() : "";
+    if (lowName) {
+      const matchKey = Object.keys(pool).find(k => {
+        const e = pool[k];
+        return (k.trim().toLowerCase() === lowName) || (e && typeof e === "object" && String(e.name || e.player || "").trim().toLowerCase() === lowName);
+      });
+      if (matchKey) return pool[matchKey];
+    }
+    return null;
+  }
+
   function normalizeLgDiv(lgRaw, divRaw) {
     const lgStr = (typeof lgRaw === "string") ? lgRaw.trim() : "";
     const divStr = (typeof divRaw === "string") ? divRaw.trim() : "";
@@ -1206,6 +1291,7 @@
     const bpAll = await ensureHistoryLoaded("ballparks");
     const bpList = (bpAll && Array.isArray(bpAll.ballparks)) ? bpAll.ballparks : [];
     const bpRec = bpList.find(x => String(x.fid) === String(fid)) || null;
+    const bpHist = await ensureHistoryLoaded("ballparks_history");
     const f = getFranchise(fid);
     const s67Park = (bpRec && bpRec.ballpark) || (f.ballpark_s67 && f.ballpark_s67.ballpark) || (fhRec && fhRec.s67_ballpark) || "";
     const baseLg = (typeof (fhRec && fhRec.lg) === "string" && fhRec.lg) || (typeof f.lg === "string" ? f.lg : "");
@@ -1252,7 +1338,7 @@
         tm: t.name || f.name,
         owner: t.owner || resolveOwnerForSeason(f, s),
         lg: normalizeLgDiv(t.lg || baseLg, typeof t.div === "string" ? t.div : "") || displayDiv || "",
-        ballpark: t.ballpark || t.stadium || ((s >= 67 && s67Park) ? s67Park : ""),
+        ballpark: getHistoricalBallparkForSeason(bpHist, fid, s) || t.ballpark || t.stadium || ((s >= 67 && s67Park) ? s67Park : ""),
         g, w, l, ties,
         pct: g > 0 ? w / g : 0,
         pyth: pythPct,
@@ -1362,7 +1448,7 @@
           }
           if (hPo) yrMap[s].playoffs = hPo;
           yrMap[s].lg = hLgStr || yrMap[s].lg || displayDiv || "";
-          const hBp = h.ballpark || h.stadium || ((s >= 67 && s67Park) ? s67Park : "");
+          const hBp = getHistoricalBallparkForSeason(bpHist, fid, s) || h.ballpark || h.stadium || ((s >= 67 && s67Park) ? s67Park : "");
           if (hBp) yrMap[s].ballpark = hBp;
           return;
         }
@@ -1372,7 +1458,7 @@
           tm: hTm || "—",
           owner: h.owner || resolveOwnerForSeason(f, s) || "",
           lg: hLgStr,
-          ballpark: h.ballpark || h.stadium || ((s >= 67 && s67Park) ? s67Park : ""),
+          ballpark: getHistoricalBallparkForSeason(bpHist, fid, s) || h.ballpark || h.stadium || ((s >= 67 && s67Park) ? s67Park : ""),
           g: hg, w: hw, l: hl, ties: 0,
           pct: hasVal(h.pct) ? num(h.pct) : (hg > 0 ? hw / hg : 0),
           pyth: null,
@@ -1547,12 +1633,21 @@
           </div>
           <p class="dh-legend"><sup class="dh-sup">*</sup> Universal DH (S67+) &mdash; AL/NL leagues unchanged across all seasons (S1&ndash;S66: AL DH, NL no DH &middot; S67+: Universal DH). Unverified historic team names shown as &mdash;.</p>
           ${(() => {
-            const bp = f.ballpark_s67;
+            const bp = f.ballpark_s67 || bpRec;
             if (!bp || !bp.dimensions) return "";
             const dm = bp.dimensions, ef = bp.effects || {};
+            const meta = lookupStadiumMeta(bpHist, bp.ballpark);
+            const loc = formatStadiumLocation(meta);
+            const metaBits = [];
+            if (loc) metaBits.push(`<strong>Location:</strong> ${esc(loc)}`);
+            if (meta && hasVal(meta.capacity)) metaBits.push(`<strong>Capacity:</strong> ${fmtInt(meta.capacity)}`);
+            if (meta && meta.surface) metaBits.push(`<strong>Surface:</strong> ${esc(meta.surface)}`);
+            if (meta && meta.roof) metaBits.push(`<strong>Roof:</strong> ${esc(meta.roof)}`);
+            if (meta && hasVal(meta.opened)) metaBits.push(`<strong>Opened:</strong> ${esc(meta.opened)}`);
+            const metaHtml = metaBits.length ? `<p style="margin:0 0 8px;font-size:11.5px;color:#333;">${metaBits.join(" &nbsp;|&nbsp; ")}</p>` : "";
             return `<div class="card">
               <h3 class="card-title">Ballpark — ${esc(bp.ballpark)} <a href="#/ballparks">All Ballparks</a></h3>
-              <div class="card-body">
+              <div class="card-body">${metaHtml}
                 <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Dimensions (ft)</div>
                 <div class="park-grid">
                   <div class="park-chip"><div class="pk-k">LF</div><div class="pk-v">${dm.lf}</div></div>
@@ -2058,9 +2153,14 @@
 
   async function renderPlayer(slug) {
     await ensureAllSeasonsLoaded();
+    const ppData = await ensureHistoryLoaded("player_profiles");
     const idx = buildPlayerIndex();
     const p = idx[slug];
     if (!p) return `<div class="empty-note">Player not found across loaded seasons.</div>`;
+    const prof = lookupPlayerProfile(ppData, p, slug);
+    const bio = (prof && (prof.bio || prof)) || {};
+    const draft = (prof && prof.draft) || null;
+    const contracts = (prof && (prof.contracts || prof.salaries || prof.salary_history)) || [];
 
     const sList = Array.from(p.seasons).sort((a, b) => a - b);
     const posStr = Array.from(p.pos).filter(Boolean).join(", ") || "—";
@@ -2260,11 +2360,54 @@
       sections += `<h2 class="section-title">Catching / Extended Fielding</h2>${buildSortableTable("pfe-" + slug, fldExtCols(true), feRows)}`;
     }
 
+    // Merge awards from player_profiles.json with player_awards.json (case-insensitive dedup)
+    const combinedAwards = (p.awards || []).slice();
+    const seenAw = new Set(combinedAwards.map(a => `${a.season}|${String(a.award || "").trim().toLowerCase()}|${String(a.level || "ML").trim().toLowerCase()}`));
+    if (prof && Array.isArray(prof.awards)) {
+      prof.awards.forEach(a => {
+        if (!a || !a.award) return;
+        const sNum = Number(a.season || a.year || 0);
+        const lv = a.level || "ML";
+        const key = `${sNum}|${String(a.award).trim().toLowerCase()}|${String(lv).trim().toLowerCase()}`;
+        if (seenAw.has(key)) return;
+        seenAw.add(key);
+        combinedAwards.push({
+          season: sNum,
+          team: a.team || a.franchise || "",
+          fid: a.fid || null,
+          user: a.user || a.owner || "",
+          level: lv,
+          lg: a.lg || a.league || "",
+          award: a.award,
+        });
+      });
+    }
+    combinedAwards.sort((a, b) => Number(a.season) - Number(b.season));
+
+    // Salaries / Contract History table
+    let contractsHtml = "";
+    if (Array.isArray(contracts) && contracts.length) {
+      const fmtSal = (v) => {
+        if (!hasVal(v)) return "—";
+        if (typeof v === "string" && v.includes("$")) return esc(v);
+        const n = Number(String(v).replace(/[^0-9.-]/g, ""));
+        return !isNaN(n) ? `$${Math.round(n).toLocaleString()}` : esc(v);
+      };
+      const cRows = contracts.map(c => {
+        const sLbl = hasVal(c.season || c.year) ? `S${c.season || c.year}` : "—";
+        const tmLbl = c.fid ? `<a href="#/teams/${c.fid}">${esc(c.team || c.franchise || "")}</a>` : esc(c.team || c.franchise || "—");
+        const note = c.notes || c.status || c.type || "—";
+        return `<tr><td class="center"><strong>${esc(sLbl)}</strong></td><td class="left">${tmLbl}</td><td>${fmtSal(c.salary || c.amount)}</td><td class="left">${esc(note)}</td></tr>`;
+      }).join("");
+      contractsHtml = `<h2 class="section-title">Salaries &amp; Contract History</h2>
+        <div class="table-wrap"><table class="stats"><thead><tr><th class="center">Season</th><th class="left">Team</th><th>Salary</th><th class="left">Notes / Status</th></tr></thead><tbody>${cRows}</tbody></table></div>`;
+    }
+
     // Awards & Accomplishments section (supports full PlayerAwards.aspx schema: Franchise | User | Season | Level | League | Award)
     let honorsHtml = "";
-    if (p.awards && p.awards.length) {
+    if (combinedAwards.length) {
       const counts = {};
-      p.awards.forEach(a => {
+      combinedAwards.forEach(a => {
         const lbl = a.award;
         counts[lbl] = (counts[lbl] || 0) + 1;
       });
@@ -2273,7 +2416,7 @@
         .map(([lbl, cnt]) => `<span style="display:inline-block;background:#f4f4f0;border:1px solid #c8c8b8;padding:2px 8px;margin:0 6px 6px 0;font-size:11.5px;font-weight:700;">${cnt}&times; ${esc(lbl)}</span>`)
         .join("");
 
-      const awRows = p.awards.map(a => {
+      const awRows = combinedAwards.map(a => {
         const tmLink = a.fid ? `<a href="#/teams/${a.fid}">${esc(a.team)}</a>` : (esc(a.team) || "—");
         const isMilestone = /No-Hitter|Perfect Game|World Series Ring/i.test(a.award);
         const awCell = isMilestone ? `<strong style="color:#8b0000;">${esc(a.award)}</strong>` : `<strong>${esc(a.award)}</strong>`;
@@ -2286,7 +2429,7 @@
           <td class="left">${awCell}</td>
         </tr>`;
       }).join("");
-      honorsHtml += `<h2 class="section-title">Awards &amp; Accomplishments (${p.awards.length})</h2>
+      honorsHtml += `<h2 class="section-title">Awards &amp; Accomplishments (${combinedAwards.length})</h2>
         <div style="margin:4px 0 8px;">${summaryBadges}</div>
         <div class="table-wrap"><table class="stats"><thead><tr><th class="left">Franchise</th><th class="left">User</th><th class="center">Season</th><th class="center">Level</th><th class="center">League</th><th class="left">Award</th></tr></thead><tbody>${awRows}</tbody></table></div>`;
     }
@@ -2321,13 +2464,16 @@
       <div id="meta">
         <div class="meta-main">
           <h1 class="page-title">${esc(p.name)}</h1>
-          <p><strong>Position(s):</strong> ${esc(posStr)}</p>
-          <p><strong>Team(s):</strong> ${teamLinks || "—"}</p>
-          <p><strong>Seasons:</strong> ${sList.length ? (sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`) : "—"} (${sList.length} yr${sList.length === 1 ? "" : "s"})${p.awards && p.awards.length ? ` &nbsp;|&nbsp; <strong>Awards:</strong> ${p.awards.length}` : ""}</p>
+          <p><strong>Position(s):</strong> ${esc(bio.position || posStr)}${(bio.bats || bio.throws) ? ` &nbsp;|&nbsp; <strong>Bats:</strong> ${esc(bio.bats || "—")} &middot; <strong>Throws:</strong> ${esc(bio.throws || "—")}` : ""}${(bio.height || bio.weight) ? ` &nbsp;|&nbsp; ${esc([bio.height, bio.weight ? (String(bio.weight).toLowerCase().includes("lb") ? bio.weight : `${bio.weight} lb`) : ""].filter(Boolean).join(", "))}` : ""}</p>
+          ${(bio.born || bio.birthplace || hasVal(bio.age)) ? `<p>${(bio.born || bio.birthplace) ? `<strong>Born:</strong> ${esc([bio.born, bio.birthplace ? `in ${bio.birthplace}` : ""].filter(Boolean).join(" "))}` : ""}${hasVal(bio.age) ? `${(bio.born || bio.birthplace) ? " &nbsp;|&nbsp; " : ""}<strong>Age:</strong> ${esc(bio.age)}` : ""}</p>` : ""}
+          <p><strong>Team(s):</strong> ${teamLinks || "—"} &nbsp;|&nbsp; <strong>Seasons:</strong> ${sList.length ? (sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`) : "—"} (${sList.length} yr${sList.length === 1 ? "" : "s"})${combinedAwards.length ? ` &nbsp;|&nbsp; <strong>Awards:</strong> ${combinedAwards.length}` : ""}</p>
+          ${draft ? `<p><strong>Draft:</strong> ${esc([draft.team ? `Drafted by the ${draft.team}` : "", draft.round ? `Round ${draft.round}` : "", draft.pick ? `Pick ${draft.pick}` : "", draft.year ? `(${draft.year})` : "", draft.school ? `from ${draft.school}` : "", draft.bonus ? `Bonus: ${draft.bonus}` : ""].filter(Boolean).join(" · "))}</p>` : ""}
+          ${bio.pitch_mix ? `<p><strong>Pitch Mix:</strong> ${esc(Array.isArray(bio.pitch_mix) ? bio.pitch_mix.join(", ") : bio.pitch_mix)}</p>` : ""}
         </div>
       </div>
       ${pullout}
       ${honorsHtml}
+      ${contractsHtml}
       ${sections}
     `;
   }
@@ -2336,12 +2482,13 @@
     await ensureAllSeasonsLoaded();
     const list = getLoadedSeasonsDesc();
     const rows = list.map(s => {
-      const sd = STATE.seasonsCache[s];
+      const sd = STATE.seasonsCache[s] || {};
       const lgt = getLeagueTotals(sd.batting || [], sd.pitching || []);
+      const isUniv = sd.dh_mode ? sd.dh_mode === "universal" : s >= 67;
       return {
         season: s,
         teams: Object.keys(sd.teams || {}).length,
-        dh: sd.dh_mode === "universal" ? "AL / NL*" : "AL / NL",
+        dh: isUniv ? "AL / NL*" : "AL / NL",
         ba: lgt.ba, obp: lgt.obp, slg: lgt.slg, ops: lgt.ops,
         hr: lgt.hr, era: lgt.era, whip: lgt.whip,
       };
@@ -2510,27 +2657,43 @@
 
   async function renderBallparks() {
     const bp = await ensureHistoryLoaded("ballparks");
+    const bpHist = await ensureHistoryLoaded("ballparks_history");
     if (!bp || !Array.isArray(bp.ballparks)) return `<div class="empty-note">Ballpark data is not loaded.</div>`;
-    const rows = bp.ballparks.map(b => ({
-      ballpark: b.ballpark,
-      fid: b.fid,
-      team: b.franchise_s67 || "",
-      owner: b.owner_s67 || "",
-      lf: b.dimensions && b.dimensions.lf,
-      lcf: b.dimensions && b.dimensions.lcf,
-      cf: b.dimensions && b.dimensions.cf,
-      rcf: b.dimensions && b.dimensions.rcf,
-      rf: b.dimensions && b.dimensions.rf,
-      b1: b.effects && b.effects["1b"],
-      b2: b.effects && b.effects["2b"],
-      b3: b.effects && b.effects["3b"],
-      hr_lf: b.effects && b.effects.hr_lf,
-      hr_rf: b.effects && b.effects.hr_rf,
-    }));
+    const rows = bp.ballparks.map(b => {
+      const m = lookupStadiumMeta(bpHist, b.ballpark) || {};
+      return {
+        ballpark: b.ballpark,
+        fid: b.fid,
+        team: b.franchise_s67 || "",
+        owner: b.owner_s67 || "",
+        location: formatStadiumLocation(m),
+        capacity: hasVal(m.capacity) ? num(m.capacity) : null,
+        surface: m.surface || "",
+        roof: m.roof || "",
+        opened: hasVal(m.opened) ? m.opened : "",
+        lf: b.dimensions && b.dimensions.lf,
+        lcf: b.dimensions && b.dimensions.lcf,
+        cf: b.dimensions && b.dimensions.cf,
+        rcf: b.dimensions && b.dimensions.rcf,
+        rf: b.dimensions && b.dimensions.rf,
+        b1: b.effects && b.effects["1b"],
+        b2: b.effects && b.effects["2b"],
+        b3: b.effects && b.effects["3b"],
+        hr_lf: b.effects && b.effects.hr_lf,
+        hr_rf: b.effects && b.effects.hr_rf,
+      };
+    });
     const cols = [
       { key: "ballpark", label: "Ballpark", align: "left", bold: true },
       { key: "team", label: "Team (S67)", align: "left", render: r => r.fid ? `<a href="#/teams/${r.fid}">${esc(r.team)}</a>` : esc(r.team) },
       { key: "owner", label: "Owner", align: "left" },
+    ];
+    if (rows.some(r => r.location)) cols.push({ key: "location", label: "Location", align: "left", render: r => esc(r.location || "—") });
+    if (rows.some(r => hasVal(r.capacity))) cols.push({ key: "capacity", label: "Capacity", render: r => hasVal(r.capacity) ? fmtInt(r.capacity) : "—" });
+    if (rows.some(r => r.surface)) cols.push({ key: "surface", label: "Surface", align: "center", render: r => esc(r.surface || "—") });
+    if (rows.some(r => r.roof)) cols.push({ key: "roof", label: "Roof", align: "center", render: r => esc(r.roof || "—") });
+    if (rows.some(r => hasVal(r.opened))) cols.push({ key: "opened", label: "Opened", align: "center", render: r => esc(r.opened || "—") });
+    cols.push(
       { key: "lf", label: "LF", render: r => fmtInt(r.lf) },
       { key: "lcf", label: "LCF", render: r => fmtInt(r.lcf) },
       { key: "cf", label: "CF", render: r => fmtInt(r.cf) },
@@ -2540,8 +2703,8 @@
       { key: "b2", label: "2B", render: r => fmtEff(r.b2) },
       { key: "b3", label: "3B", render: r => fmtEff(r.b3) },
       { key: "hr_lf", label: "HR LF", render: r => fmtEff(r.hr_lf) },
-      { key: "hr_rf", label: "HR RF", render: r => fmtEff(r.hr_rf) },
-    ];
+      { key: "hr_rf", label: "HR RF", render: r => fmtEff(r.hr_rf) }
+    );
     return `
       <h1 class="page-title">Satchel Paige Ballparks (Season 67)</h1>
       <p style="margin:0 0 10px;color:#555;font-size:12px;">Outfield dimensions (ft) and park effects for all 32 Major League parks.</p>
