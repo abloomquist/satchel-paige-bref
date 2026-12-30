@@ -1,0 +1,559 @@
+{
+  "meta": {
+    "world": "Satchel Paige",
+    "source": "https://www.whatifsports.com/hbd/Pages/World/BudgetAnalysis.aspx",
+    "schema_version": "1.0",
+    "updated_at": "2026-12-30T06:28:55+00:00",
+    "season_count": 68,
+    "franchise_count": 32,
+    "total_rows": 2176
+  },
+  "available_seasons": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68
+  ],
+  "seasons": {
+    "1": {
+      "season": 1,
+      "file": "snapshots/b01.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:09+00:00"
+    },
+    "2": {
+      "season": 2,
+      "file": "snapshots/b02.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:09+00:00"
+    },
+    "3": {
+      "season": 3,
+      "file": "snapshots/b03.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:11+00:00"
+    },
+    "4": {
+      "season": 4,
+      "file": "snapshots/b04.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:11+00:00"
+    },
+    "5": {
+      "season": 5,
+      "file": "snapshots/b05.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:12+00:00"
+    },
+    "6": {
+      "season": 6,
+      "file": "snapshots/b06.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:12+00:00"
+    },
+    "7": {
+      "season": 7,
+      "file": "snapshots/b07.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:13+00:00"
+    },
+    "8": {
+      "season": 8,
+      "file": "snapshots/b08.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:14+00:00"
+    },
+    "9": {
+      "season": 9,
+      "file": "snapshots/b09.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:14+00:00"
+    },
+    "10": {
+      "season": 10,
+      "file": "snapshots/b10.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:15+00:00"
+    },
+    "11": {
+      "season": 11,
+      "file": "snapshots/b11.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:15+00:00"
+    },
+    "12": {
+      "season": 12,
+      "file": "snapshots/b12.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:16+00:00"
+    },
+    "13": {
+      "season": 13,
+      "file": "snapshots/b13.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:17+00:00"
+    },
+    "14": {
+      "season": 14,
+      "file": "snapshots/b14.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:17+00:00"
+    },
+    "15": {
+      "season": 15,
+      "file": "snapshots/b15.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:18+00:00"
+    },
+    "16": {
+      "season": 16,
+      "file": "snapshots/b16.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:19+00:00"
+    },
+    "17": {
+      "season": 17,
+      "file": "snapshots/b17.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:19+00:00"
+    },
+    "18": {
+      "season": 18,
+      "file": "snapshots/b18.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:20+00:00"
+    },
+    "19": {
+      "season": 19,
+      "file": "snapshots/b19.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:21+00:00"
+    },
+    "20": {
+      "season": 20,
+      "file": "snapshots/b20.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:22+00:00"
+    },
+    "21": {
+      "season": 21,
+      "file": "snapshots/b21.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:22+00:00"
+    },
+    "22": {
+      "season": 22,
+      "file": "snapshots/b22.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:23+00:00"
+    },
+    "23": {
+      "season": 23,
+      "file": "snapshots/b23.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:24+00:00"
+    },
+    "24": {
+      "season": 24,
+      "file": "snapshots/b24.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:24+00:00"
+    },
+    "25": {
+      "season": 25,
+      "file": "snapshots/b25.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:25+00:00"
+    },
+    "26": {
+      "season": 26,
+      "file": "snapshots/b26.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:25+00:00"
+    },
+    "27": {
+      "season": 27,
+      "file": "snapshots/b27.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:26+00:00"
+    },
+    "28": {
+      "season": 28,
+      "file": "snapshots/b28.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:27+00:00"
+    },
+    "29": {
+      "season": 29,
+      "file": "snapshots/b29.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:27+00:00"
+    },
+    "30": {
+      "season": 30,
+      "file": "snapshots/b30.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:28+00:00"
+    },
+    "31": {
+      "season": 31,
+      "file": "snapshots/b31.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:28+00:00"
+    },
+    "32": {
+      "season": 32,
+      "file": "snapshots/b32.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:29+00:00"
+    },
+    "33": {
+      "season": 33,
+      "file": "snapshots/b33.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:30+00:00"
+    },
+    "34": {
+      "season": 34,
+      "file": "snapshots/b34.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:31+00:00"
+    },
+    "35": {
+      "season": 35,
+      "file": "snapshots/b35.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:31+00:00"
+    },
+    "36": {
+      "season": 36,
+      "file": "snapshots/b36.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:32+00:00"
+    },
+    "37": {
+      "season": 37,
+      "file": "snapshots/b37.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:32+00:00"
+    },
+    "38": {
+      "season": 38,
+      "file": "snapshots/b38.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:33+00:00"
+    },
+    "39": {
+      "season": 39,
+      "file": "snapshots/b39.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:34+00:00"
+    },
+    "40": {
+      "season": 40,
+      "file": "snapshots/b40.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:35+00:00"
+    },
+    "41": {
+      "season": 41,
+      "file": "snapshots/b41.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:35+00:00"
+    },
+    "42": {
+      "season": 42,
+      "file": "snapshots/b42.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:36+00:00"
+    },
+    "43": {
+      "season": 43,
+      "file": "snapshots/b43.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:37+00:00"
+    },
+    "44": {
+      "season": 44,
+      "file": "snapshots/b44.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:38+00:00"
+    },
+    "45": {
+      "season": 45,
+      "file": "snapshots/b45.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:38+00:00"
+    },
+    "46": {
+      "season": 46,
+      "file": "snapshots/b46.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:39+00:00"
+    },
+    "47": {
+      "season": 47,
+      "file": "snapshots/b47.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:39+00:00"
+    },
+    "48": {
+      "season": 48,
+      "file": "snapshots/b48.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:40+00:00"
+    },
+    "49": {
+      "season": 49,
+      "file": "snapshots/b49.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:40+00:00"
+    },
+    "50": {
+      "season": 50,
+      "file": "snapshots/b50.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:41+00:00"
+    },
+    "51": {
+      "season": 51,
+      "file": "snapshots/b51.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:41+00:00"
+    },
+    "52": {
+      "season": 52,
+      "file": "snapshots/b52.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:42+00:00"
+    },
+    "53": {
+      "season": 53,
+      "file": "snapshots/b53.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:43+00:00"
+    },
+    "54": {
+      "season": 54,
+      "file": "snapshots/b54.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:44+00:00"
+    },
+    "55": {
+      "season": 55,
+      "file": "snapshots/b55.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:44+00:00"
+    },
+    "56": {
+      "season": 56,
+      "file": "snapshots/b56.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:45+00:00"
+    },
+    "57": {
+      "season": 57,
+      "file": "snapshots/b57.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:45+00:00"
+    },
+    "58": {
+      "season": 58,
+      "file": "snapshots/b58.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:46+00:00"
+    },
+    "59": {
+      "season": 59,
+      "file": "snapshots/b59.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:47+00:00"
+    },
+    "60": {
+      "season": 60,
+      "file": "snapshots/b60.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:48+00:00"
+    },
+    "61": {
+      "season": 61,
+      "file": "snapshots/b61.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:48+00:00"
+    },
+    "62": {
+      "season": 62,
+      "file": "snapshots/b62.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:49+00:00"
+    },
+    "63": {
+      "season": 63,
+      "file": "snapshots/b63.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:49+00:00"
+    },
+    "64": {
+      "season": 64,
+      "file": "snapshots/b64.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:50+00:00"
+    },
+    "65": {
+      "season": 65,
+      "file": "snapshots/b65.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:51+00:00"
+    },
+    "66": {
+      "season": 66,
+      "file": "snapshots/b66.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:51+00:00"
+    },
+    "67": {
+      "season": 67,
+      "file": "snapshots/b67.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:52+00:00"
+    },
+    "68": {
+      "season": 68,
+      "file": "snapshots/b68.json",
+      "snapshot_date": "2026-12-30",
+      "team_count": 32,
+      "updated_at": "2026-12-30T06:28:53+00:00"
+    }
+  }
+}
