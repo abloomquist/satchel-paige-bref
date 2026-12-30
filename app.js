@@ -42,6 +42,16 @@
     ratingsUnder27: false,
     budgetsData: null,          // data/budgets/budgets_history.json
     budgetsLoaded: false,
+    coachesIndex: null,         // data/coaches/index.json
+    coachesIndexLoaded: false,
+    coachesSnapshots: {},       // seasonNum -> flat stint rows
+    coachesHistory: null,       // data/coaches/coaches_history.json
+    coachesHistoryLoaded: false,
+    coachesSeason: null,        // null (latest) | "ALL" | number
+    coachesFid: "ALL",
+    coachesLevel: "ALL",
+    coachesRole: "ALL",
+    coachesSearch: "",
   };
 
   /* ---------------- Utilities ---------------- */
@@ -617,6 +627,21 @@
     return STATE.playoffsBySeason[s];
   }
 
+  function normalizePoStatRow(r, seasonNum, fid, abbr, lg) {
+    const out = Object.assign({}, r);
+    out.season = Number(seasonNum);
+    out.fid = String(fid);
+    out.team = getCanonicalAbbr(fid, abbr || r.team || r.abbr || "");
+    out.lg = lg || r.lg || "";
+    out.player = r._player_name || r.Player || r.player || "";
+    out.pid = String(r._player_id || r.pid || "");
+    if (!hasVal(out.pos) && hasVal(r.Pos)) out.pos = r.Pos;
+    if (!hasVal(out.G) && hasVal(r.GP)) out.G = r.GP;
+    if (!hasVal(out.GP) && hasVal(r.G)) out.GP = r.G;
+    if (hasVal(r.IP) && !hasVal(out.IP_str)) out.IP_str = String(r.IP);
+    return out;
+  }
+
   function extractPlayoffTeamTables(poSeasonData, fid) {
     if (!poSeasonData || !poSeasonData.teams) return null;
     const t = poSeasonData.teams[String(fid)] || poSeasonData.teams[Number(fid)];
@@ -722,9 +747,9 @@
         if (!fidSet.has(String(t.fid))) return;
         const d = extractPlayoffTeamTables(poS, t.fid);
         if (!d) return;
-        d.batting.forEach(r => { if (matchRow(r)) out.bat.push(Object.assign({}, r, { _season: yr, _fid: t.fid, _team: d.abbr })); });
-        d.pitching.forEach(r => { if (matchRow(r)) out.pit.push(Object.assign({}, r, { _season: yr, _fid: t.fid, _team: d.abbr })); });
-        d.fielding.forEach(r => { if (matchRow(r)) out.fld.push(Object.assign({}, r, { _season: yr, _fid: t.fid, _team: d.abbr })); });
+        d.batting.forEach(r => { if (matchRow(r)) out.bat.push(normalizePoStatRow(r, yr, t.fid, d.abbr, d.lg)); });
+        d.pitching.forEach(r => { if (matchRow(r)) out.pit.push(normalizePoStatRow(r, yr, t.fid, d.abbr, d.lg)); });
+        d.fielding.forEach(r => { if (matchRow(r)) out.fld.push(normalizePoStatRow(r, yr, t.fid, d.abbr, d.lg)); });
       });
     });
     return out;
@@ -1486,12 +1511,52 @@
 
   async function renderTeams() {
     await ensureAllSeasonsLoaded();
+    const [fhAll, bpAll, poAll] = await Promise.all([
+      ensureHistoryLoaded("franchises_history"),
+      ensureHistoryLoaded("ballparks_history"),
+      ensureHistoryLoaded("playoffs"),
+    ]);
+
+    const fhByFid = {};
+    if (fhAll && Array.isArray(fhAll.franchises)) {
+      fhAll.franchises.forEach(rec => {
+        if (rec && rec.fid !== undefined && rec.fid !== null) fhByFid[String(rec.fid)] = rec;
+      });
+    }
+
+    const wsByFid = {};
+    if (poAll && Array.isArray(poAll.world_series_history_s1_s67)) {
+      poAll.world_series_history_s1_s67.forEach(ws => {
+        const cfid = ws && ws.champion && ws.champion.fid;
+        if (cfid !== undefined && cfid !== null) {
+          const k = String(cfid);
+          wsByFid[k] = (wsByFid[k] || 0) + 1;
+        }
+      });
+    }
+
+    const bpByFid = {};
+    if (bpAll && bpAll.seasons && typeof bpAll.seasons === "object") {
+      const bpSeasons = Object.keys(bpAll.seasons).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b);
+      bpSeasons.forEach(sn => {
+        const sObj = bpAll.seasons[String(sn)];
+        const list = sObj && Array.isArray(sObj.ballparks) ? sObj.ballparks : [];
+        list.forEach(b => {
+          if (b && b.fid !== undefined && b.fid !== null && b.ballpark) {
+            bpByFid[String(b.fid)] = b.ballpark;
+          }
+        });
+      });
+    }
+
     const seasons = getLoadedSeasonsDesc();
     const rows = toFranchiseArray(STATE.index.franchises).map(f => {
+      const fKey = String(f.fid);
+      const fhRec = fhByFid[fKey] || null;
       let w = 0, l = 0, yrs = 0, minS = null, maxS = null;
       seasons.forEach(s => {
         const td = STATE.seasonsCache[s] && STATE.seasonsCache[s].teams;
-        const t = td && td[String(f.fid)];
+        const t = td && td[fKey];
         if (t) {
           w += num(t.w); l += num(t.l); yrs++;
           if (minS === null || s < minS) minS = s;
@@ -1499,11 +1564,20 @@
         }
       });
       const g = w + l;
+      const abbr = getCanonicalAbbr(f.fid, (fhRec && fhRec.current_abbr) || f.abbr);
+      const rawName = (fhRec && (fhRec.current_name || fhRec.s67_name)) || f.name || abbr || fKey;
+      const lg = (fhRec && fhRec.lg) || f.lg || "";
+      const div = (fhRec && fhRec.div) || f.div || "";
+      const owner = (fhRec && fhRec.s67_owner) || f.owner || "";
+      const wsTitles = (wsByFid[fKey] !== undefined)
+        ? wsByFid[fKey]
+        : ((fhRec && fhRec.all_time_s1_s67 && num(fhRec.all_time_s1_s67.ws_titles)) || (f.ws_s1_s67 && num(f.ws_s1_s67.titles)) || 0);
+      const ballpark = bpByFid[fKey] || (fhRec && fhRec.s67_ballpark) || f.s67_ballpark || "";
       return {
-        fid: f.fid, name: f.name, abbr: f.abbr, lg: f.lg, div: f.div, owner: f.owner || "",
+        fid: f.fid, name: rawName, abbr, lg, div, owner,
         from: minS, to: maxS, yrs, w, l, pct: g > 0 ? w / g : 0,
-        wsTitles: (f.ws_s1_s67 && f.ws_s1_s67.titles) || 0,
-        ballpark: f.s67_ballpark || "",
+        wsTitles,
+        ballpark,
       };
     });
 
@@ -2128,6 +2202,7 @@
     });
     const topOwner = ownerList[0] || null;
     const topOwnerG = topOwner ? (topOwner.w + topOwner.l) : 0;
+    const franchiseCoachesHtml = await renderTeamCoachesSection(fid, null, { showBrowseLink: true });
 
     return `
       <div class="bref-fr-layout">
@@ -2221,6 +2296,7 @@
               </div>
             </div>`;
           })()}
+          ${franchiseCoachesHtml}
         </div>
       </div>
     `;
@@ -2510,11 +2586,23 @@
     });
     const lgWoba = lgWobaDen > 0 ? (lgWobaNum / lgWobaDen) : 0.315;
 
-    // Filter team rows
-    const rawBat = allBatRows.filter(r => String(r.fid) === fStr);
-    const rawPit = (sd.pitching || []).filter(r => String(r.fid) === fStr);
-    const rawFld = (sd.fielding || []).filter(r => String(r.fid) === fStr);
-    const rawFex = (sd.fielding_ext || []).filter(r => String(r.fid) === fStr);
+    // Filter team rows (swap in normalized postseason rows when Playoffs mode is active)
+    const pModeTs = STATE.playerMode || "reg";
+    let poTeamTs = null;
+    if (pModeTs === "po") {
+      const poSTs = await ensurePlayoffSeasonLoaded(s);
+      poTeamTs = extractPlayoffTeamTables(poSTs, fid);
+    }
+    const rawBat = pModeTs === "po"
+      ? (poTeamTs ? poTeamTs.batting.map(r => normalizePoStatRow(r, s, fid, poTeamTs.abbr, poTeamTs.lg)) : [])
+      : allBatRows.filter(r => String(r.fid) === fStr);
+    const rawPit = pModeTs === "po"
+      ? (poTeamTs ? poTeamTs.pitching.map(r => normalizePoStatRow(r, s, fid, poTeamTs.abbr, poTeamTs.lg)) : [])
+      : (sd.pitching || []).filter(r => String(r.fid) === fStr);
+    const rawFld = pModeTs === "po"
+      ? (poTeamTs ? poTeamTs.fielding.map(r => normalizePoStatRow(r, s, fid, poTeamTs.abbr, poTeamTs.lg)) : [])
+      : (sd.fielding || []).filter(r => String(r.fid) === fStr);
+    const rawFex = pModeTs === "po" ? [] : (sd.fielding_ext || []).filter(r => String(r.fid) === fStr);
 
     // Map fielding appearances per player for starter lineup & B-Ref Pos summary
     const posCodeMap = { P: "1", C: "2", "1B": "3", "2B": "4", "3B": "5", SS: "6", LF: "7", CF: "8", RF: "9", DH: "D" };
@@ -3001,30 +3089,32 @@
     const pMode = STATE.playerMode || "reg";
     const regNote = `<div class="bref-ink-legend"><strong>*</strong> Left-handed &nbsp;&middot;&nbsp; <strong>#</strong> Switch-hitter (when player profile loaded). Derived metrics: <strong>rOBA</strong> = linear-weight wOBA, <strong>Rbat+</strong> = 100 &times; (rOBA / lg rOBA), <strong>OPS+</strong> = 100 &times; (OBP/lgOBP + SLG/lgSLG &minus; 1), <strong>ERA+</strong>, <strong>FIP</strong>, <strong>WAR</strong>.</div>`;
 
-    let poTeamData = null;
-    if (pMode === "po") {
-      const poSData = await ensurePlayoffSeasonLoaded(s);
-      poTeamData = extractPlayoffTeamTables(poSData, fid);
-    }
-
     let bodyHtml = "";
-    bodyHtml += `<h2 class="section-title" id="sec-bat-${fid}-${s}">Team Batting${pMode === "po" && poTeamData && poTeamData.rounds.length ? ` <span class="sub">Postseason (${esc(poTeamData.rounds.map(x => x.toUpperCase()).join(", "))})</span>` : ""}</h2>${renderModeTabs(pMode)}`;
-    bodyHtml += pMode === "po"
-      ? (poTeamData ? renderPoBattingTable(poTeamData.batting, false) : `<div class="empty-note" style="margin-bottom:12px;">This team did not play in the Season ${s} postseason.</div>`)
+    const poRoundBadge = (pMode === "po" && poTeamTs && poTeamTs.rounds.length)
+      ? ` <span class="sub">Postseason (${esc(poTeamTs.rounds.map(x => x.toUpperCase()).join(", "))})</span>`
+      : "";
+    bodyHtml += `<h2 class="section-title" id="sec-bat-${fid}-${s}">Team Batting${poRoundBadge}</h2>${renderModeTabs(pMode)}`;
+    bodyHtml += (pMode === "po" && !rawBat.length)
+      ? `<div class="empty-note" style="margin-bottom:12px;">This team did not play in the Season ${s} postseason.</div>`
       : (batTableHtml + regNote);
 
     bodyHtml += `<h2 class="section-title" id="sec-pit-${fid}-${s}">Team Pitching</h2>${renderModeTabs(pMode)}`;
-    bodyHtml += pMode === "po"
-      ? (poTeamData ? renderPoPitchingTable(poTeamData.pitching, false) : `<div class="empty-note" style="margin-bottom:12px;">No Season ${s} postseason pitching stats for this team.</div>`)
+    bodyHtml += (pMode === "po" && !rawPit.length)
+      ? `<div class="empty-note" style="margin-bottom:12px;">No Season ${s} postseason pitching stats for this team.</div>`
       : pitTableHtml;
 
     bodyHtml += `<h2 class="section-title" id="sec-fld-${fid}-${s}">Standard Fielding</h2>${renderModeTabs(pMode)}`;
-    bodyHtml += pMode === "po"
-      ? (poTeamData ? renderPoFieldingTable(poTeamData.fielding, false) : `<div class="empty-note" style="margin-bottom:12px;">No Season ${s} postseason fielding stats for this team.</div>`)
+    bodyHtml += (pMode === "po" && !rawFld.length)
+      ? `<div class="empty-note" style="margin-bottom:12px;">No Season ${s} postseason fielding stats for this team.</div>`
       : fldTableHtml;
 
     if (fex.length && pMode === "reg") {
       bodyHtml += `<h2 class="section-title" id="sec-fex-${fid}-${s}">Catching / Extended Fielding</h2>${fexTableHtml}`;
+    }
+
+    const teamCoachesHtml = await renderTeamCoachesSection(fid, s, { showBrowseLink: true });
+    if (teamCoachesHtml) {
+      bodyHtml += teamCoachesHtml;
     }
 
     return `<div class="bref-ts-wrap">${sidebarHtml}<div class="bref-ts-main">${metaHtml}${bodyHtml}</div></div>`;
@@ -3375,10 +3465,13 @@
     const getAgeForS = (yr) => getPlayerAgeForSeason({ pid: p.pid || p._player_id, name: p.name }, yr, bio);
     const pMode = STATE.playerMode || "reg";
     const plPo = pMode === "po" ? await loadPlayerPostseasonRows(p, slug) : { bat: [], pit: [], fld: [] };
+    const srcBat = pMode === "po" ? plPo.bat : p.bat;
+    const srcPit = pMode === "po" ? plPo.pit : p.pit;
+    const srcFld = pMode === "po" ? plPo.fld : p.fld;
 
     // Batting Career
-    if (p.bat.length) {
-      const batRows = p.bat.slice().sort((a, b) => a.season - b.season).map(r => {
+    if (srcBat.length) {
+      const batRows = srcBat.slice().sort((a, b) => a.season - b.season).map(r => {
         const ctx = computeSeasonLeagueContext(r.season);
         const lgB = (ctx.byLg[r.lg] && ctx.byLg[r.lg].bat && ctx.byLg[r.lg].bat.obp > 0) ? ctx.byLg[r.lg].bat : { obp: ctx.lgOBP, slg: ctx.lgSLG, ops: ctx.lgOPS };
         const ab = num(r.AB), h = num(r.H), b2 = num(r["2B"]), b3 = num(r["3B"]), hr = num(r.HR);
@@ -3517,16 +3610,12 @@
       });
 
       sections += `<h2 class="section-title">Standard Batting</h2>${renderModeTabs(pMode)}`;
-      if (pMode === "po") {
-        sections += renderPoBattingTable(plPo.bat, true);
-      } else {
-        sections += buildSortableTable("pb-" + slug, bCols, batRows, { footerRows: footRows }) + BREF_INK_LEGEND;
-      }
+      sections += buildSortableTable((pMode === "po" ? "pb-po-" : "pb-") + slug, bCols, batRows, { footerRows: footRows }) + BREF_INK_LEGEND;
     }
 
     // Pitching Career (exact Baseball-Reference Standard Pitching layout)
-    if (p.pit.length) {
-      const pitRows = p.pit.slice().sort((a, b) => a.season - b.season).map(r => {
+    if (srcPit.length) {
+      const pitRows = srcPit.slice().sort((a, b) => a.season - b.season).map(r => {
         const ctx = computeSeasonLeagueContext(r.season);
         const lgP = (ctx.byLg[r.lg] && ctx.byLg[r.lg].pit && ctx.byLg[r.lg].pit.ip > 0) ? ctx.byLg[r.lg].pit : { lgERA: ctx.lgERA, cFIP: ctx.cFIP, lgFIP: ctx.lgFIP };
         const thirds = ipToThirds(r.IP, r.IP_str);
@@ -3693,15 +3782,11 @@
       });
 
       sections += `<h2 class="section-title">Standard Pitching</h2>${renderModeTabs(pMode)}`;
-      if (pMode === "po") {
-        sections += renderPoPitchingTable(plPo.pit, true);
-      } else {
-        sections += buildSortableTable("pp-" + slug, pCols, pitRows, { footerRows: pFoot }) + BREF_INK_LEGEND;
-      }
+      sections += buildSortableTable((pMode === "po" ? "pp-po-" : "pp-") + slug, pCols, pitRows, { footerRows: pFoot }) + BREF_INK_LEGEND;
     }
 
-    if (p.fld.length) {
-      const fRows = p.fld.slice().sort((a, b) => a.season - b.season).map(r => {
+    if (srcFld.length) {
+      const fRows = srcFld.slice().sort((a, b) => a.season - b.season).map(r => {
         const posVal = String(r.pos || r.Pos || r.POS || r.position || r.Position || "").trim();
         const gVal = hasVal(r.GP) ? num(r.GP) : num(r.G);
         const gsVal = hasVal(r.GS) ? num(r.GS) : null;
@@ -3823,11 +3908,7 @@
       const fldFootnote = `<div class="bref-ink-legend">Derived fielding metrics: <strong>Ch</strong> = PO + A + E · <strong>Fld%</strong> = (PO + A) / Ch · <strong>RF/9</strong> = 9 &times; (PO + A) / Inn (innings converted via .1/.2 thirds) · <strong>RF/G</strong> = (PO + A) / G.</div>`;
 
       sections += `<h2 class="section-title">Standard Fielding</h2>${renderModeTabs(pMode)}`;
-      if (pMode === "po") {
-        sections += renderPoFieldingTable(plPo.fld, true);
-      } else {
-        sections += buildSortableTable("pf-" + slug, fStdCols, fRows, { footerRows: fFoot }) + fldFootnote;
-      }
+      sections += buildSortableTable((pMode === "po" ? "pf-po-" : "pf-") + slug, fStdCols, fRows, { footerRows: fFoot }) + fldFootnote;
     }
     if (p.fex.length && pMode === "reg") {
       const feRows = p.fex.slice().sort((a, b) => a.season - b.season).map(r => {
@@ -5594,6 +5675,403 @@
     `;
   }
 
+  /* ---------------- Coaches ---------------- */
+  function flattenCoachesHistory(raw) {
+    if (!raw) return [];
+    const rows = [];
+    if (Array.isArray(raw)) {
+      raw.forEach(st => { if (st && typeof st === "object") rows.push(st); });
+      return rows;
+    }
+    if (raw.coaches && typeof raw.coaches === "object" && !Array.isArray(raw.coaches)) {
+      Object.values(raw.coaches).forEach(c => {
+        if (!c || typeof c !== "object") return;
+        const cid = c.cid;
+        const coach = c.coach || c.name || "";
+        const seasonsObj = c.seasons || {};
+        Object.keys(seasonsObj).forEach(sk => {
+          const stints = seasonsObj[sk];
+          const arr = Array.isArray(stints) ? stints : (stints ? [stints] : []);
+          arr.forEach(st => {
+            if (!st || typeof st !== "object") return;
+            rows.push(Object.assign({ cid, coach, season: Number(st.season || sk) }, st));
+          });
+        });
+      });
+      return rows;
+    }
+    if (raw.teams && typeof raw.teams === "object") {
+      Object.values(raw.teams).forEach(tm => {
+        const list = tm && Array.isArray(tm.coaches) ? tm.coaches : [];
+        list.forEach(st => { if (st && typeof st === "object") rows.push(st); });
+      });
+    }
+    return rows;
+  }
+
+  async function ensureCoachesIndexLoaded() {
+    if (STATE.coachesIndexLoaded) return STATE.coachesIndex;
+    STATE.coachesIndexLoaded = true;
+    try {
+      const resp = await fetch("data/coaches/index.json");
+      STATE.coachesIndex = resp.ok ? await resp.json() : null;
+    } catch (_) {
+      STATE.coachesIndex = null;
+    }
+    return STATE.coachesIndex;
+  }
+
+  async function ensureCoachesSnapshotLoaded(seasonNum) {
+    const s = Number(seasonNum);
+    if (!s || isNaN(s)) return null;
+    if (STATE.coachesSnapshots[s] !== undefined) return STATE.coachesSnapshots[s];
+    const pad = String(s).padStart(2, "0");
+    try {
+      const resp = await fetch(`data/coaches/snapshots/c${pad}.json`);
+      if (!resp.ok) {
+        STATE.coachesSnapshots[s] = null;
+        return null;
+      }
+      const raw = await resp.json();
+      const rows = flattenCoachesHistory(raw);
+      STATE.coachesSnapshots[s] = rows;
+      return rows;
+    } catch (_) {
+      STATE.coachesSnapshots[s] = null;
+      return null;
+    }
+  }
+
+  async function ensureCoachesHistoryLoaded() {
+    if (STATE.coachesHistoryLoaded) return STATE.coachesHistory;
+    STATE.coachesHistoryLoaded = true;
+    try {
+      const resp = await fetch("data/coaches/coaches_history.json");
+      STATE.coachesHistory = resp.ok ? await resp.json() : null;
+    } catch (_) {
+      STATE.coachesHistory = null;
+    }
+    return STATE.coachesHistory;
+  }
+
+  function getCoachesAvailableSeasons() {
+    const out = new Set();
+    if (STATE.coachesIndex && Array.isArray(STATE.coachesIndex.available_seasons)) {
+      STATE.coachesIndex.available_seasons.forEach(s => { const n = Number(s); if (!isNaN(n)) out.add(n); });
+    }
+    if (STATE.coachesHistory && Array.isArray(STATE.coachesHistory.available_seasons)) {
+      STATE.coachesHistory.available_seasons.forEach(s => { const n = Number(s); if (!isNaN(n)) out.add(n); });
+    }
+    return Array.from(out).sort((a, b) => b - a);
+  }
+
+  function formatCoachLevelLabel(lv) {
+    const s = String(lv || "");
+    if (s === "HiA") return "High A";
+    if (s === "LoA") return "Low A";
+    if (s === "RL") return "Rookie";
+    return s;
+  }
+
+  function normalizeCoachLevelKey(lv) {
+    const s = String(lv || "").toLowerCase().replace(/\s+/g, "");
+    if (s === "higha" || s === "hia") return "HiA";
+    if (s === "lowa" || s === "loa") return "LoA";
+    if (s === "rookie" || s === "rl") return "RL";
+    if (s === "ml") return "ML";
+    if (s === "aaa") return "AAA";
+    if (s === "aa") return "AA";
+    return String(lv || "");
+  }
+
+  function formatCoachRatingLabel(k) {
+    const map = {
+      impact: "Impact",
+      col: "COL",
+      hitting_iq: "Hitting IQ",
+      pitching_iq: "Pitching IQ",
+      fielding_iq: "Fielding IQ",
+      baserunning_iq: "Baserunning IQ",
+      patience: "Patience",
+      strategy: "Strategy",
+      discipline: "Discipline",
+      loyalty: "Loyalty",
+    };
+    const lk = String(k).toLowerCase();
+    if (map[lk]) return map[lk];
+    return String(k).replace(/_/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
+  }
+
+  function getDynamicCoachRatingKeys(rows) {
+    const preferred = [
+      "impact", "col",
+      "hitting_iq", "pitching_iq", "fielding_iq", "baserunning_iq",
+      "patience", "strategy", "discipline", "loyalty",
+    ];
+    const found = new Set();
+    rows.forEach(r => {
+      const rt = r && r.ratings;
+      if (!rt || typeof rt !== "object") return;
+      Object.keys(rt).forEach(k => {
+        if (k === "season") return;
+        const v = rt[k];
+        if (v !== null && v !== undefined && v !== "") found.add(k);
+      });
+    });
+    const out = [];
+    preferred.forEach(pk => {
+      for (const fk of found) {
+        if (fk.toLowerCase() === pk && !out.includes(fk)) out.push(fk);
+      }
+    });
+    Array.from(found).sort().forEach(fk => {
+      if (!out.includes(fk)) out.push(fk);
+    });
+    return out;
+  }
+
+  function coachRatingSortVal(v) {
+    if (v === null || v === undefined || v === "") return -Infinity;
+    if (typeof v === "number") return v;
+    const m = String(v).replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+    return m ? parseFloat(m[0]) : String(v).toLowerCase();
+  }
+
+  function coachSalarySortVal(v) {
+    if (v === null || v === undefined || v === "") return -Infinity;
+    const s = String(v).replace(/[$,\s]/g, "").toUpperCase();
+    const m = s.match(/(-?\d+(?:\.\d+)?)([KM]?)/);
+    if (!m) return -Infinity;
+    let n = parseFloat(m[1]);
+    if (m[2] === "M") n *= 1e6;
+    else if (m[2] === "K") n *= 1e3;
+    return n;
+  }
+
+  async function renderTeamCoachesSection(fid, seasonNum, opts) {
+    const fStr = String(fid);
+    const options = opts || {};
+    const cIdx = await ensureCoachesIndexLoaded();
+    let targetSeason = seasonNum ? Number(seasonNum) : null;
+    let rows = null;
+
+    if (cIdx && Array.isArray(cIdx.available_seasons) && cIdx.available_seasons.length) {
+      const avail = cIdx.available_seasons.map(Number).filter(n => !isNaN(n)).sort((a, b) => b - a);
+      if (!targetSeason) targetSeason = avail[0];
+      if (avail.includes(targetSeason)) {
+        rows = await ensureCoachesSnapshotLoaded(targetSeason);
+      }
+    }
+    if (!rows) {
+      // Fallback: only read coachesHistory if already loaded or index wasn't present
+      if (!cIdx || STATE.coachesHistoryLoaded) {
+        const ch = STATE.coachesHistoryLoaded ? STATE.coachesHistory : await ensureCoachesHistoryLoaded();
+        if (!ch) return "";
+        const allRows = flattenCoachesHistory(ch);
+        if (!targetSeason) {
+          const sns = Array.from(new Set(allRows.map(r => Number(r.season)).filter(n => !isNaN(n)))).sort((a, b) => b - a);
+          targetSeason = sns[0] || null;
+        }
+        rows = targetSeason ? allRows.filter(r => Number(r.season) === targetSeason) : allRows;
+      } else {
+        return "";
+      }
+    }
+    if (!rows || !rows.length) return "";
+
+    const levelOrder = { ML: 1, AAA: 2, AA: 3, HiA: 4, LoA: 5, RL: 6 };
+    const teamRows = rows.filter(r => String(r.fid) === fStr);
+    if (!teamRows.length) return "";
+    teamRows.sort((a, b) => {
+      const la = levelOrder[normalizeCoachLevelKey(a.level)] || 99;
+      const lb = levelOrder[normalizeCoachLevelKey(b.level)] || 99;
+      if (la !== lb) return la - lb;
+      return String(a.role || "").localeCompare(String(b.role || ""));
+    });
+
+    const ratingKeys = getDynamicCoachRatingKeys(teamRows);
+    const cols = [
+      { key: "level", label: "Level", align: "center", render: r => esc(formatCoachLevelLabel(r.level)) },
+      { key: "role", label: "Role", align: "left", render: r => esc(r.role || "—") },
+      { key: "coach", label: "Coach", align: "left", render: r => `<strong>${esc(r.coach || "—")}</strong>` },
+      { key: "age", label: "Age", align: "center", render: r => hasVal(r.age) ? esc(r.age) : "—" },
+      { key: "salary", label: "Salary", sortVal: r => coachSalarySortVal(r.salary), render: r => esc(r.salary || "—") },
+    ];
+    ratingKeys.forEach(rk => {
+      cols.push({
+        key: `rt_${rk}`,
+        label: formatCoachRatingLabel(rk),
+        align: "center",
+        sortVal: r => coachRatingSortVal(r.ratings && r.ratings[rk]),
+        render: r => {
+          const val = r.ratings && r.ratings[rk];
+          return hasVal(val) ? esc(val) : "—";
+        },
+      });
+    });
+
+    const titleSuffix = targetSeason ? ` (S${targetSeason})` : "";
+    const moreLink = options.showBrowseLink
+      ? ` <a href="#/coaches" style="font-size:11px;font-weight:400;margin-left:8px;">Browse all coaches &raquo;</a>`
+      : "";
+    return `
+      <h2 class="section-title" id="sec-coaches-${esc(fStr)}-${esc(targetSeason || "cur")}">Coaching Staff${titleSuffix}${moreLink}</h2>
+      ${buildSortableTable(`tbl-team-coaches-${fStr}-${targetSeason || "cur"}`, cols, teamRows)}
+    `;
+  }
+
+  async function renderCoaches() {
+    const cIdx = await ensureCoachesIndexLoaded();
+    let availSeasons = getCoachesAvailableSeasons();
+    let rows = [];
+    let usingHistory = false;
+
+    if (!cIdx) {
+      const ch = await ensureCoachesHistoryLoaded();
+      if (!ch) {
+        return `
+          <h1 class="page-title">Coaches Directory</h1>
+          <div class="empty-note">No coaches dataset found at <code>data/coaches/</code> yet. Upload <code>data/coaches/index.json</code>, <code>data/coaches/coaches_history.json</code>, <code>data/coaches/coaches_flat.csv</code>, and <code>data/coaches/snapshots/</code> to browse coaching staffs.</div>
+        `;
+      }
+      usingHistory = true;
+      rows = flattenCoachesHistory(ch);
+      if (!availSeasons.length) {
+        availSeasons = Array.from(new Set(rows.map(r => Number(r.season)).filter(n => !isNaN(n)))).sort((a, b) => b - a);
+      }
+    }
+
+    if (STATE.coachesSeason === null) {
+      STATE.coachesSeason = availSeasons.length ? availSeasons[0] : "ALL";
+    }
+
+    if (!usingHistory) {
+      if (STATE.coachesSeason === "ALL") {
+        const ch = await ensureCoachesHistoryLoaded();
+        if (ch) {
+          rows = flattenCoachesHistory(ch);
+        } else if (availSeasons.length) {
+          const snap = await ensureCoachesSnapshotLoaded(availSeasons[0]);
+          rows = snap || [];
+        }
+      } else {
+        const snap = await ensureCoachesSnapshotLoaded(STATE.coachesSeason);
+        if (snap) {
+          rows = snap;
+        } else {
+          const ch = await ensureCoachesHistoryLoaded();
+          if (ch) {
+            rows = flattenCoachesHistory(ch).filter(r => Number(r.season) === Number(STATE.coachesSeason));
+          }
+        }
+      }
+    } else if (STATE.coachesSeason !== "ALL") {
+      rows = rows.filter(r => Number(r.season) === Number(STATE.coachesSeason));
+    }
+
+    // Build canonical franchise dropdown options
+    const fhAll = await ensureHistoryLoaded("franchises_history");
+    const fhByFid = {};
+    if (fhAll && Array.isArray(fhAll.franchises)) {
+      fhAll.franchises.forEach(rec => { if (rec && rec.fid !== undefined) fhByFid[String(rec.fid)] = rec; });
+    }
+    const franList = toFranchiseArray(STATE.index && STATE.index.franchises).map(f => {
+      const fhRec = fhByFid[String(f.fid)] || null;
+      const abbr = getCanonicalAbbr(f.fid, (fhRec && fhRec.current_abbr) || f.abbr);
+      const name = (fhRec && (fhRec.current_name || fhRec.s67_name)) || f.name || abbr;
+      return { fid: String(f.fid), abbr, name };
+    }).sort((a, b) => a.abbr.localeCompare(b.abbr));
+
+    const uniqueRoles = Array.from(new Set(rows.map(r => r.role).filter(Boolean))).sort();
+    const levelChoices = ["ML", "AAA", "AA", "HiA", "LoA", "RL"];
+
+    // Apply filters
+    const term = String(STATE.coachesSearch || "").trim().toLowerCase();
+    let filtered = rows.filter(r => {
+      if (STATE.coachesFid !== "ALL" && String(r.fid) !== String(STATE.coachesFid)) return false;
+      if (STATE.coachesLevel !== "ALL" && normalizeCoachLevelKey(r.level) !== STATE.coachesLevel) return false;
+      if (STATE.coachesRole !== "ALL" && String(r.role || "") !== STATE.coachesRole) return false;
+      if (term) {
+        const hay = `${r.coach || ""} ${r.team_name || ""} ${r.team_code || ""} ${r.role || ""} ${r.specialty || ""}`.toLowerCase();
+        if (!hay.includes(term)) return false;
+      }
+      return true;
+    });
+
+    const totalMatched = filtered.length;
+    const cap = 500;
+    const truncated = filtered.length > cap;
+    if (truncated) filtered = filtered.slice(0, cap);
+
+    const ratingKeys = getDynamicCoachRatingKeys(filtered.length ? filtered : rows.slice(0, 100));
+    const cols = [];
+    if (STATE.coachesSeason === "ALL") {
+      cols.push({ key: "season", label: "Season", align: "center", render: r => `S${esc(r.season)}` });
+    }
+    cols.push(
+      { key: "coach", label: "Coach", align: "left", render: r => `<strong>${esc(r.coach || "—")}</strong>` },
+      {
+        key: "team_code",
+        label: "Team",
+        align: "left",
+        render: r => {
+          const abbr = getCanonicalAbbr(r.fid, r.team_code || "");
+          const label = r.team_name ? `${abbr} — ${r.team_name}` : abbr;
+          return r.fid ? `<a href="#/teams/${esc(r.fid)}/${esc(r.season)}">${esc(label)}</a>` : esc(label);
+        },
+      },
+      { key: "level", label: "Level", align: "center", render: r => esc(formatCoachLevelLabel(r.level)) },
+      { key: "role", label: "Role", align: "left", render: r => esc(r.role || "—") },
+      { key: "age", label: "Age", align: "center", render: r => hasVal(r.age) ? esc(r.age) : "—" },
+      { key: "salary", label: "Salary", sortVal: r => coachSalarySortVal(r.salary), render: r => esc(r.salary || "—") },
+    );
+    ratingKeys.forEach(rk => {
+      cols.push({
+        key: `rt_${rk}`,
+        label: formatCoachRatingLabel(rk),
+        align: "center",
+        sortVal: r => coachRatingSortVal(r.ratings && r.ratings[rk]),
+        render: r => {
+          const val = r.ratings && r.ratings[rk];
+          return hasVal(val) ? esc(val) : "—";
+        },
+      });
+    });
+
+    if (filtered.some(r => hasVal(r.years_exp))) cols.push({ key: "years_exp", label: "Exp", align: "center", render: r => hasVal(r.years_exp) ? esc(r.years_exp) : "—" });
+    if (filtered.some(r => hasVal(r.years_w_team))) cols.push({ key: "years_w_team", label: "Tm Yrs", align: "center", render: r => hasVal(r.years_w_team) ? esc(r.years_w_team) : "—" });
+    if (filtered.some(r => hasVal(r.contract))) cols.push({ key: "contract", label: "Contract", align: "center", render: r => hasVal(r.contract) ? esc(r.contract) : "—" });
+    if (filtered.some(r => hasVal(r.specialty))) cols.push({ key: "specialty", label: "Specialty", align: "left", render: r => hasVal(r.specialty) ? esc(r.specialty) : "—" });
+
+    const seasonOpts = `<option value="ALL"${STATE.coachesSeason === "ALL" ? " selected" : ""}>All Seasons</option>` +
+      availSeasons.map(sn => `<option value="${sn}"${Number(STATE.coachesSeason) === sn ? " selected" : ""}>S${sn}</option>`).join("");
+    const franOpts = `<option value="ALL"${STATE.coachesFid === "ALL" ? " selected" : ""}>All Franchises</option>` +
+      franList.map(f => `<option value="${esc(f.fid)}"${String(STATE.coachesFid) === f.fid ? " selected" : ""}>${esc(f.abbr)} — ${esc(f.name)}</option>`).join("");
+    const levelOpts = `<option value="ALL"${STATE.coachesLevel === "ALL" ? " selected" : ""}>All Levels</option>` +
+      levelChoices.map(lv => `<option value="${lv}"${STATE.coachesLevel === lv ? " selected" : ""}>${esc(formatCoachLevelLabel(lv))}</option>`).join("");
+    const roleOpts = `<option value="ALL"${STATE.coachesRole === "ALL" ? " selected" : ""}>All Roles</option>` +
+      uniqueRoles.map(rl => `<option value="${esc(rl)}"${STATE.coachesRole === rl ? " selected" : ""}>${esc(rl)}</option>`).join("");
+
+    const meta = (cIdx && cIdx.meta) || {};
+    const summaryText = meta.season_count
+      ? `${fmtInt(meta.season_count)} seasons (S${availSeasons[availSeasons.length - 1]}–S${availSeasons[0]}) · ${fmtInt(meta.unique_coach_count || 0)} unique coaches · ${fmtInt(meta.total_stints || 0)} stints`
+      : `${fmtInt(availSeasons.length)} season(s) loaded`;
+
+    return `
+      <h1 class="page-title">Satchel Paige Coaches</h1>
+      <p class="coaches-meta-note">${esc(summaryText)}${truncated ? ` &nbsp;&middot;&nbsp; Showing first ${cap} of ${fmtInt(totalMatched)} matching stints — narrow by Season, Franchise, Level, Role, or Search.` : ` &nbsp;&middot;&nbsp; Showing ${fmtInt(totalMatched)} stint${totalMatched === 1 ? "" : "s"}.`}</p>
+      <div class="coaches-toolbar">
+        <label>Season: <select id="coaches-season-select">${seasonOpts}</select></label>
+        <label>Franchise: <select id="coaches-fid-select">${franOpts}</select></label>
+        <label>Level: <select id="coaches-level-select">${levelOpts}</select></label>
+        <label>Role: <select id="coaches-role-select">${roleOpts}</select></label>
+        <label>Search: <input type="text" id="coaches-search" placeholder="Coach, team, role…" value="${esc(STATE.coachesSearch)}" /></label>
+        <a class="coaches-btn-csv" href="data/coaches/coaches_flat.csv" download>Download CSV</a>
+      </div>
+      ${filtered.length ? buildSortableTable("tbl-coaches", cols, filtered) : `<div class="empty-note">No coaches match the current filters.</div>`}
+    `;
+  }
+
   async function renderRatings() {
     await ensureHistoryLoaded("franchises_history");
     const rd = await ensureRatingsLoaded();
@@ -5971,7 +6449,7 @@
     if (!content) return;
 
     const navSeasonWrap = document.querySelector(".nav-right");
-    if (navSeasonWrap) navSeasonWrap.style.display = (routeKey === "records" || routeKey === "leaders" || routeKey === "ratings") ? "none" : "";
+    if (navSeasonWrap) navSeasonWrap.style.display = (routeKey === "records" || routeKey === "leaders" || routeKey === "ratings" || routeKey === "coaches") ? "none" : "";
 
     let html = "";
     try {
@@ -6024,6 +6502,9 @@
     } else if (routeKey === "ratings") {
       setActiveNav("ratings");
       html = await renderRatings();
+    } else if (routeKey === "coaches") {
+      setActiveNav("coaches");
+      html = await renderCoaches();
     } else if (routeKey === "ballparks") {
       setActiveNav("ballparks");
       html = await renderBallparks();
@@ -6064,12 +6545,27 @@
       } else if (e.target && e.target.id === "ratings-under27") {
         STATE.ratingsUnder27 = !!e.target.checked;
         handleRoute();
+      } else if (e.target && e.target.id === "coaches-season-select") {
+        STATE.coachesSeason = e.target.value === "ALL" ? "ALL" : Number(e.target.value);
+        handleRoute();
+      } else if (e.target && e.target.id === "coaches-fid-select") {
+        STATE.coachesFid = String(e.target.value || "ALL");
+        handleRoute();
+      } else if (e.target && e.target.id === "coaches-level-select") {
+        STATE.coachesLevel = String(e.target.value || "ALL");
+        handleRoute();
+      } else if (e.target && e.target.id === "coaches-role-select") {
+        STATE.coachesRole = String(e.target.value || "ALL");
+        handleRoute();
       }
     });
 
     document.addEventListener("input", (e) => {
       if (e.target && e.target.id === "ratings-search") {
         STATE.ratingsSearch = e.target.value;
+        handleRoute();
+      } else if (e.target && e.target.id === "coaches-search") {
+        STATE.coachesSearch = e.target.value;
         handleRoute();
       }
     });
@@ -6276,7 +6772,7 @@
   }
 
   // Expose minimal API for automated verification
-  window.__BREF_APP__ = { STATE, handleRoute, renderHome, renderTeams, renderFranchise, renderTeamSeason, renderPlayers, renderPlayer, renderSeasons, renderSeasonDetail, renderLeaders, renderPlayoffs, renderAwards, renderBallparks, renderRecords, renderRatings, toFranchiseArray, toSeasonArray, normalizeLoadedIndex };
+  window.__BREF_APP__ = { STATE, handleRoute, renderHome, renderTeams, renderFranchise, renderTeamSeason, renderPlayers, renderPlayer, renderSeasons, renderSeasonDetail, renderLeaders, renderPlayoffs, renderAwards, renderBallparks, renderRecords, renderRatings, renderCoaches, toFranchiseArray, toSeasonArray, normalizeLoadedIndex };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);

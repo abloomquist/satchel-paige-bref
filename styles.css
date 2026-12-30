@@ -1192,3 +1192,53 @@ tr.rating-proj-row td {
 .bref-postseason-table td.po-series-col { white-space: nowrap; }
 .bref-postseason-table td.po-score-col { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; padding: 4px 10px; border-left: 1px solid #e0e0e0; border-right: 1px solid #e0e0e0; }
 .bref-postseason-table td.po-matchup-col { white-space: normal; }
+
+/* Coaches toolbar */
+.coaches-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  margin: 0 0 10px;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.coaches-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: #333;
+}
+.coaches-toolbar select,
+.coaches-toolbar input[type="text"] {
+  font: inherit;
+  padding: 3px 6px;
+  border: 1px solid var(--border-dark);
+  background: #fff;
+  border-radius: 2px;
+}
+.coaches-toolbar input[type="text"] {
+  min-width: 170px;
+}
+.coaches-btn-csv {
+  margin-left: auto;
+  display: inline-block;
+  padding: 4px 10px;
+  background: var(--bref-red);
+  color: #fff !important;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 2px;
+  text-decoration: none !important;
+}
+.coaches-btn-csv:hover {
+  background: var(--bref-red-dark);
+}
+.coaches-meta-note {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
