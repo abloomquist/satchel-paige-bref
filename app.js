@@ -4793,7 +4793,7 @@
     const bsBpSeasons = bsBpIdx ? getBoxscoreSeasonsDesc() : [];
     const bsBpSeason = bsBpSeasons.length ? bsBpSeasons[0] : null;
     const bsBpEntry = bsBpSeason ? await ensureBoxscoresLoaded(bsBpSeason) : null;
-    const bsPfList = (bsBpEntry && bsBpEntry.summary) ? bsGetParkFactors(bsBpEntry.summary) : [];
+    const bsPfList = bsBpEntry ? bsGetParkFactors(bsBpEntry) : [];
     const bsPfByPark = {};
     const bsPfByFid = {};
     bsPfList.forEach(pf => {
@@ -5169,8 +5169,8 @@
       const showNL = lf === "ALL" || lf === "NL";
       if (showAL) bodyHtml += `<h2 class="section-title">American League</h2><div class="standings-grid">${DIV_ORDER_AL.map(d => renderDivisionCard(d, byDiv[d], s)).join("")}</div>`;
       if (showNL) bodyHtml += `<h2 class="section-title">National League</h2><div class="standings-grid">${DIV_ORDER_NL.map(d => renderDivisionCard(d, byDiv[d], s)).join("")}</div>`;
-      if (bsSd && bsSd.summary) {
-        const bsTeamsRaw = bsSd.summary.teams;
+      if (bsSd && (bsSd.players || bsSd.summary)) {
+        const bsTeamsRaw = bsGetMergedSource(bsSd, "teams");
         const bsTeamRows = [];
         if (Array.isArray(bsTeamsRaw)) {
           bsTeamsRaw.forEach(t => bsTeamRows.push(t));
@@ -5196,10 +5196,10 @@
               ra: hasVal(ra) ? num(ra) : null,
               diff,
               pyth: pythPct,
-              home: bsFmtSplitWL(tr.home || (tr.splits && tr.splits.home)),
-              away: bsFmtSplitWL(tr.away || (tr.splits && tr.splits.away)),
-              one_run: bsFmtSplitWL(tr.one_run || tr["1_run"] || (tr.splits && tr.splits.one_run)),
-              extra_inn: bsFmtSplitWL(tr.extra_inn || tr.extras || (tr.splits && tr.splits.extra_inn)),
+              home: (tr.home_w !== undefined && tr.home_l !== undefined) ? `${tr.home_w}-${tr.home_l}` : bsFmtSplitWL(tr.home || (tr.splits && tr.splits.home)),
+              away: (tr.away_w !== undefined && tr.away_l !== undefined) ? `${tr.away_w}-${tr.away_l}` : bsFmtSplitWL(tr.away || (tr.splits && tr.splits.away)),
+              one_run: (tr.one_run_w !== undefined && tr.one_run_l !== undefined) ? `${tr.one_run_w}-${tr.one_run_l}` : bsFmtSplitWL(tr.one_run || tr["1_run"] || (tr.splits && tr.splits.one_run)),
+              extra_inn: (tr.extra_w !== undefined && tr.extra_l !== undefined) ? `${tr.extra_w}-${tr.extra_l}` : bsFmtSplitWL(tr.extra_inn || tr.extras || (tr.splits && tr.splits.extra_inn)),
             };
           });
           const bsTmCols = [
@@ -5215,7 +5215,7 @@
           ];
           bodyHtml += `<h2 class="section-title">Box-Score Team Splits &amp; Run Differential <span class="bs-era-badge">S${s}+</span></h2>${buildSortableTable(`bs-sd-tm-${s}`, bsTmCols, normTmRows)}`;
         }
-        const sdPf = bsGetParkFactors(bsSd.summary);
+        const sdPf = bsGetParkFactors(bsSd);
         if (sdPf.length) {
           const pfCols = [
             { key: "ballpark", label: "Ballpark", align: "left", bold: true },
@@ -5797,7 +5797,7 @@
     const bsFeatsEntries = [];
     for (const bsS of bsFeatSeasons) {
       const en = await ensureBoxscoresLoaded(bsS);
-      if (en && en.summary) bsFeatsEntries.push(en);
+      if (en && (en.players || en.summary)) bsFeatsEntries.push(en);
     }
     if (!paData || !paData.players || typeof paData.players !== "object") {
       return `<div class="empty-note">Player awards data (<code>data/history/player_awards.json</code>) is not loaded yet.</div>`;
@@ -5842,7 +5842,7 @@
 
     const allPerfect = [], allNoHit = [], allCycles = [], allMaddux = [];
     bsFeatsEntries.forEach(en => {
-      bsGetFeatsList(en.summary, en.season).forEach(f => {
+      bsGetFeatsList(en, en.season).forEach(f => {
         if (lgFilter && lgFilter !== "ALL" && f.lg && f.lg !== lgFilter) return;
         const row = {
           gid: f.gid ? String(f.gid) : "",
@@ -6133,6 +6133,17 @@
       return null;
     }
     const entry = { season: s, summary: summary || null, players: players || null };
+    if (summary && Array.isArray(summary.rows)) {
+      const schema = Array.isArray(summary.schema) ? summary.schema : [
+        "gid","date","po","af","hf","ar","hr","ah","hh","ae","he","park","pog_pid","pog","aline","hline","wp","lp","sv"
+      ];
+      summary._games = summary.rows.map(row => {
+        if (!Array.isArray(row)) return row;
+        const obj = {};
+        for (let i = 0; i < schema.length; i++) obj[schema[i]] = row[i];
+        return obj;
+      });
+    }
     STATE.boxscoresCache[s] = entry;
     return entry;
   }
@@ -6270,9 +6281,16 @@
     return [];
   }
 
+  function bsGetMergedSource(bsEntryOrSummary, key) {
+    if (!bsEntryOrSummary || typeof bsEntryOrSummary !== "object") return null;
+    if (bsEntryOrSummary.players && bsEntryOrSummary.players[key] !== undefined) return bsEntryOrSummary.players[key];
+    if (bsEntryOrSummary.summary && bsEntryOrSummary.summary[key] !== undefined) return bsEntryOrSummary.summary[key];
+    if (bsEntryOrSummary[key] !== undefined) return bsEntryOrSummary[key];
+    return null;
+  }
+
   function bsGetTeamSummary(summaryData, fid, abbr, name) {
-    if (!summaryData || typeof summaryData !== "object") return null;
-    const teams = summaryData.teams;
+    const teams = bsGetMergedSource(summaryData, "teams");
     if (!teams) return null;
     const fStr = String(fid);
     const abbrU = String(abbr || "").toUpperCase();
@@ -6299,8 +6317,7 @@
   }
 
   function bsGetParkFactors(summaryData) {
-    if (!summaryData || typeof summaryData !== "object") return [];
-    const pf = summaryData.park_factors;
+    const pf = bsGetMergedSource(summaryData, "park_factors");
     if (!pf) return [];
     const norm = (item, keyName) => {
       if (!item || typeof item !== "object") return null;
@@ -6309,11 +6326,11 @@
         fid: item.fid !== undefined ? item.fid : null,
         team: item.team || item.abbr || "",
         games: bsPick(item, ["games", "g", "G"]),
-        R: bsPick(item, ["R", "r", "runs", "pf_r", "PF_R"]),
-        HR: bsPick(item, ["HR", "hr", "pf_hr", "PF_HR"]),
-        B2: bsPick(item, ["2B", "b2", "doubles", "pf_2b", "PF_2B"]),
-        B3: bsPick(item, ["3B", "b3", "triples", "pf_3b", "PF_3B"]),
-        H: bsPick(item, ["H", "h", "hits", "pf_h", "PF_H"]),
+        R: bsPick(item, ["r_pf", "R", "r", "runs", "pf_r", "PF_R"]),
+        HR: bsPick(item, ["hr_pf", "HR", "hr", "pf_hr", "PF_HR"]),
+        B2: bsPick(item, ["b2_pf", "2B", "b2", "doubles", "pf_2b", "PF_2B"]),
+        B3: bsPick(item, ["b3_pf", "3B", "b3", "triples", "pf_3b", "PF_3B"]),
+        H: bsPick(item, ["h_pf", "H", "h", "hits", "pf_h", "PF_H"]),
       };
     };
     if (Array.isArray(pf)) return pf.map(it => norm(it, "")).filter(Boolean);
@@ -6324,8 +6341,8 @@
   }
 
   function bsGetFeatsList(summaryData, seasonNum) {
-    if (!summaryData || typeof summaryData !== "object" || !summaryData.feats) return [];
-    const f = summaryData.feats;
+    const f = bsGetMergedSource(summaryData, "feats");
+    if (!f) return [];
     const out = [];
     const pushItem = (it, defaultType) => {
       if (!it || typeof it !== "object") return;
@@ -6345,13 +6362,14 @@
         player,
         slug: it.slug || slugify(player),
         fid: it.fid !== undefined ? String(it.fid) : null,
-        teamAbbr: it.team_abbr || it.abbr || it.team || "",
-        teamFull: it.team_name || it.team || it.franchise || "",
-        lg: String(it.lg || it.league || "—").toUpperCase(),
-        opponent: it.opponent || it.opp || "—",
+        teamAbbr: it.team_abbr || it.abbr || it.team || (it.fid ? getCanonicalAbbr(it.fid, "") : ""),
+        teamFull: it.team_name || it.team || it.franchise || (it.fid ? getCanonicalTeamName(it.fid, "") : ""),
+        lg: String(it.lg || it.league || (it.fid ? (getFranchise(it.fid).lg || "") : "") || "—").toUpperCase(),
+        opponent: it.opponent || it.opp || (it.opp_fid ? getCanonicalAbbr(it.opp_fid, "") : "—"),
         score: it.score || it.result || "—",
         park: it.park || it.ballpark || "—",
         pc: bsPick(it, ["pc", "PC", "pitches", "pitch_count"]),
+        line: it.line || "",
         level: String(it.level || "ML"),
         verified: true,
       });
@@ -6367,16 +6385,18 @@
   }
 
   function bsGetTeamGames(summaryData, fid, abbr, teamObj) {
+    const sObj = (summaryData && summaryData.summary) ? summaryData.summary : summaryData;
     const src = (teamObj && (teamObj.games || teamObj.recent_games || teamObj.box_scores)) ||
-      (summaryData && (summaryData.games || summaryData.box_scores || summaryData.recent_games)) || null;
+      (sObj && (sObj._games || sObj.games || sObj.box_scores || sObj.recent_games)) || null;
     if (!Array.isArray(src)) return [];
     const fStr = String(fid);
     const abbrU = String(abbr || "").toUpperCase();
     const isTeamLocal = teamObj && (src === teamObj.games || src === teamObj.recent_games || src === teamObj.box_scores);
-    const filtered = isTeamLocal ? src : src.filter(g => {
+    const filtered = isTeamLocal ? src : src.filter(rawG => {
+      const g = Array.isArray(rawG) ? bsNormalizeSummaryGameRow(rawG) : rawG;
       if (!g || typeof g !== "object") return false;
-      const hFid = g.home_fid !== undefined ? String(g.home_fid) : "";
-      const aFid = g.away_fid !== undefined ? String(g.away_fid) : "";
+      const hFid = g.home_fid !== undefined ? String(g.home_fid) : (g.hf !== undefined ? String(g.hf) : "");
+      const aFid = g.away_fid !== undefined ? String(g.away_fid) : (g.af !== undefined ? String(g.af) : "");
       const tFid = g.fid !== undefined ? String(g.fid) : "";
       const hTm = String(g.home || g.home_abbr || "").toUpperCase();
       const aTm = String(g.away || g.away_abbr || "").toUpperCase();
@@ -6388,7 +6408,7 @@
   function bsGetPogLeaders(summaryData, fid, abbr, teamObj) {
     const local = teamObj && (teamObj.pog_leaders || teamObj.pog);
     if (Array.isArray(local) && local.length) return local;
-    const global = summaryData && summaryData.pog_leaders;
+    const global = bsGetMergedSource(summaryData, "pog_leaders");
     if (!Array.isArray(global)) return [];
     const fStr = String(fid);
     const abbrU = String(abbr || "").toUpperCase();
@@ -6427,7 +6447,7 @@
       const stripItems = [
         ["PC", hasVal(bsPick(r, ["pc", "PC"])) ? fmtInt(bsPick(r, ["pc", "PC"])) : "—"],
         ["PC/IP", hasVal(bsPick(r, ["pc_ip", "PC_IP", "pc_per_ip"])) ? fmtDec(bsPick(r, ["pc_ip", "PC_IP", "pc_per_ip"]), 1) : "—"],
-        ["avg GSc", hasVal(bsPick(r, ["gsc", "GSc", "avg_gsc"])) ? fmtDec(bsPick(r, ["gsc", "GSc", "avg_gsc"]), 1) : "—"],
+        ["avg GSc", hasVal(bsPick(r, ["gsc_avg", "avg_gsc", "gsc", "GSc"])) ? fmtDec(bsPick(r, ["gsc_avg", "avg_gsc", "gsc", "GSc"]), 1) : "—"],
         ["QS", hasVal(bsPick(r, ["qs", "QS"])) ? fmtInt(bsPick(r, ["qs", "QS"])) : "—"],
         ["Maddux", hasVal(bsPick(r, ["maddux", "Maddux"])) ? fmtInt(bsPick(r, ["maddux", "Maddux"])) : "—"],
         ["WPA", hasVal(bsPick(r, ["wpa", "WPA"])) ? bsFmtSigned(bsPick(r, ["wpa", "WPA"]), 2) : "—"],
@@ -6476,12 +6496,12 @@
 
       const sitObj = r.situational || r.splits || {};
       const spray = r.spray || {};
-      const bbObj = r.batted_ball || {};
+      const bbObj = r.bb_mix || r.batted_ball || {};
       const sitPairs = [
-        ["2-Out RBI", hasVal(bsPick(r, ["two_out_rbi", "rbi_2out", "2out_rbi"])) ? fmtInt(bsPick(r, ["two_out_rbi", "rbi_2out", "2out_rbi"])) : "—"],
+        ["2-Out RBI", hasVal(bsPick(r, ["rbi_2out", "two_out_rbi", "2out_rbi"])) ? fmtInt(bsPick(r, ["rbi_2out", "two_out_rbi", "2out_rbi"])) : "—"],
         ["RISP", esc(bsFmtSplitLine(r.risp || sitObj.risp))],
-        ["Bases Loaded", esc(bsFmtSplitLine(r.bases_loaded || sitObj.bases_loaded))],
-        ["Hit Streak (Max)", hasVal(bsPick(r, ["max_hit_streak", "hit_streak", "streaks"])) ? esc(String(bsPick(r, ["max_hit_streak", "hit_streak", "streaks"]))) : "—"],
+        ["Bases Loaded", esc(bsFmtSplitLine(r.loaded || r.bases_loaded || sitObj.bases_loaded))],
+        ["Hit Streak (Max)", hasVal(bsPick(r, ["hit_streak_max", "max_hit_streak", "hit_streak", "streaks"])) ? esc(String(bsPick(r, ["hit_streak_max", "max_hit_streak", "hit_streak", "streaks"]))) : "—"],
       ];
       const sprayPairs = [
         ["Spray LF / CF / RF", (hasVal(spray.lf || r.lf_pct) || hasVal(spray.cf || r.cf_pct) || hasVal(spray.rf || r.rf_pct)) ? `${bsFmtPct(spray.lf !== undefined ? spray.lf : r.lf_pct, 0)} / ${bsFmtPct(spray.cf !== undefined ? spray.cf : r.cf_pct, 0)} / ${bsFmtPct(spray.rf !== undefined ? spray.rf : r.rf_pct, 0)}` : "—"],
@@ -6505,7 +6525,7 @@
       const f = latest.fld;
       const byPos = Array.isArray(f.by_position) ? f.by_position : (f.positions && typeof f.positions === "object" ? Object.entries(f.positions).map(([pos, val]) => Object.assign({ pos }, val)) : [f]);
       const trs = byPos.map(row => {
-        const net = bsPick(row, ["fld_net", "plus_minus", "net", "drs"]);
+        const net = bsPick(row, ["net_pm", "fld_net", "plus_minus", "net", "drs"]);
         const csPct = bsPick(row, ["cs_pct", "CS%"]);
         const pb = bsPick(row, ["pb", "PB"]);
         return `<tr>
@@ -6529,17 +6549,17 @@
   }
 
   function renderTeamBoxscoreSections(bsEntry, fid, s, abbr) {
-    if (!bsEntry || !bsEntry.summary) return { headerExtra: "", bodyHtml: "", teamObj: null };
-    const tm = bsGetTeamSummary(bsEntry.summary, fid, abbr, "");
+    if (!bsEntry || (!bsEntry.summary && !bsEntry.players)) return { headerExtra: "", bodyHtml: "", teamObj: null };
+    const tm = bsGetTeamSummary(bsEntry, fid, abbr, "");
     const headerLines = [];
     let bodyHtml = "";
 
     if (tm) {
-      const haHome = bsFmtSplitWL(tm.home || (tm.splits && tm.splits.home));
-      const haAway = bsFmtSplitWL(tm.away || (tm.splits && tm.splits.away));
-      const oneRun = bsFmtSplitWL(tm.one_run || tm["1_run"] || (tm.splits && tm.splits.one_run));
-      const extraInn = bsFmtSplitWL(tm.extra_inn || tm.extras || (tm.splits && tm.splits.extra_inn));
-      const streak = tm.longest_streak || (tm.max_win_streak || tm.max_loss_streak ? `W${tm.max_win_streak || 0} / L${tm.max_loss_streak || 0}` : "");
+      const haHome = (tm.home_w !== undefined && tm.home_l !== undefined) ? `${tm.home_w}-${tm.home_l}` : bsFmtSplitWL(tm.home || (tm.splits && tm.splits.home));
+      const haAway = (tm.away_w !== undefined && tm.away_l !== undefined) ? `${tm.away_w}-${tm.away_l}` : bsFmtSplitWL(tm.away || (tm.splits && tm.splits.away));
+      const oneRun = (tm.one_run_w !== undefined && tm.one_run_l !== undefined) ? `${tm.one_run_w}-${tm.one_run_l}` : bsFmtSplitWL(tm.one_run || tm["1_run"] || (tm.splits && tm.splits.one_run));
+      const extraInn = (tm.extra_w !== undefined && tm.extra_l !== undefined) ? `${tm.extra_w}-${tm.extra_l}` : bsFmtSplitWL(tm.extra_inn || tm.extras || (tm.splits && tm.splits.extra_inn));
+      const streak = tm.longest_streak || ((tm.w_streak_max || tm.l_streak_max) ? `W${tm.w_streak_max || 0} / L${tm.l_streak_max || 0}` : ((tm.max_win_streak || tm.max_loss_streak) ? `W${tm.max_win_streak || 0} / L${tm.max_loss_streak || 0}` : ""));
       const parts = [];
       if (haHome !== "—" || haAway !== "—") parts.push(`<strong>Home:</strong> ${esc(haHome)} &nbsp;|&nbsp; <strong>Away:</strong> ${esc(haAway)}`);
       if (oneRun !== "—") parts.push(`<strong>1-Run:</strong> ${esc(oneRun)}`);
@@ -6550,9 +6570,9 @@
       const stripItems = [];
       if (hasVal(tm.pc || tm.PC)) stripItems.push(["Team PC", fmtInt(tm.pc || tm.PC)]);
       if (hasVal(tm.qs || tm.QS)) stripItems.push(["QS", fmtInt(tm.qs || tm.QS)]);
-      if (hasVal(tm.avg_gsc || tm.GSc)) stripItems.push(["avg GSc", fmtDec(tm.avg_gsc || tm.GSc, 1)]);
+      if (hasVal(tm.gsc_avg || tm.avg_gsc || tm.GSc)) stripItems.push(["avg GSc", fmtDec(tm.gsc_avg || tm.avg_gsc || tm.GSc, 1)]);
       if (hasVal(tm.fld_net)) stripItems.push(["fld_net +/-", bsFmtSigned(tm.fld_net, 1)]);
-      const pog = bsGetPogLeaders(bsEntry.summary, fid, abbr, tm);
+      const pog = bsGetPogLeaders(bsEntry, fid, abbr, tm);
       if (pog.length) {
         const pogTxt = pog.slice(0, 3).map(p => `<a href="#/players/${esc(p.slug || slugify(p.player || p.name))}">${esc(p.player || p.name)}</a> (${fmtInt(p.pog || p.count || 0)})`).join(", ");
         stripItems.push(["POG Leaders", pogTxt]);
@@ -6563,7 +6583,7 @@
       }
     }
 
-    const games = bsGetTeamGames(bsEntry.summary, fid, abbr, tm);
+    const games = bsGetTeamGames(bsEntry, fid, abbr, tm);
     if (games.length) {
       const trs = games.slice(0, 25).map(rawG => {
         const g = Array.isArray(rawG) ? bsNormalizeSummaryGameRow(rawG) : rawG;
@@ -6620,8 +6640,9 @@
           fldRows.push(Object.assign({ season: s, slug: r.slug || slugify(r.player || r.name || ""), player: r.player || r.name || "—", meta: `S${s}${r.team || r.abbr ? " " + (r.team || r.abbr) : ""}` }, r));
         });
       }
-      if (entry.summary && Array.isArray(entry.summary.pog_leaders)) {
-        entry.summary.pog_leaders.forEach(p => {
+      const pogListRec = bsGetMergedSource(entry, "pog_leaders");
+      if (Array.isArray(pogListRec)) {
+        pogListRec.forEach(p => {
           const rLg = String(p.lg || p.league || "").toUpperCase();
           if (lf && lf !== "ALL" && rLg && rLg !== lf) return;
           if (ff && ff !== "ALL" && p.fid !== undefined && String(p.fid) !== String(ff)) return;
@@ -6645,14 +6666,12 @@
     };
     addCard("PC (Pitching)", pitRows, "pc", fmtInt);
     addCard("QS (Quality Starts)", pitRows, "qs", fmtInt);
-    addCard("avg GSc", pitRows, "avg_gsc", v => fmtDec(v, 1));
-    if (!pitRows.some(r => hasVal(r.avg_gsc))) addCard("avg GSc", pitRows, "gsc", v => fmtDec(v, 1));
+    addCard("avg GSc", pitRows, pitRows.some(r => hasVal(r.gsc_avg)) ? "gsc_avg" : "avg_gsc", v => fmtDec(v, 1));
     addCard("WPA (Pitching)", pitRows, "wpa", v => bsFmtSigned(v, 2));
     addCard("WPA (Batting)", batRows, "wpa", v => bsFmtSigned(v, 2));
     addCard("RE24 (Batting)", batRows, "re24", v => bsFmtSigned(v, 2));
-    addCard("2-Out RBI", batRows, "two_out_rbi", fmtInt);
-    addCard("RISP BA", batRows, "risp_ba", v => fmtRate(v, 3));
-    addCard("Fielding +/-", fldRows, "fld_net", v => bsFmtSigned(v, 1));
+    addCard("2-Out RBI", batRows, batRows.some(r => hasVal(r.rbi_2out)) ? "rbi_2out" : "two_out_rbi", fmtInt);
+    addCard("Fielding +/-", fldRows, fldRows.some(r => hasVal(r.net_pm)) ? "net_pm" : "fld_net", v => bsFmtSigned(v, 1));
     addCard("POG", pogRows, "pog", fmtInt);
 
     if (!cards.length) return "";
@@ -6731,8 +6750,8 @@
         park: raw[11] || "",
         pog_pid: raw[12] !== undefined && raw[12] !== null ? String(raw[12]) : "",
         pog: raw[13] || "",
-        aline: Array.isArray(raw[14]) ? raw[14] : [],
-        hline: Array.isArray(raw[15]) ? raw[15] : [],
+        aline: Array.isArray(raw[14]) ? raw[14] : (typeof raw[14] === "string" ? raw[14].split("") : []),
+        hline: Array.isArray(raw[15]) ? raw[15] : (typeof raw[15] === "string" ? raw[15].split("") : []),
         wp: raw[16] || "",
         lp: raw[17] || "",
         sv: raw[18] || "",
@@ -6756,8 +6775,8 @@
         park: raw.park || raw.ballpark || raw.stadium || "",
         pog_pid: raw.pog_pid !== undefined ? String(raw.pog_pid) : "",
         pog: raw.pog || raw.player_of_game || "",
-        aline: Array.isArray(raw.aline) ? raw.aline : (Array.isArray(raw.away_line) ? raw.away_line : []),
-        hline: Array.isArray(raw.hline) ? raw.hline : (Array.isArray(raw.home_line) ? raw.home_line : []),
+        aline: Array.isArray(raw.aline) ? raw.aline : (typeof raw.aline === "string" ? raw.aline.split("") : (Array.isArray(raw.away_line) ? raw.away_line : [])),
+        hline: Array.isArray(raw.hline) ? raw.hline : (typeof raw.hline === "string" ? raw.hline.split("") : (Array.isArray(raw.home_line) ? raw.home_line : [])),
         wp: raw.wp || raw.winning_pitcher || "",
         lp: raw.lp || raw.losing_pitcher || "",
         sv: raw.sv || raw.save_pitcher || "",
@@ -6769,7 +6788,7 @@
   function bsFindSummaryGameRow(summaryData, gid) {
     if (!summaryData || typeof summaryData !== "object") return null;
     const gStr = String(gid);
-    const list = summaryData.games || summaryData.box_scores || summaryData.recent_games;
+    const list = summaryData._games || summaryData.games || summaryData.box_scores || summaryData.recent_games;
     if (Array.isArray(list)) {
       for (const item of list) {
         const norm = bsNormalizeSummaryGameRow(item);
@@ -7058,7 +7077,7 @@
 
     const pidMap = bsBuildPidMap(bsEntry);
     const rawList = [];
-    const srcGames = bsEntry.summary.games || bsEntry.summary.box_scores || bsEntry.summary.recent_games;
+    const srcGames = bsEntry.summary._games || bsEntry.summary.games || bsEntry.summary.box_scores || bsEntry.summary.recent_games;
     if (Array.isArray(srcGames)) {
       srcGames.forEach(g => { const n = bsNormalizeSummaryGameRow(g); if (n && n.gid) rawList.push(n); });
     } else if (srcGames && typeof srcGames === "object") {
@@ -7240,12 +7259,40 @@
 
     let tablesHtml = "";
     if (fullGame) {
-      const aBat = fullGame.ab || fullGame.away_batting || (fullGame.away && fullGame.away.batting) || (fullGame.b && (fullGame.b.away || fullGame.b[0]));
-      const hBat = fullGame.hb || fullGame.home_batting || (fullGame.home && fullGame.home.batting) || (fullGame.b && (fullGame.b.home || fullGame.b[1]));
-      const aPit = fullGame.ap || fullGame.away_pitching || (fullGame.away && fullGame.away.pitching) || (fullGame.p && (fullGame.p.away || fullGame.p[0]));
-      const hPit = fullGame.hp || fullGame.home_pitching || (fullGame.home && fullGame.home.pitching) || (fullGame.p && (fullGame.p.home || fullGame.p[1]));
-      const aFld = fullGame.afld || fullGame.away_fielding || (fullGame.away && fullGame.away.fielding) || (fullGame.f && (fullGame.f.away || fullGame.f[0]));
-      const hFld = fullGame.hfld || fullGame.home_fielding || (fullGame.home && fullGame.home.fielding) || (fullGame.f && (fullGame.f.home || fullGame.f[1]));
+      const unpackCompact = (arr, kind) => {
+        const away = [], home = [];
+        if (!Array.isArray(arr)) return { away, home };
+        arr.forEach(item => {
+          if (!Array.isArray(item)) return;
+          const side = item[0];
+          let obj = null;
+          if (kind === "b") {
+            obj = { pid: item[1], name: item[2], pos: item[3], ab: item[4], r: item[5], h: item[6], rbi: item[7], bb: item[8], so: item[9], b2: item[10], b3: item[11], hr: item[12], sb: item[13], cs: item[14] };
+          } else if (kind === "p") {
+            obj = { pid: item[1], name: item[2], dec: item[3], ip: item[4], h: item[5], r: item[6], er: item[7], bb: item[8], so: item[9], hr: item[10], pc: item[11], gb: item[12], fb: item[13], gsc: item[14] };
+          } else if (kind === "f") {
+            obj = { pid: item[1], name: item[2], pos: item[3], po: item[4], a: item[5], e: item[6], dp: item[7], sb: item[8], cs: item[9], pb: item[10] };
+          }
+          if (obj) {
+            if (side === "a") away.push(obj);
+            else if (side === "h") home.push(obj);
+          }
+        });
+        return { away, home };
+      };
+      const isCompactB = Array.isArray(fullGame.b) && fullGame.b.length && Array.isArray(fullGame.b[0]);
+      const isCompactP = Array.isArray(fullGame.p) && fullGame.p.length && Array.isArray(fullGame.p[0]);
+      const isCompactF = Array.isArray(fullGame.f) && fullGame.f.length && Array.isArray(fullGame.f[0]);
+      const cb = isCompactB ? unpackCompact(fullGame.b, "b") : null;
+      const cp = isCompactP ? unpackCompact(fullGame.p, "p") : null;
+      const cf = isCompactF ? unpackCompact(fullGame.f, "f") : null;
+
+      const aBat = cb ? cb.away : (fullGame.ab || fullGame.away_batting || (fullGame.away && fullGame.away.batting) || (fullGame.b && (fullGame.b.away || fullGame.b[0])));
+      const hBat = cb ? cb.home : (fullGame.hb || fullGame.home_batting || (fullGame.home && fullGame.home.batting) || (fullGame.b && (fullGame.b.home || fullGame.b[1])));
+      const aPit = cp ? cp.away : (fullGame.ap || fullGame.away_pitching || (fullGame.away && fullGame.away.pitching) || (fullGame.p && (fullGame.p.away || fullGame.p[0])));
+      const hPit = cp ? cp.home : (fullGame.hp || fullGame.home_pitching || (fullGame.home && fullGame.home.pitching) || (fullGame.p && (fullGame.p.home || fullGame.p[1])));
+      const aFld = cf ? cf.away : (fullGame.afld || fullGame.away_fielding || (fullGame.away && fullGame.away.fielding) || (fullGame.f && (fullGame.f.away || fullGame.f[0])));
+      const hFld = cf ? cf.home : (fullGame.hfld || fullGame.home_fielding || (fullGame.home && fullGame.home.fielding) || (fullGame.f && (fullGame.f.home || fullGame.f[1])));
 
       tablesHtml += renderBoxBattingTable(awayTm.name, aBat, pidMap, fullGame.away_meta);
       tablesHtml += renderBoxBattingTable(homeTm.name, hBat, pidMap, fullGame.home_meta);
@@ -8377,7 +8424,7 @@
       setActiveNav("awards");
       html = await renderAwards();
     } else if (routeKey === "boxes") {
-      setActiveNav("seasons");
+      setActiveNav("boxes");
       if (parts.length === 1) html = await renderBoxScoresIndex(null);
       else if (parts.length === 2 && /^\d+$/.test(parts[1]) && Number(parts[1]) < 1000) html = await renderBoxScoresIndex(Number(parts[1]));
       else if (parts.length >= 3) html = await renderBoxScore(parts[2], parts[1]);
