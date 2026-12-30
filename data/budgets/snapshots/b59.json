@@ -1,0 +1,549 @@
+{
+  "meta": {
+    "world": "Satchel Paige",
+    "season": 59,
+    "source": "https://www.whatifsports.com/hbd/Pages/World/BudgetAnalysis.aspx",
+    "schema_version": "1.0",
+    "snapshot_date": "2026-12-30",
+    "updated_at": "2026-12-30T06:28:47+00:00",
+    "team_count": 32
+  },
+  "teams": {
+    "4792": {
+      "season": 59,
+      "fid": "4792",
+      "team_code": "MTG",
+      "team_name": "Montgomery Crackers",
+      "team_raw": "Little Rock Cafe",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "gnocc",
+        "player_payroll": 135,
+        "prospect_payroll": 8,
+        "coaches_payroll": 10,
+        "coaches_payroll_final": 9
+      }
+    },
+    "4780": {
+      "season": 59,
+      "fid": "4780",
+      "team_code": "SJU",
+      "team_name": "San Juan Cangrejeros",
+      "team_raw": "San Juan Cangrejeros",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "Knudervalve",
+        "player_payroll": 131,
+        "prospect_payroll": 6,
+        "coaches_payroll": 10
+      }
+    },
+    "4797": {
+      "season": 59,
+      "fid": "4797",
+      "team_code": "PIT",
+      "team_name": "Pittsburgh Bridges",
+      "team_raw": "Scranton Donkeys",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "yggdrasil",
+        "player_payroll": 129,
+        "prospect_payroll": 6,
+        "coaches_payroll": 15
+      }
+    },
+    "4782": {
+      "season": 59,
+      "fid": "4782",
+      "team_code": "TOK",
+      "team_name": "Tokyo Yakuza",
+      "team_raw": "Boise Blue Hawks",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "irishboy8",
+        "player_payroll": 123,
+        "prospect_payroll": 6,
+        "coaches_payroll": 12
+      }
+    },
+    "4770": {
+      "season": 59,
+      "fid": "4770",
+      "team_code": "SYR",
+      "team_name": "Syracuse Salt",
+      "team_raw": "Syracuse Salt",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "emorust",
+        "player_payroll": 120,
+        "player_payroll_final": 121,
+        "prospect_payroll": 12,
+        "coaches_payroll": 12,
+        "coaches_payroll_final": 10
+      }
+    },
+    "4789": {
+      "season": 59,
+      "fid": "4789",
+      "team_code": "AUG",
+      "team_name": "Augusta A’s",
+      "team_raw": "Montreal Makeovers",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "DCarden34",
+        "player_payroll": 118,
+        "prospect_payroll": 12,
+        "coaches_payroll": 10
+      }
+    },
+    "4784": {
+      "season": 59,
+      "fid": "4784",
+      "team_code": "TUC",
+      "team_name": "Tucson Saguaros",
+      "team_raw": "Colorado Mountaineers",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "stone7365",
+        "player_payroll": 111,
+        "prospect_payroll": 10,
+        "prospect_payroll_final": 6,
+        "coaches_payroll": 16,
+        "coaches_payroll_final": 15
+      }
+    },
+    "4773": {
+      "season": 59,
+      "fid": "4773",
+      "team_code": "HRT",
+      "team_name": "Hartford Heartland",
+      "team_raw": "Toledo Trash Pandas",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "eric1214",
+        "player_payroll": 115,
+        "player_payroll_final": 110,
+        "prospect_payroll": 10,
+        "prospect_payroll_final": 13,
+        "coaches_payroll": 12,
+        "coaches_payroll_final": 10
+      }
+    },
+    "4788": {
+      "season": 59,
+      "fid": "4788",
+      "team_code": "DET",
+      "team_name": "Detroit Ghetto",
+      "team_raw": "Detroit Lazy Susans",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "aflax19",
+        "player_payroll": 98,
+        "prospect_payroll": 6,
+        "coaches_payroll": 13,
+        "coaches_payroll_final": 12
+      }
+    },
+    "4794": {
+      "season": 59,
+      "fid": "4794",
+      "team_code": "PHI",
+      "team_name": "Philadelphia Stars",
+      "team_raw": "Philadelphia Stars",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "ewells54",
+        "player_payroll": 96,
+        "player_payroll_final": 98,
+        "prospect_payroll": 20,
+        "coaches_payroll": 10,
+        "coaches_payroll_final": 5
+      }
+    },
+    "4776": {
+      "season": 59,
+      "fid": "4776",
+      "team_code": "LR",
+      "team_name": "Little Rock Paper Scissors",
+      "team_raw": "St. Louis Blues",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "patrickkm",
+        "player_payroll": 97,
+        "prospect_payroll": 14,
+        "prospect_payroll_final": 12,
+        "coaches_payroll": 10
+      }
+    },
+    "4778": {
+      "season": 59,
+      "fid": "4778",
+      "team_code": "KC",
+      "team_name": "Kansas City Kings",
+      "team_raw": "Kansas City Kings",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "bigal888",
+        "player_payroll": 96,
+        "prospect_payroll": 15,
+        "coaches_payroll": 8,
+        "coaches_payroll_final": 5,
+        "coll_scout": 10,
+        "high_school_scouting": 10,
+        "int_l_scout": 12,
+        "advanced_scouting": 0,
+        "training": 17,
+        "medical": 17
+      }
+    },
+    "4783": {
+      "season": 59,
+      "fid": "4783",
+      "team_code": "SCZ",
+      "team_name": "Santa Cruz Sand Gnats",
+      "team_raw": "Santa Cruz Sand Gnats",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "nycguy11",
+        "player_payroll": 94,
+        "prospect_payroll": 15,
+        "coaches_payroll": 10,
+        "coaches_payroll_final": 9
+      }
+    },
+    "4798": {
+      "season": 59,
+      "fid": "4798",
+      "team_code": "SAC",
+      "team_name": "Sacramento Bees",
+      "team_raw": "San Francisco Giants",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "dreed115",
+        "player_payroll": 91,
+        "player_payroll_final": 94,
+        "prospect_payroll": 13,
+        "prospect_payroll_final": 10,
+        "coaches_payroll": 13,
+        "coaches_payroll_final": 8
+      }
+    },
+    "4790": {
+      "season": 59,
+      "fid": "4790",
+      "team_code": "MEX",
+      "team_name": "Mexico City Migrant Caravan",
+      "team_raw": "Mexico City Migrant Caravan",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "Torsten120",
+        "player_payroll": 91,
+        "prospect_payroll": 15,
+        "coaches_payroll": 11
+      }
+    },
+    "4774": {
+      "season": 59,
+      "fid": "4774",
+      "team_code": "AUS",
+      "team_name": "Austin 00's",
+      "team_raw": "Austin Nola Experience",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "mikeg740",
+        "player_payroll": 89,
+        "prospect_payroll": 20,
+        "prospect_payroll_final": 17,
+        "coaches_payroll": 13
+      }
+    },
+    "4785": {
+      "season": 59,
+      "fid": "4785",
+      "team_code": "TAC",
+      "team_name": "Tacoma Triceratops",
+      "team_raw": "San Jose Athletics",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "davewillie",
+        "player_payroll": 93,
+        "player_payroll_final": 89,
+        "prospect_payroll": 10,
+        "coaches_payroll": 12,
+        "coaches_payroll_final": 14
+      }
+    },
+    "4786": {
+      "season": 59,
+      "fid": "4786",
+      "team_code": "IOW",
+      "team_name": "Iowa City Derecho",
+      "team_raw": "Chicago Engineers",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "dave456",
+        "player_payroll": 85,
+        "player_payroll_final": 87,
+        "prospect_payroll": 16,
+        "prospect_payroll_final": 12,
+        "coaches_payroll": 12,
+        "coaches_payroll_final": 10
+      }
+    },
+    "4793": {
+      "season": 59,
+      "fid": "4793",
+      "team_code": "CHS",
+      "team_name": "Charleston Chew",
+      "team_raw": "Houston Squeeze",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "goldglove69",
+        "player_payroll": 95,
+        "player_payroll_final": 87,
+        "prospect_payroll": 20,
+        "prospect_payroll_final": 24,
+        "coaches_payroll": 15,
+        "coaches_payroll_final": 13
+      }
+    },
+    "4795": {
+      "season": 59,
+      "fid": "4795",
+      "team_code": "RIC",
+      "team_name": "Richmond Raccoons",
+      "team_raw": "Dover Thunder Droids",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "xatomsmasher",
+        "player_payroll": 87,
+        "prospect_payroll": 12,
+        "coaches_payroll": 12
+      }
+    },
+    "4787": {
+      "season": 59,
+      "fid": "4787",
+      "team_code": "BUF",
+      "team_name": "Buffalo Wings",
+      "team_raw": "Buffalo Brewmasters",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "svick39",
+        "player_payroll": 82,
+        "prospect_payroll": 11,
+        "prospect_payroll_final": 8,
+        "coaches_payroll": 12,
+        "coaches_payroll_final": 11
+      }
+    },
+    "4771": {
+      "season": 59,
+      "fid": "4771",
+      "team_code": "NY",
+      "team_name": "New York Slice",
+      "team_raw": "Madison Square Garden",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "ShoNuff75",
+        "player_payroll": 102,
+        "player_payroll_final": 75,
+        "prospect_payroll": 20,
+        "prospect_payroll_final": 33,
+        "coaches_payroll": 13
+      }
+    },
+    "4775": {
+      "season": 59,
+      "fid": "4775",
+      "team_code": "SA",
+      "team_name": "San Antonio Banderas",
+      "team_raw": "San Antonio Banderas",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "dlaflamme",
+        "player_payroll": 74,
+        "prospect_payroll": 20,
+        "prospect_payroll_final": 19,
+        "coaches_payroll": 14
+      }
+    },
+    "4781": {
+      "season": 59,
+      "fid": "4781",
+      "team_code": "BAL",
+      "team_name": "Baltimore Revolution",
+      "team_raw": "Baltimore Revolution",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "the_oat",
+        "player_payroll": 82,
+        "player_payroll_final": 74,
+        "prospect_payroll": 20,
+        "prospect_payroll_final": 24,
+        "coaches_payroll": 12,
+        "coaches_payroll_final": 10
+      }
+    },
+    "4791": {
+      "season": 59,
+      "fid": "4791",
+      "team_code": "ATL",
+      "team_name": "Atlanta Soda Poppers",
+      "team_raw": "Atlanta Soda Poppers",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "woodseal",
+        "player_payroll": 74,
+        "prospect_payroll": 17,
+        "prospect_payroll_final": 16,
+        "coaches_payroll": 11
+      }
+    },
+    "4772": {
+      "season": 59,
+      "fid": "4772",
+      "team_code": "MIL",
+      "team_name": "Milwaukee Wallbangers",
+      "team_raw": "Milwaukee Wallbangers",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "njcomet",
+        "player_payroll": 63,
+        "prospect_payroll": 20,
+        "coaches_payroll": 11
+      }
+    },
+    "4796": {
+      "season": 59,
+      "fid": "4796",
+      "team_code": "NOR",
+      "team_name": "Norfolk Tars",
+      "team_raw": "Norfolk Tars",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "cavone",
+        "player_payroll": 65,
+        "player_payroll_final": 63,
+        "prospect_payroll": 18,
+        "prospect_payroll_final": 19,
+        "coaches_payroll": 11,
+        "coaches_payroll_final": 9
+      }
+    },
+    "4800": {
+      "season": 59,
+      "fid": "4800",
+      "team_code": "OMA",
+      "team_name": "Omaha Mutual",
+      "team_raw": "Colorado Springs Nahkoyo",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "gmlear",
+        "player_payroll": 71,
+        "player_payroll_final": 59,
+        "prospect_payroll": 20,
+        "prospect_payroll_final": 26,
+        "coaches_payroll": 14,
+        "coaches_payroll_final": 13
+      }
+    },
+    "4777": {
+      "season": 59,
+      "fid": "4777",
+      "team_code": "TEX",
+      "team_name": "Texas Ft. Worth Rattlers",
+      "team_raw": "Texas Ft. Worth Rattlers",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "lonniemc",
+        "player_payroll": 81,
+        "player_payroll_final": 52,
+        "prospect_payroll": 20,
+        "prospect_payroll_final": 38,
+        "coaches_payroll": 15,
+        "coaches_payroll_final": 7
+      }
+    },
+    "4801": {
+      "season": 59,
+      "fid": "4801",
+      "team_code": "SD",
+      "team_name": "San Diego Wiley Coyotes",
+      "team_raw": "San Diego Wiley Coyotes",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "andyr104",
+        "player_payroll": 62,
+        "player_payroll_final": 45,
+        "prospect_payroll": 20,
+        "prospect_payroll_final": 29,
+        "coaches_payroll": 13,
+        "coaches_payroll_final": 9
+      }
+    },
+    "4799": {
+      "season": 59,
+      "fid": "4799",
+      "team_code": "VAN",
+      "team_name": "Vancouver Tragedy Twins",
+      "team_raw": "Vancouver Tragedy Twins",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "tragedy",
+        "player_payroll": 36,
+        "prospect_payroll": 20,
+        "coaches_payroll": 12
+      }
+    },
+    "4779": {
+      "season": 59,
+      "fid": "4779",
+      "team_code": "FLA",
+      "team_name": "Florida Vice City",
+      "team_raw": "Pawtucket Clam Slammers",
+      "owner": "",
+      "values": {
+        "season": 59,
+        "user": "Bizzart888",
+        "player_payroll": 50,
+        "player_payroll_final": 31,
+        "prospect_payroll": 20,
+        "prospect_payroll_final": 30,
+        "coaches_payroll": 20,
+        "coaches_payroll_final": 18
+      }
+    }
+  }
+}
