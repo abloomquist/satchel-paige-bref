@@ -4455,25 +4455,17 @@
     const pRatings = findPlayerRatings(p);
     const ratingsHtml = buildPlayerRatingsSection(pRatings);
     let bsPlayerHtml = "";
-    const bsIdxPl = await ensureBoxscoresIndexLoaded();
-    const bsPlSeasons = bsIdxPl ? getBoxscoreSeasonsDesc() : [];
-    const bsPlTargets = bsPlSeasons.length ? bsPlSeasons.slice(0, 3) : (sList.includes(68) ? [68] : []);
-    if (bsPlTargets.length) {
-      const bsEntriesPl = [];
-      for (const bsS of bsPlTargets) {
-        const entry = await ensureBoxscoresLoaded(bsS);
-        if (!entry || !entry.players) continue;
-        const pidVal = p.pid || (pRatings && pRatings.pid) || null;
-        const tmForS = (p.bat.find(x => x.season === bsS) || p.pit.find(x => x.season === bsS) || p.fld.find(x => x.season === bsS) || {}).team || "";
-        const batR = bsFindPlayerRecord(entry.players, "batting", p.name, pidVal, slug, tmForS);
-        const pitR = bsFindPlayerRecord(entry.players, "pitching", p.name, pidVal, slug, tmForS);
-        const fldR = bsFindPlayerRecord(entry.players, "fielding", p.name, pidVal, slug, tmForS);
-        if (batR || pitR || fldR) bsEntriesPl.push({ season: bsS, bat: batR, pit: pitR, fld: fldR });
-      }
-      if (bsEntriesPl.length) {
-        bsPlayerHtml = renderPlayerBoxscoreSection(p.name, bsEntriesPl);
-      }
-    }
+    const pidValAll = p.pid || (pRatings && pRatings.pid) || null;
+    bsPlayerHtml = renderPlayerUniversalSplitsSection({
+      name: p.name,
+      slug,
+      pid: pidValAll,
+      bat: p.bat,
+      pit: p.pit,
+      fld: p.fld,
+      getAgeForS,
+      bsPlMap,
+    });
     const pRatingsLatest = pRatings ? (getLatestSeasonRatingsObj(pRatings) || {}) : {};
     const rAge = (pRatings && hasVal(pRatings.age)) ? pRatings.age : (hasVal(pRatingsLatest.age) ? pRatingsLatest.age : bio.age);
     const rBt = (pRatings && pRatings.b_t) ? pRatings.b_t : (pRatingsLatest.b_t || "");
@@ -7003,6 +6995,288 @@
       (p && p.fid !== undefined && String(p.fid) === fStr) ||
       (p && abbrU && String(p.team || p.abbr || "").toUpperCase() === abbrU)
     );
+  }
+
+  function renderPlayerUniversalSplitsSection(opts) {
+    const batRows = (opts.bat || []).slice().sort((a, b) => a.season - b.season);
+    const pitRows = (opts.pit || []).slice().sort((a, b) => a.season - b.season);
+    const fldRows = (opts.fld || []).slice().sort((a, b) => a.season - b.season);
+    const bsPlMap = opts.bsPlMap || {};
+    const getAge = opts.getAgeForS || (() => "");
+
+    const cleanDash = (v) => (v === undefined || v === null || v === "—" ? "" : String(v));
+    const fmtSplit = (v) => cleanDash(bsFmtSplitLine(v));
+    const unavailTr = (r, colspan) => {
+      const age = getAge(r.season);
+      const tmLink = r.fid ? `<a href="#/teams/${r.fid}/${r.season}">${esc(r.team || getFranchise(r.fid).abbr)}</a>` : esc(r.team || "");
+      return `<tr>
+        <td class="center"><a href="#/teams/${r.fid}/${r.season}">S${r.season}</a></td>
+        <td class="center">${hasVal(age) ? age : ""}</td>
+        <td class="center">${tmLink}</td>
+        <td class="left" colspan="${colspan}" style="color:#777;font-style:italic;">Data unavailable</td>
+      </tr>`;
+    };
+    const seasonLeadTds = (r) => {
+      const age = getAge(r.season);
+      const tmLink = r.fid ? `<a href="#/teams/${r.fid}/${r.season}">${esc(r.team || getFranchise(r.fid).abbr)}</a>` : esc(r.team || "");
+      return `<td class="center"><a href="#/teams/${r.fid}/${r.season}">S${r.season}</a></td><td class="center">${hasVal(age) ? age : ""}</td><td class="center">${tmLink}</td>`;
+    };
+    const aggBatSplit = (arr) => {
+      let ab = 0, h = 0, hr = 0, rbi = 0;
+      arr.forEach(o => {
+        if (!o || typeof o !== "object") return;
+        ab += num(o.ab, 0); h += num(o.h, 0); hr += num(o.hr, 0); rbi += num(o.rbi, 0);
+      });
+      if (ab <= 0) return "";
+      return `${fmtRate(h / ab, 3)} (${h}-${ab}${hr ? `, ${hr} HR` : ""}${rbi ? `, ${rbi} RBI` : ""})`;
+    };
+    const aggBatSlash = (arr) => {
+      let ab = 0, h = 0, b2 = 0, b3 = 0, hr = 0, bb = 0, hbp = 0, sf = 0;
+      arr.forEach(o => {
+        if (!o || typeof o !== "object") return;
+        ab += num(o.ab, 0); h += num(o.h, 0); b2 += num(o.b2, 0); b3 += num(o.b3, 0);
+        hr += num(o.hr, 0); bb += num(o.bb, 0); hbp += num(o.hbp, 0); sf += num(o.sf, 0);
+      });
+      if (ab <= 0) return "";
+      const tb = h + b2 + 2 * b3 + 3 * hr;
+      const ba = h / ab;
+      const obpDen = ab + bb + hbp + sf;
+      const obp = obpDen > 0 ? (h + bb + hbp) / obpDen : ba;
+      const slg = tb / ab;
+      return `${fmtRate(ba, 3)}/${fmtRate(obp, 3)}/${fmtRate(slg, 3)} (${fmtRate(obp + slg, 3)})`;
+    };
+    const aggPitObjs = (arr) => {
+      let outs = 0, er = 0, h = 0, bb = 0;
+      arr.forEach(o => {
+        if (!o || typeof o !== "object") return;
+        const oo = hasVal(o.outs) ? num(o.outs, 0) : ipToThirds(null, o.ip);
+        outs += oo; er += num(o.er, 0); h += num(o.h, 0); bb += num(o.bb, 0);
+      });
+      if (outs <= 0) return "";
+      const ip = outs / 3;
+      const era = (er * 9) / ip;
+      const ipStr = thirdsToIpStr(outs);
+      return `${era.toFixed(2)} ERA · ${ipStr} IP`;
+    };
+    const aggRestGroup = (restObj, keys) => {
+      if (!restObj || typeof restObj !== "object") return "";
+      return aggPitObjs(keys.map(k => restObj[k]).filter(Boolean));
+    };
+
+    const parts = [];
+
+    // 1. Situational & Splits (Batting) + 2. Spray & Batted Ball (Batting)
+    if (batRows.length) {
+      const seenS = new Set();
+      const uniqBat = batRows.filter(r => { if (seenS.has(r.season)) return false; seenS.add(r.season); return true; });
+      const sitTrs = [];
+      const sprayTrs = [];
+      const bsBatArr = [];
+      let tot2Out = 0, maxStrk = 0;
+      let sumLf = 0, sumCf = 0, sumRf = 0, sumGb = 0, sumFb = 0, sumLd = 0, sumPu = 0;
+
+      uniqBat.forEach(r => {
+        const bsPl = bsPlMap[r.season];
+        const b = bsPl ? bsFindPlayerRecord(bsPl, "batting", r.player || opts.name, r.pid || opts.pid, opts.slug, r.team) : null;
+        if (!b) {
+          sitTrs.push(unavailTr(r, 9));
+          sprayTrs.push(unavailTr(r, 7));
+          return;
+        }
+        bsBatArr.push(b);
+        const rbi2 = hasVal(b.rbi_2out) ? num(b.rbi_2out, 0) : null;
+        if (rbi2 !== null) tot2Out += rbi2;
+        const strk = hasVal(b.hit_streak_max) ? num(b.hit_streak_max, 0) : null;
+        if (strk !== null && strk > maxStrk) maxStrk = strk;
+        const sp = b.splits || {};
+        sitTrs.push(`<tr>
+          ${seasonLeadTds(r)}
+          <td>${rbi2 !== null ? fmtInt(rbi2) : ""}</td>
+          <td class="left">${esc(fmtSplit(b.risp))}</td>
+          <td class="left">${esc(fmtSplit(b.loaded || b.bases_loaded))}</td>
+          <td class="left">${esc(fmtSplit(b.clutch))}</td>
+          <td>${strk !== null ? fmtInt(strk) : ""}</td>
+          <td class="left">${esc(fmtSplit(b.home || sp.home))}</td>
+          <td class="left">${esc(fmtSplit(b.away || sp.away))}</td>
+          <td class="left">${esc(fmtSplit(b.vs_lhp || sp.vs_lhp))}</td>
+          <td class="left">${esc(fmtSplit(b.vs_rhp || sp.vs_rhp))}</td>
+        </tr>`);
+
+        const spray = b.spray || {};
+        const lf = num(spray.lf, 0) + num(spray.lcf, 0);
+        const cf = num(spray.cf, 0);
+        const rf = num(spray.rcf, 0) + num(spray.rf, 0);
+        const sTot = lf + cf + rf;
+        sumLf += lf; sumCf += cf; sumRf += rf;
+        const bb = b.bb_mix || {};
+        const gb = num(bb.gb, 0), fb = num(bb.fb, 0), ld = num(bb.ld, 0), pu = num(bb.pu, 0);
+        const bbTot = gb + fb + ld + pu;
+        sumGb += gb; sumFb += fb; sumLd += ld; sumPu += pu;
+        sprayTrs.push(`<tr>
+          ${seasonLeadTds(r)}
+          <td>${sTot > 0 ? `${Math.round((lf / sTot) * 100)}%` : ""}</td>
+          <td>${sTot > 0 ? `${Math.round((cf / sTot) * 100)}%` : ""}</td>
+          <td>${sTot > 0 ? `${Math.round((rf / sTot) * 100)}%` : ""}</td>
+          <td>${bbTot > 0 ? `${((gb / bbTot) * 100).toFixed(1)}%` : ""}</td>
+          <td>${bbTot > 0 ? `${((fb / bbTot) * 100).toFixed(1)}%` : ""}</td>
+          <td>${bbTot > 0 ? `${((ld / bbTot) * 100).toFixed(1)}%` : ""}</td>
+          <td>${bbTot > 0 ? `${((pu / bbTot) * 100).toFixed(1)}%` : ""}</td>
+        </tr>`);
+      });
+
+      const nB = bsBatArr.length;
+      const sitFoot = nB ? `<tfoot><tr class="career-row">
+        <td class="center" colspan="3">${nB} Yr${nB === 1 ? "" : "s"}</td>
+        <td>${fmtInt(tot2Out)}</td>
+        <td class="left">${esc(aggBatSplit(bsBatArr.map(b => b.risp)))}</td>
+        <td class="left">${esc(aggBatSplit(bsBatArr.map(b => b.loaded || b.bases_loaded)))}</td>
+        <td class="left">${esc(aggBatSplit(bsBatArr.map(b => b.clutch)))}</td>
+        <td>${maxStrk ? fmtInt(maxStrk) : ""}</td>
+        <td class="left">${esc(aggBatSlash(bsBatArr.map(b => b.home || (b.splits && b.splits.home))))}</td>
+        <td class="left">${esc(aggBatSlash(bsBatArr.map(b => b.away || (b.splits && b.splits.away))))}</td>
+        <td class="left">${esc(aggBatSplit(bsBatArr.map(b => b.vs_lhp || (b.splits && b.splits.vs_lhp))))}</td>
+        <td class="left">${esc(aggBatSplit(bsBatArr.map(b => b.vs_rhp || (b.splits && b.splits.vs_rhp))))}</td>
+      </tr></tfoot>` : "";
+      const stAll = sumLf + sumCf + sumRf;
+      const btAll = sumGb + sumFb + sumLd + sumPu;
+      const sprayFoot = nB ? `<tfoot><tr class="career-row">
+        <td class="center" colspan="3">${nB} Yr${nB === 1 ? "" : "s"}</td>
+        <td>${stAll > 0 ? `${Math.round((sumLf / stAll) * 100)}%` : ""}</td>
+        <td>${stAll > 0 ? `${Math.round((sumCf / stAll) * 100)}%` : ""}</td>
+        <td>${stAll > 0 ? `${Math.round((sumRf / stAll) * 100)}%` : ""}</td>
+        <td>${btAll > 0 ? `${((sumGb / btAll) * 100).toFixed(1)}%` : ""}</td>
+        <td>${btAll > 0 ? `${((sumFb / btAll) * 100).toFixed(1)}%` : ""}</td>
+        <td>${btAll > 0 ? `${((sumLd / btAll) * 100).toFixed(1)}%` : ""}</td>
+        <td>${btAll > 0 ? `${((sumPu / btAll) * 100).toFixed(1)}%` : ""}</td>
+      </tr></tfoot>` : "";
+
+      parts.push(`<h2 class="section-title">Situational &amp; Splits (Batting)</h2>
+        <div class="table-wrap"><table class="stats">
+          <thead><tr><th class="center">Season</th><th class="center">Age</th><th class="center">Tm</th><th>2-Out RBI</th><th class="left">RISP</th><th class="left">Loaded</th><th class="left">Clutch</th><th>Strk</th><th class="left">Home</th><th class="left">Away</th><th class="left">vs LHP</th><th class="left">vs RHP</th></tr></thead>
+          <tbody>${sitTrs.join("")}</tbody>${sitFoot}
+        </table></div>`);
+      parts.push(`<h2 class="section-title">Spray &amp; Batted Ball (Batting)</h2>
+        <div class="table-wrap"><table class="stats">
+          <thead><tr><th class="center">Season</th><th class="center">Age</th><th class="center">Tm</th><th>LF%</th><th>CF%</th><th>RF%</th><th>GB%</th><th>FB%</th><th>LD%</th><th>PU%</th></tr></thead>
+          <tbody>${sprayTrs.join("")}</tbody>${sprayFoot}
+        </table></div>`);
+    }
+
+    // 3. Pitching Splits & Role
+    if (pitRows.length) {
+      const seenS = new Set();
+      const uniqPit = pitRows.filter(r => { if (seenS.has(r.season)) return false; seenS.add(r.season); return true; });
+      const pitTrs = [];
+      const bsPitArr = [];
+      uniqPit.forEach(r => {
+        const bsPl = bsPlMap[r.season];
+        const pt = bsPl ? bsFindPlayerRecord(bsPl, "pitching", r.player || opts.name, r.pid || opts.pid, opts.slug, r.team) : null;
+        if (!pt) {
+          pitTrs.push(unavailTr(r, 8));
+          return;
+        }
+        bsPitArr.push(pt);
+        const sp = pt.splits || {};
+        const ro = pt.rest || {};
+        let topCatcher = "";
+        if (pt.batteries && typeof pt.batteries === "object") {
+          const bats = Object.values(pt.batteries).filter(b => b && b.name && num(b.g, 0) > 0).sort((a, b) => num(b.g, 0) - num(a.g, 0));
+          if (bats.length) {
+            const tb = bats[0];
+            topCatcher = `${esc(tb.name)} (${cleanDash(bsFmtSplitLine(tb))})`;
+          }
+        }
+        pitTrs.push(`<tr>
+          ${seasonLeadTds(r)}
+          <td class="left">${esc(fmtSplit(pt.home || sp.home))}</td>
+          <td class="left">${esc(fmtSplit(pt.away || sp.away))}</td>
+          <td class="left">${esc(fmtSplit(sp.as_sp))}</td>
+          <td class="left">${esc(fmtSplit(sp.as_rp))}</td>
+          <td class="left">${esc(aggRestGroup(ro, ["0", "1"]))}</td>
+          <td class="left">${esc(aggRestGroup(ro, ["2", "3"]))}</td>
+          <td class="left">${esc(aggRestGroup(ro, ["4+"]))}</td>
+          <td class="left">${topCatcher}</td>
+        </tr>`);
+      });
+      const nP = bsPitArr.length;
+      const pitFoot = nP ? `<tfoot><tr class="career-row">
+        <td class="center" colspan="3">${nP} Yr${nP === 1 ? "" : "s"}</td>
+        <td class="left">${esc(aggPitObjs(bsPitArr.map(x => x.home || (x.splits && x.splits.home))))}</td>
+        <td class="left">${esc(aggPitObjs(bsPitArr.map(x => x.away || (x.splits && x.splits.away))))}</td>
+        <td class="left">${esc(aggPitObjs(bsPitArr.map(x => x.splits && x.splits.as_sp)))}</td>
+        <td class="left">${esc(aggPitObjs(bsPitArr.map(x => x.splits && x.splits.as_rp)))}</td>
+        <td class="left">${esc(aggPitObjs(bsPitArr.flatMap(x => x.rest ? [x.rest["0"], x.rest["1"]] : [])))}</td>
+        <td class="left">${esc(aggPitObjs(bsPitArr.flatMap(x => x.rest ? [x.rest["2"], x.rest["3"]] : [])))}</td>
+        <td class="left">${esc(aggPitObjs(bsPitArr.map(x => x.rest && x.rest["4+"])))}</td>
+        <td></td>
+      </tr></tfoot>` : "";
+      parts.push(`<h2 class="section-title">Pitching Splits &amp; Role</h2>
+        <div class="table-wrap"><table class="stats">
+          <thead><tr><th class="center">Season</th><th class="center">Age</th><th class="center">Tm</th><th class="left">Home</th><th class="left">Away</th><th class="left">As SP</th><th class="left">As RP</th><th class="left">0-1d</th><th class="left">2-3d</th><th class="left">4+d</th><th class="left">Top Catcher</th></tr></thead>
+          <tbody>${pitTrs.join("")}</tbody>${pitFoot}
+        </table></div>`);
+    }
+
+    // 4. Fielding Shifts & +/-
+    if (fldRows.length) {
+      const seenS = new Set();
+      const uniqFld = fldRows.filter(r => { if (seenS.has(r.season)) return false; seenS.add(r.season); return true; });
+      const fldTrs = [];
+      let nF = 0, sPlus = 0, sMin = 0, sNet = 0, sDp = 0, sII = 0, sCI = 0, sGL = 0, sOD = 0, sOS = 0, sSba = 0, sCsa = 0, sPb = 0;
+      uniqFld.forEach(r => {
+        const bsPl = bsPlMap[r.season];
+        const fl = bsPl ? bsFindPlayerRecord(bsPl, "fielding", r.player || opts.name, r.pid || opts.pid, opts.slug, r.team) : null;
+        if (!fl) {
+          fldTrs.push(unavailTr(r, 12));
+          return;
+        }
+        nF++;
+        const posKeys = fl.by_pos && typeof fl.by_pos === "object" ? Object.keys(fl.by_pos).join("/") : (r.POS || r.pos || "");
+        const sh = fl.shifts || {};
+        const plus = num(fl.plus, 0), minus = num(fl.minus, 0), net = hasVal(fl.net_pm) ? num(fl.net_pm, 0) : (plus - minus);
+        const dp = num(fl.dp, 0), ii = num(sh.II, 0), ci = num(sh.CI, 0), gl = num(sh.GL, 0), od = num(sh.OD, 0), os = num(sh.OS, 0);
+        const sba = num(fl.sb_a, 0), csa = num(fl.cs_a, 0), pb = num(fl.pb, 0);
+        sPlus += plus; sMin += minus; sNet += net; sDp += dp; sII += ii; sCI += ci; sGL += gl; sOD += od; sOS += os; sSba += sba; sCsa += csa; sPb += pb;
+        const csPct = (sba + csa) > 0 ? `${((csa / (sba + csa)) * 100).toFixed(1)}%` : (hasVal(fl.cs_pct) ? bsFmtPct(fl.cs_pct, 1) : "");
+        fldTrs.push(`<tr>
+          ${seasonLeadTds(r)}
+          <td class="center">${esc(posKeys)}</td>
+          <td>${fmtInt(plus)}</td>
+          <td>${fmtInt(minus)}</td>
+          <td class="bold">${bsFmtSigned(net, 0)}</td>
+          <td>${fmtInt(dp)}</td>
+          <td>${fmtInt(ii)}</td>
+          <td>${fmtInt(ci)}</td>
+          <td>${fmtInt(gl)}</td>
+          <td>${fmtInt(od)}</td>
+          <td>${fmtInt(os)}</td>
+          <td>${csPct}</td>
+          <td>${fmtInt(pb)}</td>
+        </tr>`);
+      });
+      const fldFoot = nF ? `<tfoot><tr class="career-row">
+        <td class="center" colspan="3">${nF} Yr${nF === 1 ? "" : "s"}</td>
+        <td></td>
+        <td>${fmtInt(sPlus)}</td>
+        <td>${fmtInt(sMin)}</td>
+        <td class="bold">${bsFmtSigned(sNet, 0)}</td>
+        <td>${fmtInt(sDp)}</td>
+        <td>${fmtInt(sII)}</td>
+        <td>${fmtInt(sCI)}</td>
+        <td>${fmtInt(sGL)}</td>
+        <td>${fmtInt(sOD)}</td>
+        <td>${fmtInt(sOS)}</td>
+        <td>${(sSba + sCsa) > 0 ? `${((sCsa / (sSba + sCsa)) * 100).toFixed(1)}%` : ""}</td>
+        <td>${fmtInt(sPb)}</td>
+      </tr></tfoot>` : "";
+      parts.push(`<h2 class="section-title">Fielding Shifts &amp; +/-</h2>
+        <div class="table-wrap"><table class="stats">
+          <thead><tr><th class="center">Season</th><th class="center">Age</th><th class="center">Tm</th><th class="center">Pos</th><th>+</th><th>-</th><th>Net</th><th>DP</th><th>II</th><th>CI</th><th>GL</th><th>OD</th><th>OS</th><th>CS%</th><th>PB</th></tr></thead>
+          <tbody>${fldTrs.join("")}</tbody>${fldFoot}
+        </table></div>`);
+    }
+
+    return parts.join("");
   }
 
   function renderPlayerBoxscoreSection(playerName, entries) {
