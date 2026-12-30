@@ -7436,7 +7436,9 @@
       const oppFid = String(isHome ? g.af : g.hf);
       const oppInfo = resolveTm(oppFid, "");
       const won = myR > opR;
-      const innCount = (g.aline && String(g.aline).length > 9) ? String(g.aline).length : ((g.hline && String(g.hline).length > 9) ? String(g.hline).length : 9);
+      const alLen = Array.isArray(g.aline) ? g.aline.length : (typeof g.aline === "string" ? g.aline.replace(/,/g, "").trim().length : 0);
+      const hlLen = Array.isArray(g.hline) ? g.hline.length : (typeof g.hline === "string" ? g.hline.replace(/,/g, "").trim().length : 0);
+      const innCount = Math.max(alLen, hlLen) || 9;
       const isExtra = innCount > 9;
       const diff = Math.abs(myR - opR);
 
@@ -7476,7 +7478,7 @@
         oppAbbr: oppInfo.abbr,
         wl: won ? "W" : "L",
         myR, opR,
-        inn: isExtra ? String(innCount) : "",
+        inn: innCount !== 9 ? String(innCount) : "",
         rec: `${cumW}-${cumL}`,
         winCell, lossCell, saveCell,
         streak: sType.repeat(Math.min(curStreakLen, 12)),
@@ -7622,9 +7624,50 @@
     const seasonPills = availSeasons.length > 1
       ? `<div class="pill-nav" style="margin:0 0 8px;">${availSeasons.map(y => `<a href="#/boxes/${y}" class="pill-btn${y === targetSeason ? " active" : ""}">S${y}</a>`).join("")}</div>`
       : "";
-    const datePills = dateSet.length > 1
-      ? `<div class="bref-date-pills">${dateSet.map(d => `<a href="#/boxes/${targetSeason}?date=${encodeURIComponent(d)}" class="pill-btn${d === activeDate ? " active" : ""}">${esc(d)}</a>`).join("")}</div>`
-      : "";
+    const dateCounts = {};
+    rawList.forEach(g => {
+      const k = dayKey(g.date);
+      if (k) dateCounts[k] = (dateCounts[k] || 0) + 1;
+    });
+    const monthsMap = {};
+    const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    dateSet.forEach(d => {
+      const m = String(d).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+      if (!m) return;
+      const mo = Number(m[1]), dy = Number(m[2]);
+      const yr = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]);
+      const mk = `${yr}-${String(mo).padStart(2, "0")}`;
+      if (!monthsMap[mk]) monthsMap[mk] = { yr, mo, days: {} };
+      monthsMap[mk].days[dy] = { dateStr: d, count: dateCounts[d] || 0 };
+    });
+    const monthKeys = Object.keys(monthsMap).sort();
+    const calHtml = monthKeys.length ? `<div class="bref-cal-wrap">${monthKeys.map(mk => {
+      const info = monthsMap[mk];
+      const firstDow = new Date(info.yr, info.mo - 1, 1).getDay();
+      const daysInMo = new Date(info.yr, info.mo, 0).getDate();
+      let cells = [];
+      for (let i = 0; i < firstDow; i++) cells.push('<td class="cal-empty"></td>');
+      for (let dy = 1; dy <= daysInMo; dy++) {
+        const hit = info.days[dy];
+        if (hit) {
+          const isAct = hit.dateStr === activeDate;
+          cells.push(`<td class="cal-has${isAct ? " cal-active" : ""}"><a href="#/boxes/${targetSeason}?date=${encodeURIComponent(hit.dateStr)}"><span class="cal-day">${dy}</span><span class="cal-cnt">${hit.count}g</span></a></td>`);
+        } else {
+          cells.push(`<td>${dy}</td>`);
+        }
+      }
+      while (cells.length % 7 !== 0) cells.push('<td class="cal-empty"></td>');
+      const weeks = [];
+      for (let i = 0; i < cells.length; i += 7) weeks.push(`<tr>${cells.slice(i, i + 7).join("")}</tr>`);
+      return `<div class="bref-cal-month">
+        <div class="bref-cal-title">${monthNames[info.mo - 1]} ${info.yr}</div>
+        <table class="bref-cal-tbl">
+          <thead><tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr></thead>
+          <tbody>${weeks.join("")}</tbody>
+        </table>
+      </div>`;
+    }).join("")}</div>` : "";
+    const datePills = calHtml;
 
     const cards = games.map(g => {
       const away = resolveTm(g.af, "Away");
