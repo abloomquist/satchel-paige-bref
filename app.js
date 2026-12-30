@@ -5395,30 +5395,46 @@
     if (n === null) return "—";
     if (Math.abs(n) >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
     if (Math.abs(n) >= 1e3) return `$${Math.round(n / 1e3)}K`;
-    return `$${Math.round(n).toLocaleString()}`;
+    return `$${Number.isInteger(n) ? n : n.toFixed(1)}M`;
   }
 
   function fmtBudgetFull(v) {
     const n = parseBudgetNum(v);
     if (n === null) return "—";
+    if (Math.abs(n) < 1000) return `$${Number.isInteger(n) ? n : n.toFixed(1)}M`;
     return `$${Math.round(n).toLocaleString()}`;
   }
 
   function normalizeBudgetRow(raw, fidHint, seasonHint) {
     if (!raw || typeof raw !== "object") return null;
-    const fid = String(hasVal(raw.fid) ? raw.fid : (fidHint !== undefined ? fidHint : ""));
-    const season = Number(hasVal(raw.season) ? raw.season : (seasonHint !== undefined ? seasonHint : 0));
+    const vals = (raw.values && typeof raw.values === "object") ? raw.values : raw;
+    const fid = String(hasVal(raw.fid) ? raw.fid : (hasVal(vals.fid) ? vals.fid : (fidHint !== undefined ? fidHint : "")));
+    const season = Number(hasVal(raw.season) ? raw.season : (hasVal(vals.season) ? vals.season : (seasonHint !== undefined ? seasonHint : 0)));
     if (!fid || !season) return null;
+    const aliases = {
+      college_scouting: ["college_scouting", "coll_scout"],
+      college_scouting_final: ["college_scouting_final", "coll_scout_final"],
+      international_scouting: ["international_scouting", "int_l_scout"],
+      international_scouting_final: ["international_scouting_final", "int_l_scout_final"],
+    };
+    const pick = (key) => {
+      const ks = aliases[key] || [key];
+      for (let i = 0; i < ks.length; i++) {
+        const v = parseBudgetNum(vals[ks[i]] !== undefined ? vals[ks[i]] : raw[ks[i]]);
+        if (v !== null) return v;
+      }
+      return null;
+    };
     const out = { fid, season };
     let sum = 0, hasAny = false;
     BUDGET_CATS.forEach(([k, , fk]) => {
-      const val = parseBudgetNum(raw[k]);
-      const fval = parseBudgetNum(raw[fk]);
+      const val = pick(k);
+      const fval = pick(fk);
       out[k] = val;
       out[fk] = fval;
       if (val !== null) { sum += val; hasAny = true; }
     });
-    const totRaw = parseBudgetNum(raw.total_budget ?? raw.total ?? raw.total_spending);
+    const totRaw = parseBudgetNum(vals.total_budget ?? vals.total ?? raw.total_budget ?? raw.total ?? raw.total_spending);
     out.total_budget = totRaw !== null ? totRaw : (hasAny ? sum : null);
     return out;
   }
