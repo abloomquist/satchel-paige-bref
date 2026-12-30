@@ -1425,14 +1425,62 @@
   }
 
   /* ---------------- Routes ---------------- */
+  function bsBuildMergedSeasonView(sd, bsPlayers) {
+    if (!sd || !bsPlayers || typeof bsPlayers !== "object") {
+      return { teams: (sd && sd.teams) || {}, batting: (sd && sd.batting) || [], pitching: (sd && sd.pitching) || [] };
+    }
+    const mergedTeams = {};
+    const baseTeams = (sd && sd.teams) || {};
+    const bsTeams = (bsPlayers && bsPlayers.teams && typeof bsPlayers.teams === "object") ? bsPlayers.teams : {};
+    const allFids = new Set([...Object.keys(baseTeams), ...Object.keys(bsTeams)]);
+    allFids.forEach(fk => {
+      const bt = baseTeams[fk] || {};
+      const bst = bsTeams[fk];
+      if (!bst) {
+        mergedTeams[fk] = Object.assign({}, bt);
+        return;
+      }
+      const w = hasVal(bst.w) ? num(bst.w) : num(bt.w);
+      const l = hasVal(bst.l) ? num(bst.l) : num(bt.l);
+      const g = hasVal(bst.g) ? num(bst.g) : (w + l);
+      const pct = hasVal(bst.wpct) ? num(bst.wpct) : (g > 0 ? w / g : 0);
+      const r = hasVal(bst.rs) ? num(bst.rs) : bt.r;
+      const ra = hasVal(bst.ra) ? num(bst.ra) : bt.ra;
+      mergedTeams[fk] = Object.assign({}, bt, {
+        fid: bt.fid !== undefined ? bt.fid : fk,
+        abbr: bt.abbr || bst.abbr || "",
+        name: bt.name || bst.name || "",
+        w, l, g, pct, r, ra,
+      });
+    });
+
+    const baseBat = (sd && sd.batting) || [];
+    const basePit = (sd && sd.pitching) || [];
+    const mergedBat = baseBat.map(r => {
+      const bsRec = bsFindPlayerRecord(bsPlayers, "batting", r.player, r.pid, slugify(r.player), r.team);
+      return bsRec ? bsApplyBatOverlay(r, bsGetTeamStint(bsRec, r.fid, r.team)) : r;
+    });
+    const mergedPit = basePit.map(r => {
+      const bsRec = bsFindPlayerRecord(bsPlayers, "pitching", r.player, r.pid, slugify(r.player), r.team);
+      return bsRec ? bsApplyPitOverlay(r, bsGetTeamStint(bsRec, r.fid, r.team)) : r;
+    });
+
+    return { teams: mergedTeams, batting: mergedBat, pitching: mergedPit };
+  }
+
   async function renderHome() {
     const s = STATE.activeSeason;
-    const sd = await ensureSeasonLoaded(s);
+    const [sd, bsEntry] = await Promise.all([
+      ensureSeasonLoaded(s),
+      ensureBoxscoresLoaded(s),
+    ]);
     if (!sd) return `<div class="empty-note">Season ${s} is not loaded yet.</div>`;
 
-    const byDiv = getStandingsByDiv(sd);
-    const lgt = getLeagueTotals(sd.batting || [], sd.pitching || []);
-    const leaders = computeLeaders(sd.batting || [], sd.pitching || [], "ALL");
+    const bsPlayers = bsEntry && bsEntry.players ? bsEntry.players : null;
+    const mv = bsBuildMergedSeasonView(sd, bsPlayers);
+    const byDiv = getStandingsByDiv({ teams: mv.teams });
+    const lgt = (bsPlayers ? bsGetLeagueTotals(bsPlayers) : null) || getLeagueTotals(mv.batting, mv.pitching);
+    const leaders = computeLeaders(mv.batting, mv.pitching, "ALL");
     const franchises = toFranchiseArray(STATE.index && STATE.index.franchises);
 
     const alDivHtml = DIV_ORDER_AL.map(d => renderDivisionCard(d, byDiv[d], s)).join("");
@@ -5348,8 +5396,9 @@
     const fldAll = (sd.fielding || [])
       .filter(r => lf === "ALL" || r.lg === lf)
       .map(r => bsPlayersSd ? bsApplyFldOverlay(r, bsFindPlayerRecord(bsPlayersSd, "fielding", r.player, r.pid, slugify(r.player), r.team)) : r);
-    const lgt = getLeagueTotals(batAll, pitAll);
-    const byDiv = getStandingsByDiv(sd);
+    const mvSd = bsBuildMergedSeasonView(sd, bsPlayersSd);
+    const lgt = (bsPlayersSd ? bsGetLeagueTotals(bsPlayersSd) : null) || getLeagueTotals(batAll, pitAll);
+    const byDiv = getStandingsByDiv({ teams: mvSd.teams });
 
     const tabs = ["standings", "teams", "batting", "pitching", "fielding"];
     const tabLabels = { standings: "Standings", teams: "Team Stats", batting: "Batting", pitching: "Pitching", fielding: "Fielding" };
@@ -6297,6 +6346,21 @@
     }
   }
 
+  function updateLastUpdatedBadge(isoStr) {
+    try {
+      const el = document.getElementById("last-updated-badge");
+      if (!el || !isoStr) return;
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return;
+      const prev = el.dataset && el.dataset.ts ? new Date(el.dataset.ts).getTime() : 0;
+      if (prev && d.getTime() < prev) return;
+      if (el.dataset) el.dataset.ts = d.toISOString();
+      const shortDate = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      el.textContent = `Updated ${shortDate}`;
+      el.title = `Last updated: ${d.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`;
+    } catch (_) {}
+  }
+
   async function ensureBoxscoresIndexLoaded() {
     if (STATE.boxscoresIndexLoaded) return STATE.boxscoresIndex;
     STATE.boxscoresIndexLoaded = true;
@@ -6352,6 +6416,7 @@
       });
     }
     STATE.boxscoresCache[s] = entry;
+    if (players && players.generated_at) updateLastUpdatedBadge(players.generated_at);
     return entry;
   }
 
@@ -9888,6 +9953,7 @@
   /* ---------------- Events ---------------- */
   function bindEvents() {
     window.addEventListener("hashchange", handleRoute);
+    ensureBoxscoresIndexLoaded();
     document.addEventListener("change", (e) => {
       if (e.target && e.target.id === "rec-fid-select") {
         const nextFid = String(e.target.value || "ALL");
