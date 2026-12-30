@@ -1,0 +1,47 @@
+{
+  "world": "Satchel Paige",
+  "updated_at": "2026-12-30T18:39:31+00:00",
+  "summary_schema": [
+    "gid",
+    "date",
+    "po",
+    "af",
+    "hf",
+    "ar",
+    "hr",
+    "ah",
+    "hh",
+    "ae",
+    "he",
+    "park",
+    "pog_pid",
+    "pog",
+    "aline",
+    "hline",
+    "wp",
+    "lp",
+    "sv"
+  ],
+  "seasons": [
+    {
+      "season": 68,
+      "games": 672,
+      "reg_games": 672,
+      "playoff_games": 0,
+      "players_bat": 427,
+      "players_pit": 401,
+      "players_fld": 427,
+      "teams": 32,
+      "parks": 32,
+      "feats": {
+        "maddux": 3
+      },
+      "summary_file": "s68_summary.json",
+      "players_file": "s68_players.json",
+      "games_gz_file": "games/s68_games.json.gz",
+      "summary_bytes": 111558,
+      "players_bytes": 2089593,
+      "games_gz_bytes": 327336
+    }
+  ]
+}
