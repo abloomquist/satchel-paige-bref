@@ -1172,9 +1172,25 @@
     return best;
   }
 
+  function formatPlayoffTokens(h) {
+    if (!h || typeof h !== "object") return "";
+    if (h.playoffs) return String(h.playoffs);
+    if (h.ws === true) return "Won WS";
+    if (h.lcs === true) return "Won LCS (Lost WS)";
+    if (h.dcs === true) return "Won DCS (Lost LCS)";
+    if (h.div === true) return "Won Div";
+    if (h.wc === true) return "Wild Card";
+    return "";
+  }
+
   async function renderFranchise(fid) {
     await ensureAllSeasonsLoaded();
+    const fhAll = await ensureHistoryLoaded("franchises_history");
+    const fhList = (fhAll && Array.isArray(fhAll.franchises)) ? fhAll.franchises : [];
+    const fhRec = fhList.find(x => String(x.fid) === String(fid)) || null;
     const f = getFranchise(fid);
+    const displayDiv = f.div || (fhRec && fhRec.div) || f.lg || (fhRec && fhRec.lg) || "";
+    const displayName = f.name || (fhRec && (fhRec.current_name || fhRec.s67_name)) || String(fid);
     const seasons = getLoadedSeasonsDesc();
     const yrMap = {}; // seasonNum -> unified row
     let totW = 0, totL = 0, totTies = 0;
@@ -1214,7 +1230,7 @@
         linked: true,
         tm: t.name || f.name,
         owner: t.owner || resolveOwnerForSeason(f, s),
-        lg: t.div || t.lg || f.div || f.lg || "",
+        lg: t.div || t.lg || displayDiv || "",
         g, w, l, ties,
         pct: g > 0 ? w / g : 0,
         pyth: pythPct,
@@ -1288,6 +1304,61 @@
       };
     });
 
+    // Merge verified S1-S68 history_by_season from franchises_history.json
+    const hbs = (fhRec && fhRec.history_by_season && typeof fhRec.history_by_season === "object")
+      ? fhRec.history_by_season
+      : null;
+    if (hbs) {
+      Object.keys(hbs).forEach(k => {
+        const h = hbs[k];
+        const s = Number((h && h.season) || k);
+        if (!s || !h) return;
+        const hw = hasVal(h.w) ? num(h.w) : 0;
+        const hl = hasVal(h.l) ? num(h.l) : 0;
+        const hg = hw + hl;
+        const hPo = formatPlayoffTokens(h);
+        const hTm = (h.team_name !== undefined && h.team_name !== null && String(h.team_name).trim() !== "")
+          ? String(h.team_name).trim()
+          : "";
+        if (yrMap[s]) {
+          // Enrich loaded season row without clobbering richer live totals
+          if (!yrMap[s].owner && h.owner) yrMap[s].owner = h.owner;
+          if (!yrMap[s].playoffs && hPo) yrMap[s].playoffs = hPo;
+          if (!yrMap[s].finishDisp && h.final_standing) yrMap[s].finishDisp = `${h.final_standing} of 4`;
+          if (!yrMap[s].lg && displayDiv) yrMap[s].lg = displayDiv;
+          if (yrMap[s].g === 0 && hg > 0) {
+            yrMap[s].w = hw; yrMap[s].l = hl; yrMap[s].g = hg;
+            yrMap[s].pct = hasVal(h.pct) ? num(h.pct) : (hw / hg);
+            totW += hw; totL += hl;
+          }
+          if (!yrMap[s].tm && hTm) yrMap[s].tm = hTm;
+          return;
+        }
+        totW += hw; totL += hl;
+        yrMap[s] = {
+          season: s,
+          linked: false,
+          tm: hTm || "—",
+          owner: h.owner || resolveOwnerForSeason(f, s) || "",
+          lg: h.div || h.lg || displayDiv || "",
+          g: hg, w: hw, l: hl, ties: 0,
+          pct: hasVal(h.pct) ? num(h.pct) : (hg > 0 ? hw / hg : 0),
+          pyth: null,
+          finish: parseInt(String(h.final_standing || "0"), 10) || null,
+          finishDisp: h.final_standing ? (String(h.final_standing).includes("of") ? h.final_standing : `${h.final_standing} of 4`) : "",
+          gb: "",
+          gbNum: null,
+          playoffs: hPo,
+          r: null, ra: null,
+          attendance: null,
+          batAge: null,
+          pAge: null,
+          nBat: null, nPit: null,
+          topPlayer: null,
+        };
+      });
+    }
+
     const tableId = "tbl-hist-" + fid;
     const rows = Object.values(yrMap);
     const st = STATE.sortState[tableId] || { key: "season", dir: "desc" };
@@ -1353,9 +1424,10 @@
       const tmCell = r.linked
         ? `<a href="#/teams/${fid}/${r.season}">${esc(r.tm)}</a>`
         : `${esc(r.tm)}`;
+      const dhMark = r.season >= 67 ? `<sup class="dh-sup" title="Universal DH era (S67+)">*</sup>` : "";
       const lgCell = r.linked
-        ? `<a href="#/seasons/${r.season}">${esc(r.lg)}</a>`
-        : `${esc(r.lg)}`;
+        ? `<a href="#/seasons/${r.season}">${esc(r.lg)}</a>${dhMark}`
+        : `${esc(r.lg)}${dhMark}`;
       const topCell = r.topPlayer
         ? `<a href="#/players/${esc(r.topPlayer.slug)}">${esc(r.topPlayer.name)}</a>${r.topPlayer.stat ? ` (${esc(r.topPlayer.stat)})` : ""}`
         : "";
@@ -1386,7 +1458,7 @@
       </tr>`;
     }).join("");
 
-    const shortName = f.name.split(" ").slice(-1)[0];
+    const shortName = displayName.split(" ").slice(-1)[0];
     const latestLinked = rows.filter(r => r.linked).sort((a, b) => b.season - a.season)[0];
     const totG = totW + totL + totTies;
 
@@ -1427,8 +1499,8 @@
 
         <div class="bref-fr-main">
           <div class="bref-fr-header">
-            <h1 class="page-title">${esc(f.name)} Team History &amp; Encyclopedia</h1>
-            <p class="bref-fr-sub"><strong>Seasons:</strong> ${rows.length} &nbsp;|&nbsp; <strong>Record:</strong> ${totW}-${totL}${totTies ? `-${totTies}` : ""} (${fmtRate(totG > 0 ? totW / totG : 0, 3)}) &nbsp;|&nbsp; <strong>Division:</strong> ${esc(f.div)}${(f.ws_s1_s67 && f.ws_s1_s67.titles) ? ` &nbsp;|&nbsp; <strong>World Series:</strong> ${f.ws_s1_s67.titles} (${(f.ws_s1_s67.title_seasons || []).map(y => "S" + y).join(", ")})` : ""}</p>
+            <h1 class="page-title">${esc(displayName)} Team History &amp; Encyclopedia</h1>
+            <p class="bref-fr-sub"><strong>Seasons:</strong> ${rows.length} &nbsp;|&nbsp; <strong>Record:</strong> ${totW}-${totL}${totTies ? `-${totTies}` : ""} (${fmtRate(totG > 0 ? totW / totG : 0, 3)})${displayDiv ? ` &nbsp;|&nbsp; <strong>Division:</strong> ${esc(displayDiv)}` : ""}${(f.ws_s1_s67 && f.ws_s1_s67.titles) ? ` &nbsp;|&nbsp; <strong>World Series:</strong> ${f.ws_s1_s67.titles} (${(f.ws_s1_s67.title_seasons || []).map(y => "S" + y).join(", ")})` : ""}</p>
           </div>
           <div class="bref-hist-wrap">
             <table class="bref-hist-table" id="${esc(tableId)}">
@@ -1437,6 +1509,7 @@
               <tfoot><tr>${footerCells}</tr></tfoot>
             </table>
           </div>
+          <p class="dh-legend"><sup class="dh-sup">*</sup> Universal DH (S67+) &mdash; AL/NL leagues unchanged across all seasons (S1&ndash;S66: AL DH, NL no DH &middot; S67+: Universal DH). Unverified historic team names shown as &mdash;.</p>
           ${(() => {
             const bp = f.ballpark_s67;
             if (!bp || !bp.dimensions) return "";
@@ -2232,7 +2305,7 @@
       return {
         season: s,
         teams: Object.keys(sd.teams || {}).length,
-        dh: sd.dh_mode === "universal" ? "MLB" : "AL / NL",
+        dh: sd.dh_mode === "universal" ? "AL / NL*" : "AL / NL",
         ba: lgt.ba, obp: lgt.obp, slg: lgt.slg, ops: lgt.ops,
         hr: lgt.hr, era: lgt.era, whip: lgt.whip,
       };
@@ -2251,7 +2324,8 @@
     ];
     return `
       <h1 class="page-title">Satchel Paige Seasons</h1>
-      <p style="margin:0 0 10px;color:#555;font-size:12px;">Click any year to view division standings, league averages, and full player statistics.</p>
+      <p style="margin:0 0 6px;color:#555;font-size:12px;">Click any year to view division standings, league averages, and full player statistics.</p>
+      <p class="dh-legend"><sup class="dh-sup">*</sup> Universal DH (S67+) &mdash; S1&ndash;S66: AL DH, NL no DH &middot; S67+: Universal DH.</p>
       ${buildSortableTable("tbl-seasons", cols, rows)}
       ${await renderAlmanacSection()}
     `;
@@ -2273,7 +2347,7 @@
       const mk = (o, showTm) => o && o.player ? { name: o.player, slug: slugify(o.player), team: showTm ? (o.team || "") : "" } : null;
       return {
         season: r.season,
-        dh_era: String(r.dh_era || "").includes("Universal") ? "Universal DH" : "Split AL/NL",
+        dh_era: String(r.dh_era || "").includes("Universal") ? "AL/NL · Universal DH" : "AL/NL · Split DH",
         champ: ch.name || "—", champ_fid: ch.fid,
         ru: ru.name || "—", ru_fid: ru.fid,
         mvpAl: mk(aw.mvp && aw.mvp.AL, true),

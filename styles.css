@@ -946,3 +946,19 @@ table.bref-hist-table td.blank-cell {
   font-size: 10px;
   white-space: nowrap;
 }
+
+/* Subtle DH-rule era notation (Baseball-Reference footnote style) */
+.dh-sup {
+  color: var(--bref-maroon, #800000);
+  font-size: 9px;
+  font-weight: 700;
+  margin-left: 2px;
+  vertical-align: super;
+  cursor: help;
+}
+.dh-legend {
+  margin: 6px 0 10px;
+  font-size: 11px;
+  color: #555;
+  line-height: 1.4;
+}
