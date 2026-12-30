@@ -464,6 +464,133 @@
     }
   }
 
+  async function loadPlayerProfileForPage(pObj, slug) {
+    if (!STATE.history) STATE.history = {};
+    // 1. Already loaded full/embedded single-file player_profiles.json
+    if (STATE.history.player_profiles) {
+      return lookupPlayerProfile(STATE.history.player_profiles, pObj, slug);
+    }
+    if (window.__BREF_EMBEDDED__ && window.__BREF_EMBEDDED__.history && window.__BREF_EMBEDDED__.history.player_profiles) {
+      STATE.history.player_profiles = window.__BREF_EMBEDDED__.history.player_profiles;
+      return lookupPlayerProfile(STATE.history.player_profiles, pObj, slug);
+    }
+    // 2. Try sharded player_profiles/index.json (lazy-loads only 1 tiny shard per player)
+    if (STATE.history._profileIndex === undefined) {
+      try {
+        const resp = await fetch("data/history/player_profiles/index.json");
+        STATE.history._profileIndex = resp.ok ? await resp.json() : false;
+      } catch (_) {
+        STATE.history._profileIndex = false;
+      }
+    }
+    const pIdx = STATE.history._profileIndex;
+    if (pIdx && pIdx.sharded && pIdx.key_map) {
+      const candidates = [];
+      if (pObj && pObj.pid) candidates.push(String(pObj.pid));
+      if (slug) candidates.push(String(slug));
+      if (pObj && pObj.name) {
+        candidates.push(slugify(pObj.name));
+        candidates.push(String(pObj.name));
+        candidates.push(String(pObj.name).toLowerCase());
+      }
+      let shardFile = null;
+      for (const k of candidates) {
+        if (pIdx.key_map[k]) {
+          shardFile = pIdx.key_map[k];
+          break;
+        }
+      }
+      if (!shardFile) return null;
+      if (!STATE.history._profileShards) STATE.history._profileShards = {};
+      if (!STATE.history._profileShards[shardFile]) {
+        try {
+          const sResp = await fetch("data/history/player_profiles/" + shardFile);
+          STATE.history._profileShards[shardFile] = sResp.ok ? await sResp.json() : false;
+        } catch (_) {
+          STATE.history._profileShards[shardFile] = false;
+        }
+      }
+      const shardData = STATE.history._profileShards[shardFile];
+      return shardData ? lookupPlayerProfile(shardData, pObj, slug) : null;
+    }
+    // 3. Fallback to single data/history/player_profiles.json (graceful null on 404)
+    if (STATE.history._profileSingleMissing) return null;
+    const ppData = await ensureHistoryLoaded("player_profiles");
+    if (!ppData) {
+      STATE.history._profileSingleMissing = true;
+      return null;
+    }
+    return lookupPlayerProfile(ppData, pObj, slug);
+  }
+
+  function parseProfileCard(prof) {
+    const out = { kv: {}, contractRows: [] };
+    if (!prof || typeof prof !== "object") return out;
+
+    const addKv = (k, v) => {
+      if (!hasVal(k) || !hasVal(v)) return;
+      const key = String(k).trim().replace(/:+$/, "").toLowerCase();
+      const val = String(v).trim();
+      if (!key || !val || val === "—") return;
+      if (!out.kv[key]) out.kv[key] = val;
+    };
+
+    const parseKvRow = (row) => {
+      if (!row || typeof row !== "object") return;
+      const entries = Object.entries(row);
+      // JS sorts integer-like keys ("10", "29") before string keys ("Age:", "Salary:").
+      // Partition into colon-suffixed label pairs and value pairs so order never matters:
+      const labelPairs = entries.filter(([k]) => String(k).trim().endsWith(":"));
+      const valuePairs = entries.filter(([k]) => !String(k).trim().endsWith(":"));
+      if (labelPairs.length && labelPairs.length === valuePairs.length) {
+        // Re-order valuePairs if JS hoisted integer key (e.g. "10" for Pro Years) ahead of "-" or "$..." (Salary)
+        if (labelPairs.length === 2 && labelPairs[0][0].toLowerCase().startsWith("salary")) {
+          const v0 = String(valuePairs[0][0]);
+          const v1 = String(valuePairs[1][0]);
+          if (/^\d+$/.test(v0) && (v1 === "-" || v1.includes("$"))) {
+            valuePairs.reverse();
+          }
+        }
+        for (let i = 0; i < labelPairs.length; i++) {
+          const [lk, lv] = labelPairs[i];
+          const [vk, vv] = valuePairs[i];
+          addKv(lk, vk);
+          addKv(lv, vv);
+        }
+        return;
+      }
+      for (const [k, v] of entries) addKv(k, v);
+    };
+
+    const draft = prof.draft;
+    if (draft && Array.isArray(draft.rows)) {
+      draft.rows.forEach(parseKvRow);
+    }
+
+    const rawContracts = prof.contracts || prof.salaries || prof.salary_history || [];
+    if (Array.isArray(rawContracts)) {
+      rawContracts.forEach(row => {
+        if (!row || typeof row !== "object") return;
+        const hasSeason = hasVal(row.Season) || hasVal(row.season) || hasVal(row.year);
+        const hasAmount = hasVal(row.Amount) || hasVal(row.amount) || hasVal(row.salary) || hasVal(row.Salary);
+        if (hasSeason || (hasAmount && (hasVal(row.Franchise) || hasVal(row.franchise) || hasVal(row.team) || hasVal(row.Team)))) {
+          out.contractRows.push({
+            season: row.Season ?? row.season ?? row.year ?? "",
+            team: row.Franchise ?? row.franchise ?? row.team ?? row.Team ?? "",
+            fid: row.fid ?? null,
+            owner: row.Owner ?? row.owner ?? "",
+            type: row.Type ?? row.type ?? row.status ?? row.notes ?? "",
+            amount: row.Amount ?? row.amount ?? row.salary ?? row.Salary ?? "",
+            date: row.Date ?? row.date ?? "",
+          });
+        } else {
+          parseKvRow(row);
+        }
+      });
+    }
+    return out;
+  }
+
   function fmtEff(v) {
     if (!hasVal(v)) return "—";
     const n = Number(v);
@@ -3054,11 +3181,10 @@
 
   async function renderPlayer(slug) {
     await ensureAllSeasonsLoaded();
-    const ppData = await ensureHistoryLoaded("player_profiles");
     const idx = buildPlayerIndex();
     const p = idx[slug];
     if (!p) return `<div class="empty-note">Player not found across loaded seasons.</div>`;
-    const prof = lookupPlayerProfile(ppData, p, slug);
+    const prof = await loadPlayerProfileForPage(p, slug);
     const bio = (prof && (prof.bio || prof)) || {};
     const draft = (prof && prof.draft) || null;
     const contracts = (prof && (prof.contracts || prof.salaries || prof.salary_history)) || [];
@@ -3662,23 +3788,31 @@
     }
     combinedAwards.sort((a, b) => Number(a.season) - Number(b.season));
 
+    // Parse player_profiles.json card KV rows + contract history rows (handles live capitalized HBD keys)
+    const pCard = parseProfileCard(prof);
+    const kv = pCard.kv || {};
+
     // Salaries / Contract History table
     let contractsHtml = "";
-    if (Array.isArray(contracts) && contracts.length) {
+    if (pCard.contractRows.length) {
       const fmtSal = (v) => {
         if (!hasVal(v)) return "—";
         if (typeof v === "string" && v.includes("$")) return esc(v);
         const n = Number(String(v).replace(/[^0-9.-]/g, ""));
         return !isNaN(n) ? `$${Math.round(n).toLocaleString()}` : esc(v);
       };
-      const cRows = contracts.map(c => {
-        const sLbl = hasVal(c.season || c.year) ? `S${c.season || c.year}` : "—";
-        const tmLbl = c.fid ? `<a href="#/teams/${c.fid}">${esc(c.team || c.franchise || "")}</a>` : esc(c.team || c.franchise || "—");
-        const note = c.notes || c.status || c.type || "—";
-        return `<tr><td class="center"><strong>${esc(sLbl)}</strong></td><td class="left">${tmLbl}</td><td>${fmtSal(c.salary || c.amount)}</td><td class="left">${esc(note)}</td></tr>`;
+      const sortedContracts = pCard.contractRows.slice().sort((a, b) => Number(a.season || 0) - Number(b.season || 0));
+      const cRows = sortedContracts.map(c => {
+        const sLbl = hasVal(c.season) ? `S${c.season}` : "—";
+        const rawTm = String(c.team || "").trim();
+        const tmLbl = c.fid ? `<a href="#/teams/${c.fid}">${esc(getCanonicalAbbr(c.fid, rawTm))}</a>` : esc(rawTm || "—");
+        const ownerLbl = (c.owner && c.owner.toUpperCase() !== "NONE") ? esc(c.owner) : "—";
+        const typeLbl = c.type ? esc(c.type) : "—";
+        const dateLbl = c.date ? esc(c.date) : "—";
+        return `<tr><td class="center"><strong>${esc(sLbl)}</strong></td><td class="left">${tmLbl}</td><td class="left">${ownerLbl}</td><td class="center">${typeLbl}</td><td>${fmtSal(c.amount)}</td><td class="center">${dateLbl}</td></tr>`;
       }).join("");
       contractsHtml = `<h2 class="section-title">Salaries &amp; Contract History</h2>
-        <div class="table-wrap"><table class="stats"><thead><tr><th class="center">Season</th><th class="left">Team</th><th>Salary</th><th class="left">Notes / Status</th></tr></thead><tbody>${cRows}</tbody></table></div>`;
+        <div class="table-wrap"><table class="stats"><thead><tr><th class="center">Season</th><th class="left">Team</th><th class="left">Owner</th><th class="center">Type</th><th>Amount</th><th class="center">Date</th></tr></thead><tbody>${cRows}</tbody></table></div>`;
     }
 
     // Awards & Accomplishments section (supports full PlayerAwards.aspx schema: Franchise | User | Season | Level | League | Award)
@@ -3747,18 +3881,37 @@
     const rWt = (pRatings && pRatings.weight) ? pRatings.weight : ((pRatingsLatest.ratings && pRatingsLatest.ratings.WT) || bio.weight);
     const rBorn = (pRatings && (pRatings.born || pRatings.birthplace)) ? (pRatings.born || pRatings.birthplace) : bio.born;
     const rPitches = (pRatings && pRatings.pitches) ? (Array.isArray(pRatings.pitches) ? pRatings.pitches.join(", ") : pRatings.pitches) : (bio.pitch_mix ? (Array.isArray(bio.pitch_mix) ? bio.pitch_mix.join(", ") : bio.pitch_mix) : "");
-    const rSal = (pRatings && hasVal(pRatings.salary)) ? pRatings.salary : "";
-    const rMlYrs = (pRatings && hasVal(pRatings.ml_years)) ? pRatings.ml_years : "";
+    const rBtEff = rBt || kv["b/t"] || "";
+    const htWtParts = (kv["ht/wt"] || "").split("/");
+    const rHtEff = rHt || (htWtParts[0] ? htWtParts[0].trim() : "");
+    const rWtEff = rWt || (htWtParts[1] ? htWtParts[1].trim() : "");
+    const rBornEff = rBorn || bio.birthplace || kv["born"] || "";
+    const rAgeEff = hasVal(rAge) ? rAge : (kv["age"] || "");
+    const rPitchesEff = rPitches || kv["pitches"] || "";
+    const rSal = (pRatings && hasVal(pRatings.salary)) ? pRatings.salary : (kv["salary"] && kv["salary"] !== "-" ? kv["salary"] : "");
+    const rMlYrs = (pRatings && hasVal(pRatings.ml_years)) ? pRatings.ml_years : (kv["ml years"] || "");
+    const rProYrs = kv["pro years"] || "";
+    const rStatus = kv["status"] || "";
+    const statusParts = [];
+    if (rStatus) statusParts.push(`<strong>Status:</strong> ${esc(rStatus)}`);
+    if (rProYrs) statusParts.push(`<strong>Pro Yrs:</strong> ${esc(rProYrs)}`);
+    if (kv["years w/team"]) statusParts.push(`<strong>Yrs w/Team:</strong> ${esc(kv["years w/team"])}`);
+    if (kv["injury"] && kv["injury"].toLowerCase() !== "none") statusParts.push(`<strong>Injury:</strong> ${esc(kv["injury"])}`);
+    if (kv["milb options"]) statusParts.push(`<strong>Options:</strong> ${esc(kv["milb options"])}`);
+    if (kv["40-man roster"]) statusParts.push(`<strong>40-Man:</strong> ${esc(kv["40-man roster"])}`);
+    if (kv["no trade clause"] && kv["no trade clause"] !== "N") statusParts.push(`<strong>NTC:</strong> ${esc(kv["no trade clause"])}`);
+    const draftSummary = (draft && !Array.isArray(draft.rows)) ? [draft.team ? `Drafted by the ${draft.team}` : "", draft.round ? `Round ${draft.round}` : "", draft.pick ? `Pick ${draft.pick}` : "", draft.year ? `(${draft.year})` : "", draft.school ? `from ${draft.school}` : "", draft.bonus ? `Bonus: ${draft.bonus}` : ""].filter(Boolean).join(" · ") : "";
 
     return `
       <div id="meta">
         <div class="meta-main">
           <h1 class="page-title">${esc(p.name)}</h1>
-          <p><strong>Position(s):</strong> ${esc(bio.position || posStr)}${rBt ? ` &nbsp;|&nbsp; <strong>B/T:</strong> ${esc(rBt)}` : ((bio.bats || bio.throws) ? ` &nbsp;|&nbsp; <strong>Bats:</strong> ${esc(bio.bats || "—")} &middot; <strong>Throws:</strong> ${esc(bio.throws || "—")}` : "")}${(rHt || rWt) ? ` &nbsp;|&nbsp; ${esc([rHt, rWt ? (String(rWt).toLowerCase().includes("lb") ? rWt : `${rWt} lb`) : ""].filter(Boolean).join(", "))}` : ""}</p>
-          ${(rBorn || bio.birthplace || hasVal(rAge) || rSal || rMlYrs) ? `<p>${(rBorn || bio.birthplace) ? `<strong>Born:</strong> ${esc([rBorn, bio.birthplace ? `in ${bio.birthplace}` : ""].filter(Boolean).join(" "))}` : ""}${hasVal(rAge) ? `${(rBorn || bio.birthplace) ? " &nbsp;|&nbsp; " : ""}<strong>Age:</strong> ${esc(rAge)}` : ""}${rSal ? ` &nbsp;|&nbsp; <strong>Salary:</strong> ${esc(String(rSal).startsWith("$") ? rSal : "$" + rSal)}` : ""}${rMlYrs ? ` &nbsp;|&nbsp; <strong>ML Years:</strong> ${esc(rMlYrs)}` : ""}</p>` : ""}
+          <p><strong>Position(s):</strong> ${esc(bio.position || kv["pos"] || posStr)}${rBtEff ? ` &nbsp;|&nbsp; <strong>B/T:</strong> ${esc(rBtEff)}` : ((bio.bats || bio.throws) ? ` &nbsp;|&nbsp; <strong>Bats:</strong> ${esc(bio.bats || "—")} &middot; <strong>Throws:</strong> ${esc(bio.throws || "—")}` : "")}${(rHtEff || rWtEff) ? ` &nbsp;|&nbsp; ${esc([rHtEff, rWtEff ? (String(rWtEff).toLowerCase().includes("lb") ? rWtEff : `${rWtEff} lb`) : ""].filter(Boolean).join(", "))}` : ""}</p>
+          ${(rBornEff || hasVal(rAgeEff) || rSal || rMlYrs) ? `<p>${rBornEff ? `<strong>Born:</strong> ${esc(rBornEff)}` : ""}${hasVal(rAgeEff) ? `${rBornEff ? " &nbsp;|&nbsp; " : ""}<strong>Age:</strong> ${esc(rAgeEff)}` : ""}${rSal ? ` &nbsp;|&nbsp; <strong>Salary:</strong> ${esc(String(rSal).startsWith("$") ? rSal : "$" + rSal)}` : ""}${rMlYrs ? ` &nbsp;|&nbsp; <strong>ML Years:</strong> ${esc(rMlYrs)}` : ""}</p>` : ""}
           <p><strong>Team(s):</strong> ${teamLinks || "—"} &nbsp;|&nbsp; <strong>Seasons:</strong> ${sList.length ? (sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`) : "—"} (${sList.length} yr${sList.length === 1 ? "" : "s"})${combinedAwards.length ? ` &nbsp;|&nbsp; <strong>Awards:</strong> ${combinedAwards.length}` : ""}</p>
-          ${draft ? `<p><strong>Draft:</strong> ${esc([draft.team ? `Drafted by the ${draft.team}` : "", draft.round ? `Round ${draft.round}` : "", draft.pick ? `Pick ${draft.pick}` : "", draft.year ? `(${draft.year})` : "", draft.school ? `from ${draft.school}` : "", draft.bonus ? `Bonus: ${draft.bonus}` : ""].filter(Boolean).join(" · "))}</p>` : ""}
-          ${rPitches ? `<p><strong>Pitches:</strong> ${esc(rPitches)}</p>` : ""}
+          ${statusParts.length ? `<p>${statusParts.join(" &nbsp;|&nbsp; ")}</p>` : ""}
+          ${draftSummary ? `<p><strong>Draft:</strong> ${esc(draftSummary)}</p>` : ""}
+          ${rPitchesEff ? `<p><strong>Pitches:</strong> ${esc(rPitchesEff)}</p>` : ""}
         </div>
       </div>
       ${pullout}
