@@ -52,6 +52,7 @@
     coachesLevel: "ALL",
     coachesRole: "ALL",
     coachesSearch: "",
+    featsLevel: "ML",           // ML | ALL
   };
 
   /* ---------------- Utilities ---------------- */
@@ -4615,9 +4616,10 @@
   }
 
   async function renderAwards() {
-    const [aw, fhData] = await Promise.all([
+    const [aw, fhData, paData] = await Promise.all([
       ensureHistoryLoaded("awards"),
       ensureHistoryLoaded("franchises_history"),
+      ensureHistoryLoaded("player_awards"),
     ]);
     if (!aw || !Array.isArray(aw.seasons)) return `<div class="empty-note">Awards data is not loaded.</div>`;
 
@@ -4673,7 +4675,41 @@
       return `${renderAwSide("AL", obj.AL, yr)}${renderAwSide("NL", obj.NL, yr)}`;
     };
 
-    const list = aw.seasons.slice().sort((a, b) => Number(b.season) - Number(a.season));
+    // Build S1-S66 ML Fireman fallback map from player_awards.json
+    const fmFallback = {};
+    if (paData && paData.players && typeof paData.players === "object") {
+      Object.values(paData.players).forEach(pl => {
+        if (!pl || !Array.isArray(pl.awards)) return;
+        pl.awards.forEach(a => {
+          if (!a || !a.award) return;
+          if (!String(a.award).toLowerCase().includes("fireman")) return;
+          if (String(a.level || "").toUpperCase() !== "ML") return;
+          const sn = Number(a.season || 0);
+          const lg = String(a.league || a.lg || "").toUpperCase();
+          if (!sn || (lg !== "AL" && lg !== "NL")) return;
+          if (!fmFallback[sn]) fmFallback[sn] = {};
+          if (!fmFallback[sn][lg]) {
+            fmFallback[sn][lg] = {
+              player: pl.name || "",
+              team: a.franchise || a.team || "",
+              owner: a.user || "",
+              fid: a.fid || null,
+            };
+          }
+        });
+      });
+    }
+
+    const list = aw.seasons.slice().sort((a, b) => Number(b.season) - Number(a.season)).map(r => {
+      const sn = Number(r.season);
+      const fb = fmFallback[sn] || {};
+      const curFm = r.fireman || {};
+      const mergedFm = {
+        AL: curFm.AL || fb.AL || null,
+        NL: curFm.NL || fb.NL || null,
+      };
+      return Object.assign({}, r, { fireman: (mergedFm.AL || mergedFm.NL) ? mergedFm : null });
+    });
     const hasAnyFireman = list.some(r => r.fireman && (r.fireman.AL || r.fireman.NL));
 
     const bodyRows = list.map(r => {
@@ -4687,8 +4723,9 @@
       </tr>`;
     }).join("");
 
+    const fmSeasonCount = list.filter(r => r.fireman && (r.fireman.AL || r.fireman.NL)).length;
     const firemanNote = hasAnyFireman
-      ? `<p style="margin:0 0 8px;color:#555;font-size:12px;">Hover any team abbreviation for the full team name. Fireman of the Year is currently populated for S67 only (S1–S66 require a scraper backfill).</p>`
+      ? `<p style="margin:0 0 8px;color:#555;font-size:12px;">Hover any team abbreviation for the full team name. Fireman of the Year populated for ${fmSeasonCount} of ${list.length} seasons (S1–S66 backfilled from player awards; remaining gaps fill once S40–S67 player awards finish scraping).</p>`
       : `<p style="margin:0 0 8px;color:#555;font-size:12px;">Hover any team abbreviation for the full team name.</p>`;
 
     return `
@@ -5618,6 +5655,125 @@
     return pool.slice(0, limit);
   }
 
+  async function renderFeatsSection(lgFilter) {
+    const [paData, fhData] = await Promise.all([
+      ensureHistoryLoaded("player_awards"),
+      ensureHistoryLoaded("franchises_history"),
+    ]);
+    if (!paData || !paData.players || typeof paData.players !== "object") {
+      return `<div class="empty-note">Player awards data (<code>data/history/player_awards.json</code>) is not loaded yet.</div>`;
+    }
+
+    // Build lookup maps to resolve franchise/user/season -> canonical fid & abbr
+    const ownerSeasonToFid = {};
+    const teamNameSeasonToFid = {};
+    const fidToAbbr = {};
+    if (fhData && Array.isArray(fhData.franchises)) {
+      fhData.franchises.forEach(rec => {
+        if (!rec || rec.fid === undefined) return;
+        const fid = String(rec.fid);
+        fidToAbbr[fid] = getCanonicalAbbr(fid, rec.current_abbr || "");
+        const hist = rec.history_by_season || {};
+        Object.keys(hist).forEach(sk => {
+          const h = hist[sk];
+          if (!h) return;
+          if (h.owner) ownerSeasonToFid[`${String(h.owner).toLowerCase()}|${sk}`] = fid;
+          if (h.team_name) teamNameSeasonToFid[`${String(h.team_name).toLowerCase()}|${sk}`] = fid;
+        });
+      });
+    }
+
+    const resolveFeatTeam = (a) => {
+      const sk = String(Number(a.season || 0));
+      let fid = a.fid ? String(a.fid) : null;
+      if (!fid && a.user) fid = ownerSeasonToFid[`${String(a.user).toLowerCase()}|${sk}`] || null;
+      if (!fid && a.franchise) {
+        const fn = String(a.franchise).toLowerCase();
+        for (const k of Object.keys(teamNameSeasonToFid)) {
+          if (k.endsWith(`|${sk}`) && k.includes(fn)) {
+            fid = teamNameSeasonToFid[k];
+            break;
+          }
+        }
+      }
+      const abbr = fid ? (fidToAbbr[fid] || "") : "";
+      const full = a.franchise || a.team || abbr || "—";
+      return { fid, abbr, full };
+    };
+
+    const allPerfect = [], allNoHit = [], allCycles = [];
+    Object.values(paData.players).forEach(pl => {
+      if (!pl || !Array.isArray(pl.awards)) return;
+      pl.awards.forEach(a => {
+        if (!a || !a.award) return;
+        const low = String(a.award).toLowerCase();
+        const isPg = low.includes("perfect game");
+        const isNh = !isPg && (low.includes("no-hitter") || low.includes("no hitter"));
+        const isCy = low.includes("cycle");
+        if (!isPg && !isNh && !isCy) return;
+        const rowLg = String(a.league || a.lg || "").toUpperCase();
+        if (lgFilter && lgFilter !== "ALL" && rowLg !== lgFilter) return;
+        const tm = resolveFeatTeam(a);
+        const rec = {
+          season: Number(a.season || 0),
+          player: pl.name || "",
+          slug: slugify(pl.name || ""),
+          fid: tm.fid,
+          teamAbbr: tm.abbr || tm.full,
+          teamFull: tm.full,
+          lg: rowLg || "—",
+          level: String(a.level || "ML"),
+        };
+        if (isPg) allPerfect.push(rec);
+        else if (isNh) allNoHit.push(rec);
+        else if (isCy) allCycles.push(rec);
+      });
+    });
+
+    const sortFeat = (arr) => arr.sort((a, b) => (b.season - a.season) || a.player.localeCompare(b.player));
+    const lvFilter = STATE.featsLevel || "ML";
+    const filterByLv = (arr) => lvFilter === "ALL" ? arr.slice() : arr.filter(r => r.level.toUpperCase() === "ML");
+
+    const buildFeatTable = (id, title, allRows) => {
+      const shown = sortFeat(filterByLv(allRows));
+      const minorCount = allRows.length - allRows.filter(r => r.level.toUpperCase() === "ML").length;
+      if (!shown.length) {
+        const extra = (lvFilter === "ML" && minorCount > 0) ? ` (${minorCount} in the minors — switch to All Levels to view.)` : "";
+        return `<h2 class="section-title">${esc(title)} <span class="sub">0</span></h2><div class="empty-note">None recorded in ${lvFilter === "ML" ? "ML" : "loaded seasons"} yet${extra} — S40–S67 player awards have not been fully scraped.</div>`;
+      }
+      const cols = [
+        { key: "season", label: "Season", align: "center", render: r => `<a href="#/seasons/${r.season}"><strong>S${r.season}</strong></a>` },
+        { key: "player", label: "Player", align: "left", render: r => `<a href="#/players/${esc(r.slug)}"><strong>${esc(r.player)}</strong></a>` },
+        {
+          key: "teamFull",
+          label: "Team",
+          align: "left",
+          render: r => r.fid
+            ? `<a href="#/teams/${esc(r.fid)}/${r.season}" title="${esc(r.teamFull)}">${esc(r.teamAbbr)}</a> <span style="color:#666;font-size:11px;">(${esc(r.teamFull)})</span>`
+            : esc(r.teamFull),
+        },
+        { key: "lg", label: "Lg", align: "center" },
+        { key: "level", label: "Level", align: "center" },
+      ];
+      return `<h2 class="section-title">${esc(title)} <span class="sub">${shown.length}</span></h2>${buildSortableTable(id, cols, shown)}`;
+    };
+
+    const lvToggle = `
+      <div class="pill-nav" style="margin:0 0 12px;">
+        <span style="font-size:12px;font-weight:700;color:#444;margin-right:6px;align-self:center;">Level:</span>
+        <button type="button" class="pill-btn${lvFilter === "ML" ? " active" : ""}" data-feats-level="ML">ML</button>
+        <button type="button" class="pill-btn${lvFilter === "ALL" ? " active" : ""}" data-feats-level="ALL">All Levels</button>
+        <span style="font-size:11px;color:#666;margin-left:10px;align-self:center;">Source: <code>player_awards.json</code> (currently S0–S39 + 26 ATL players; S40–S67 feats appear automatically once scraped).</span>
+      </div>`;
+
+    return `
+      ${lvToggle}
+      ${buildFeatTable("tbl-feat-pg", "Perfect Games", allPerfect)}
+      ${buildFeatTable("tbl-feat-nh", "No-Hitters", allNoHit)}
+      ${buildFeatTable("tbl-feat-cy", "Hit for the Cycle", allCycles)}
+    `;
+  }
+
   async function renderRecords(fidOverride) {
     await ensureAllSeasonsLoaded();
     if (fidOverride !== undefined && fidOverride !== null) {
@@ -5643,6 +5799,7 @@
           <button type="button" class="pill-btn${STATE.recordsScope === "season" ? " active" : ""}" data-rec-scope="season">Single-Season</button>
           <button type="button" class="pill-btn${STATE.recordsScope === "career" ? " active" : ""}" data-rec-scope="career">Career</button>
           <button type="button" class="pill-btn${STATE.recordsScope === "yearly" ? " active" : ""}" data-rec-scope="yearly">Yearly Leaders</button>
+          <button type="button" class="pill-btn${STATE.recordsScope === "feats" ? " active" : ""}" data-rec-scope="feats">Feats</button>
         </div>
         <div class="rec-ctrl-group">
           <label class="rec-lbl">League:</label>
@@ -5666,6 +5823,10 @@
     if (STATE.recordsScope === "yearly") {
       const yrHtml = await renderLeaders(undefined);
       return `<h1 class="page-title">${esc(frTitle)} — Leaders &amp; Records</h1>${controlsHtml}${yrHtml}`;
+    }
+    if (STATE.recordsScope === "feats") {
+      const featsHtml = await renderFeatsSection(lf);
+      return `<h1 class="page-title">${esc(frTitle)} — Perfect Games, No-Hitters &amp; Cycles</h1>${controlsHtml}${featsHtml}`;
     }
 
     // Expanded Top 50 view
@@ -6760,7 +6921,7 @@
     if (!content) return;
 
     const navSeasonWrap = document.querySelector(".nav-right");
-    if (navSeasonWrap) navSeasonWrap.style.display = (["playoffs", "teams", "coaches", "ratings", "records", "leaders", "awards", "ballparks"].includes(routeKey) || (routeKey === "seasons" && parts.length === 1)) ? "none" : "";
+    if (navSeasonWrap) navSeasonWrap.style.display = (["playoffs", "teams", "coaches", "ratings", "records", "leaders", "awards", "ballparks", "feats"].includes(routeKey) || (routeKey === "seasons" && parts.length === 1)) ? "none" : "";
 
     let html = "";
     try {
@@ -6803,6 +6964,10 @@
     } else if (routeKey === "awards") {
       setActiveNav("awards");
       html = await renderAwards();
+    } else if (routeKey === "feats") {
+      setActiveNav("records");
+      STATE.recordsScope = "feats";
+      html = await renderRecords("ALL");
     } else if (routeKey === "records") {
       setActiveNav("records");
       if ((parts[1] || "").toLowerCase() === "franchise" && parts[2]) {
@@ -6983,6 +7148,13 @@
       const dhBtn = e.target.closest("[data-dh-filter]");
       if (dhBtn) {
         STATE.dhEraFilter = dhBtn.getAttribute("data-dh-filter");
+        handleRoute();
+        return;
+      }
+
+      const flBtn = e.target.closest("[data-feats-level]");
+      if (flBtn) {
+        STATE.featsLevel = flBtn.getAttribute("data-feats-level");
         handleRoute();
         return;
       }
