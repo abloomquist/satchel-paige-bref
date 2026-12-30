@@ -5149,10 +5149,14 @@
 
     const tabs = ["standings", "teams", "batting", "pitching", "fielding"];
     const tabLabels = { standings: "Standings", teams: "Team Stats", batting: "Batting", pitching: "Pitching", fielding: "Fielding" };
+    const boxIndexLink = s >= 68
+      ? `<a href="#/boxes/${s}" class="pill-btn" style="text-decoration:none;margin-left:6px;">Box Scores</a>`
+      : "";
     const pillHtml = `
       <div class="pill-nav" style="justify-content:space-between;">
-        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
           ${tabs.map(k => `<button type="button" class="pill-btn${STATE.seasonTab === k ? " active" : ""}" data-season-tab="${k}">${tabLabels[k]}</button>`).join("")}
+          ${boxIndexLink}
         </div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
           ${["ALL", "AL", "NL"].map(lg => `<button type="button" class="pill-btn${lf === lg ? " active" : ""}" data-lg-filter="${lg}">${lg === "ALL" ? "MLB" : lg}</button>`).join("")}
@@ -7019,6 +7023,105 @@
     `;
   }
 
+  async function renderBoxScoresIndex(seasonArg) {
+    const [bsIdx, fhAll] = await Promise.all([
+      ensureBoxscoresIndexLoaded(),
+      ensureHistoryLoaded("franchises_history"),
+    ]);
+    const availSeasons = bsIdx ? getBoxscoreSeasonsDesc() : [];
+    const targetSeason = seasonArg
+      ? Number(seasonArg)
+      : (availSeasons.length ? availSeasons[0] : 68);
+    const bsEntry = await ensureBoxscoresLoaded(targetSeason);
+
+    if (!bsEntry || !bsEntry.summary) {
+      return `
+        <h1 class="page-title">Satchel Paige Box Scores (Season ${targetSeason})</h1>
+        <div class="empty-note">No box-score summary loaded for Season ${targetSeason} yet. Upload <code>data/boxscores/index.json</code> and <code>data/boxscores/s${padSeason2(targetSeason)}_summary.json</code> (plus optional <code>data/boxscores/games/s${padSeason2(targetSeason)}_games.json.gz</code> for full game tables) to browse all box scores here.</div>
+      `;
+    }
+
+    const fhMap = {};
+    if (fhAll && Array.isArray(fhAll.franchises)) {
+      fhAll.franchises.forEach(rec => { if (rec && rec.fid !== undefined) fhMap[String(rec.fid)] = rec; });
+    } else if (fhAll && fhAll.franchises && typeof fhAll.franchises === "object") {
+      Object.assign(fhMap, fhAll.franchises);
+    }
+    const resolveTm = (fidVal, fallbackName) => {
+      const fStr = fidVal !== undefined && fidVal !== null && fidVal !== "" ? String(fidVal) : "";
+      const fo = fStr ? fhMap[fStr] : null;
+      const hr = fo && fo.history_by_season && (fo.history_by_season[String(targetSeason)] || fo.history_by_season[targetSeason]);
+      const name = (hr && hr.team_name) || (fStr ? getCanonicalTeamName(fStr, fallbackName || fStr) : (fallbackName || "—"));
+      const abbr = fStr ? getCanonicalAbbr(fStr, (fo && fo.current_abbr) || "") : "";
+      return { fid: fStr, name, abbr: abbr || name };
+    };
+
+    const pidMap = bsBuildPidMap(bsEntry);
+    const rawList = [];
+    const srcGames = bsEntry.summary.games || bsEntry.summary.box_scores || bsEntry.summary.recent_games;
+    if (Array.isArray(srcGames)) {
+      srcGames.forEach(g => { const n = bsNormalizeSummaryGameRow(g); if (n && n.gid) rawList.push(n); });
+    } else if (srcGames && typeof srcGames === "object") {
+      Object.values(srcGames).forEach(g => { const n = bsNormalizeSummaryGameRow(g); if (n && n.gid) rawList.push(n); });
+    }
+    // Sort newest date first, then gid descending
+    const seenGids = new Set();
+    const games = rawList.filter(g => {
+      if (seenGids.has(g.gid)) return false;
+      seenGids.add(g.gid);
+      return true;
+    }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.gid).localeCompare(String(a.gid)));
+
+    const seasonPills = availSeasons.length > 1
+      ? `<div class="pill-nav" style="margin:0 0 10px;">${availSeasons.map(y => `<a href="#/boxes/${y}" class="pill-btn${y === targetSeason ? " active" : ""}">S${y}</a>`).join("")}</div>`
+      : "";
+
+    if (!games.length) {
+      return `
+        <h1 class="page-title">Satchel Paige Box Scores (Season ${targetSeason})</h1>
+        ${seasonPills}
+        <div class="empty-note">Season ${targetSeason} box-score summary loaded, but no game rows were found in <code>games</code>.</div>
+      `;
+    }
+
+    const trs = games.map(g => {
+      const awayTm = resolveTm(g.af, g.away_name || "Away");
+      const homeTm = resolveTm(g.hf, g.home_name || "Home");
+      const awayLink = awayTm.fid ? `<a href="#/teams/${esc(awayTm.fid)}/${targetSeason}">${esc(awayTm.name)}</a>` : esc(awayTm.name);
+      const homeLink = homeTm.fid ? `<a href="#/teams/${esc(homeTm.fid)}/${targetSeason}">${esc(homeTm.name)}</a>` : esc(homeTm.name);
+      const scoreTxt = (hasVal(g.ar) && hasVal(g.hr)) ? `${g.ar}-${g.hr}` : "—";
+      const boxHref = `#/boxes/${targetSeason}/${esc(g.gid)}`;
+      const wpCell = g.wp ? bsPlayerLink(g.wp, pidMap) : "—";
+      const lpCell = g.lp ? bsPlayerLink(g.lp, pidMap) : "—";
+      const svCell = g.sv ? bsPlayerLink(g.sv, pidMap) : "—";
+      const pogCell = (g.pog || g.pog_pid) ? bsPlayerLink(g.pog_pid || g.pog, pidMap, g.pog) : "—";
+      return `<tr>
+        <td class="center"><a href="${boxHref}">${esc(g.date || "—")}</a>${g.po ? ` <span class="bref-pos-tag">PO</span>` : ""}</td>
+        <td class="left">${awayLink}</td>
+        <td class="center"><a href="${boxHref}"><strong>${esc(scoreTxt)}</strong></a></td>
+        <td class="left">${homeLink}</td>
+        <td class="left">${esc(g.park || "—")}</td>
+        <td class="left">${wpCell}</td>
+        <td class="left">${lpCell}</td>
+        <td class="left">${svCell}</td>
+        <td class="left">${pogCell}</td>
+        <td class="center"><a href="${boxHref}"><strong>Box Score</strong></a></td>
+      </tr>`;
+    }).join("");
+
+    return `
+      <h1 class="page-title">Satchel Paige Box Scores (Season ${targetSeason}) <span class="bs-era-badge">S${targetSeason}+</span></h1>
+      <p style="margin:0 0 8px;color:#555;font-size:12px;">${fmtInt(games.length)} game${games.length === 1 ? "" : "s"} indexed from <code>s${padSeason2(targetSeason)}_summary.json</code>. Click any date, score, or <strong>Box Score</strong> link to open the full Baseball-Reference box score.</p>
+      ${seasonPills}
+      <div class="table-wrap">
+        <table class="bref-box-tbl">
+          <thead><tr><th class="center">Date</th><th class="left">Away</th><th class="center">Score</th><th class="left">Home</th><th class="left">Park</th><th class="left">WP</th><th class="left">LP</th><th class="left">SV</th><th class="left">POG</th><th class="center">Box</th></tr></thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
   async function renderBoxScore(gidArg, seasonArg) {
     const gid = String(gidArg || "").trim();
     if (!gid) return `<div class="empty-note">Missing game ID.</div>`;
@@ -8275,7 +8378,9 @@
       html = await renderAwards();
     } else if (routeKey === "boxes") {
       setActiveNav("seasons");
-      if (parts.length >= 3) html = await renderBoxScore(parts[2], parts[1]);
+      if (parts.length === 1) html = await renderBoxScoresIndex(null);
+      else if (parts.length === 2 && /^\d+$/.test(parts[1]) && Number(parts[1]) < 1000) html = await renderBoxScoresIndex(Number(parts[1]));
+      else if (parts.length >= 3) html = await renderBoxScore(parts[2], parts[1]);
       else html = await renderBoxScore(parts[1], null);
     } else if (routeKey === "feats") {
       setActiveNav("records");
@@ -8575,7 +8680,7 @@
   }
 
   // Expose minimal API for automated verification
-  window.__BREF_APP__ = { STATE, handleRoute, ensureBoxscoresLoaded, ensureBoxscoresIndexLoaded, ensureBoxscoreGamesLoaded, renderBoxScore, renderHome, renderTeams, renderFranchise, renderTeamSeason, renderPlayers, renderPlayer, renderSeasons, renderSeasonDetail, renderLeaders, renderPlayoffs, renderAwards, renderBallparks, renderRecords, renderRatings, renderCoaches, toFranchiseArray, toSeasonArray, normalizeLoadedIndex };
+  window.__BREF_APP__ = { STATE, handleRoute, ensureBoxscoresLoaded, ensureBoxscoresIndexLoaded, ensureBoxscoreGamesLoaded, renderBoxScoresIndex, renderBoxScore, renderHome, renderTeams, renderFranchise, renderTeamSeason, renderPlayers, renderPlayer, renderSeasons, renderSeasonDetail, renderLeaders, renderPlayoffs, renderAwards, renderBallparks, renderRecords, renderRatings, renderCoaches, toFranchiseArray, toSeasonArray, normalizeLoadedIndex };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
