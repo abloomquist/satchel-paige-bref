@@ -1174,13 +1174,28 @@
 
   function formatPlayoffTokens(h) {
     if (!h || typeof h !== "object") return "";
-    if (h.playoffs) return String(h.playoffs);
-    if (h.ws === true) return "Won WS";
-    if (h.lcs === true) return "Won LCS (Lost WS)";
-    if (h.dcs === true) return "Won DCS (Lost LCS)";
+    if (h.playoffs) {
+      const s = String(h.playoffs).trim();
+      if (/lost\s+ws/i.test(s)) return s.replace(/won\s+lcs\s*\((lost\s+ws[^)]*)\)/i, "$1");
+      if (/lost\s+lcs/i.test(s)) return s.replace(/won\s+dcs\s*\((lost\s+lcs[^)]*)\)/i, "$1");
+      return s;
+    }
+    if (h.ws === true) return h.ws_score ? `Won WS (${h.ws_score})` : "Won WS";
+    if (h.lcs === true) return "Lost WS";
+    if (h.dcs === true) return "Lost LCS";
     if (h.div === true) return "Won Div";
     if (h.wc === true) return "Wild Card";
     return "";
+  }
+
+  function normalizeLgDiv(lgRaw, divRaw) {
+    const lgStr = (typeof lgRaw === "string") ? lgRaw.trim() : "";
+    const divStr = (typeof divRaw === "string") ? divRaw.trim() : "";
+    if (divStr && /^(AL|NL)\b/i.test(divStr)) return divStr;
+    if (lgStr && /^(AL|NL)\s+/i.test(lgStr)) return lgStr;
+    if (lgStr && divStr && /^(AL|NL)$/i.test(lgStr)) return `${lgStr.toUpperCase()} ${divStr}`;
+    if (divStr) return divStr;
+    return lgStr;
   }
 
   async function renderFranchise(fid) {
@@ -1188,8 +1203,14 @@
     const fhAll = await ensureHistoryLoaded("franchises_history");
     const fhList = (fhAll && Array.isArray(fhAll.franchises)) ? fhAll.franchises : [];
     const fhRec = fhList.find(x => String(x.fid) === String(fid)) || null;
+    const bpAll = await ensureHistoryLoaded("ballparks");
+    const bpList = (bpAll && Array.isArray(bpAll.ballparks)) ? bpAll.ballparks : [];
+    const bpRec = bpList.find(x => String(x.fid) === String(fid)) || null;
     const f = getFranchise(fid);
-    const displayDiv = f.div || (fhRec && fhRec.div) || f.lg || (fhRec && fhRec.lg) || "";
+    const s67Park = (bpRec && bpRec.ballpark) || (f.ballpark_s67 && f.ballpark_s67.ballpark) || (fhRec && fhRec.s67_ballpark) || "";
+    const baseLg = (typeof (fhRec && fhRec.lg) === "string" && fhRec.lg) || (typeof f.lg === "string" ? f.lg : "");
+    const rawDiv = (typeof f.div === "string" && f.div) || (typeof (fhRec && fhRec.div) === "string" && fhRec.div) || "";
+    const displayDiv = normalizeLgDiv(baseLg, rawDiv);
     const displayName = f.name || (fhRec && (fhRec.current_name || fhRec.s67_name)) || String(fid);
     const seasons = getLoadedSeasonsDesc();
     const yrMap = {}; // seasonNum -> unified row
@@ -1230,7 +1251,8 @@
         linked: true,
         tm: t.name || f.name,
         owner: t.owner || resolveOwnerForSeason(f, s),
-        lg: t.div || t.lg || displayDiv || "",
+        lg: normalizeLgDiv(t.lg || baseLg, typeof t.div === "string" ? t.div : "") || displayDiv || "",
+        ballpark: t.ballpark || t.stadium || ((s >= 67 && s67Park) ? s67Park : ""),
         g, w, l, ties,
         pct: g > 0 ? w / g : 0,
         pyth: pythPct,
@@ -1320,27 +1342,37 @@
         const hTm = (h.team_name !== undefined && h.team_name !== null && String(h.team_name).trim() !== "")
           ? String(h.team_name).trim()
           : "";
+        const hLgStr = normalizeLgDiv(
+          (typeof h.lg === "string" && h.lg) ? h.lg : baseLg,
+          (typeof h.division === "string" && h.division) ? h.division : (typeof h.div === "string" ? h.div : rawDiv)
+        ) || displayDiv || "";
         if (yrMap[s]) {
-          // Enrich loaded season row without clobbering richer live totals
-          if (!yrMap[s].owner && h.owner) yrMap[s].owner = h.owner;
-          if (!yrMap[s].playoffs && hPo) yrMap[s].playoffs = hPo;
-          if (!yrMap[s].finishDisp && h.final_standing) yrMap[s].finishDisp = `${h.final_standing} of 4`;
-          if (!yrMap[s].lg && displayDiv) yrMap[s].lg = displayDiv;
-          if (yrMap[s].g === 0 && hg > 0) {
-            yrMap[s].w = hw; yrMap[s].l = hl; yrMap[s].g = hg;
+          // Verified history_by_season takes strict precedence over scraper-stamped sXX.json identity/record fields
+          if (hTm) yrMap[s].tm = hTm;
+          if (h.owner) yrMap[s].owner = h.owner;
+          if (hg > 0) {
+            yrMap[s].w = hw;
+            yrMap[s].l = hl;
+            yrMap[s].g = hg;
             yrMap[s].pct = hasVal(h.pct) ? num(h.pct) : (hw / hg);
-            totW += hw; totL += hl;
           }
-          if (!yrMap[s].tm && hTm) yrMap[s].tm = hTm;
+          if (h.final_standing) {
+            yrMap[s].finish = parseInt(String(h.final_standing), 10) || yrMap[s].finish;
+            yrMap[s].finishDisp = String(h.final_standing).includes("of") ? h.final_standing : `${h.final_standing} of 4`;
+          }
+          if (hPo) yrMap[s].playoffs = hPo;
+          yrMap[s].lg = hLgStr || yrMap[s].lg || displayDiv || "";
+          const hBp = h.ballpark || h.stadium || ((s >= 67 && s67Park) ? s67Park : "");
+          if (hBp) yrMap[s].ballpark = hBp;
           return;
         }
-        totW += hw; totL += hl;
         yrMap[s] = {
           season: s,
           linked: false,
           tm: hTm || "—",
           owner: h.owner || resolveOwnerForSeason(f, s) || "",
-          lg: h.div || h.lg || displayDiv || "",
+          lg: hLgStr,
+          ballpark: h.ballpark || h.stadium || ((s >= 67 && s67Park) ? s67Park : ""),
           g: hg, w: hw, l: hl, ties: 0,
           pct: hasVal(h.pct) ? num(h.pct) : (hg > 0 ? hw / hg : 0),
           pyth: null,
@@ -1361,12 +1393,15 @@
 
     const tableId = "tbl-hist-" + fid;
     const rows = Object.values(yrMap);
+    totW = 0; totL = 0; totTies = 0;
+    rows.forEach(r => { totW += num(r.w, 0); totL += num(r.l, 0); totTies += num(r.ties, 0); });
     const st = STATE.sortState[tableId] || { key: "season", dir: "desc" };
     const cols = [
       { key: "season", label: "Year", align: "center" },
       { key: "tm", label: "Tm", align: "left" },
       { key: "owner", label: "Owner", align: "left" },
       { key: "lg", label: "Lg", align: "left" },
+      { key: "ballpark", label: "Ballpark", align: "left" },
       { key: "g", label: "G" },
       { key: "w", label: "W" },
       { key: "l", label: "L" },
@@ -1440,6 +1475,7 @@
         <td class="left">${tmCell}</td>
         <td class="left">${esc(r.owner)}</td>
         <td class="left">${lgCell}</td>
+        <td class="left">${r.ballpark ? esc(r.ballpark) : "—"}</td>
         <td>${r.g > 0 ? fmtInt(r.g) : ""}</td>
         <td>${r.g > 0 ? fmtInt(r.w) : ""}</td>
         <td>${r.g > 0 ? fmtInt(r.l) : ""}</td>
