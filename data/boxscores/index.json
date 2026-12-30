@@ -1,6 +1,6 @@
 {
   "world": "Satchel Paige",
-  "updated_at": "2026-12-30T18:39:31+00:00",
+  "updated_at": "2026-12-30T21:15:59+00:00",
   "summary_schema": [
     "gid",
     "date",
@@ -33,6 +33,7 @@
       "players_fld": 427,
       "teams": 32,
       "parks": 32,
+      "midseason_moves": 2,
       "feats": {
         "maddux": 3
       },
@@ -40,7 +41,7 @@
       "players_file": "s68_players.json",
       "games_gz_file": "games/s68_games.json.gz",
       "summary_bytes": 111558,
-      "players_bytes": 2089593,
+      "players_bytes": 2091939,
       "games_gz_bytes": 327336
     }
   ]
