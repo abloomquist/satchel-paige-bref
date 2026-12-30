@@ -834,37 +834,6 @@ table.bref-hist-table td.blank-cell {
 }
 
 /* Playoff Bracket & Ballpark cards */
-.bracket-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.series-card {
-  border: 1px solid #c6c6c6;
-  background: #fff;
-  margin-bottom: 8px;
-}
-.series-card .sc-head {
-  background: #ececec;
-  border-bottom: 1px solid #b5b5b5;
-  padding: 3px 8px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #8b0000;
-  display: flex;
-  justify-content: space-between;
-}
-.series-card .sc-row {
-  padding: 4px 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid #efefef;
-  font-size: 12px;
-}
-.series-card .sc-row:last-child { border-bottom: none; }
-.series-card .sc-row.winner { font-weight: 700; background: #fafaf0; }
 .park-grid {
   display: flex;
   flex-wrap: wrap;
@@ -1210,3 +1179,16 @@ tr.rating-proj-row td {
   font-size: 9.5px;
   color: #666;
 }
+
+/* ===== Baseball-Reference Postseason (/postseason/) Format ===== */
+.po-leader-links { margin: 10px 0 18px; line-height: 1.75; font-size: 13px; }
+.po-leader-links p { margin: 0 0 2px; }
+.po-leader-links a { color: var(--link); }
+.bref-postseason-table { border-collapse: collapse; width: auto; min-width: 520px; max-width: 100%; font-size: 12.5px; background: #fff; border: 1px solid #ccc; }
+.bref-postseason-table th { background: #e8e8e8; color: #222; font-weight: 700; text-align: left; padding: 5px 8px; border-bottom: 1px solid #aaa; }
+.bref-postseason-table td { padding: 4px 8px; border-bottom: 1px solid #e0e0e0; vertical-align: middle; }
+.bref-postseason-table tr:nth-child(even) td { background: #f8f8f8; }
+.bref-postseason-table tr.season-sep td { border-top: 2px solid #000; }
+.bref-postseason-table td.po-series-col { white-space: nowrap; }
+.bref-postseason-table td.po-score-col { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; padding: 4px 10px; border-left: 1px solid #e0e0e0; border-right: 1px solid #e0e0e0; }
+.bref-postseason-table td.po-matchup-col { white-space: normal; }
