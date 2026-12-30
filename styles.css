@@ -476,13 +476,14 @@ table.stats tfoot tr td, table.stats tr.total-row td {
 }
 table.stats tr.avg162-row td {
   background: #f4f4f4;
-  font-style: italic;
+  font-style: normal;
+  font-weight: 700;
   color: #333;
 }
 table.stats tr.career-row td {
   background: #e8e8e8;
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   border-top: 2px solid #777;
 }
 table.stats td.num-muted { color: #777; }
