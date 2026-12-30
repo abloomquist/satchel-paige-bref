@@ -53,6 +53,10 @@
     coachesRole: "ALL",
     coachesSearch: "",
     featsLevel: "ML",           // ML | ALL
+    boxscoresIndex: null,       // data/boxscores/index.json
+    boxscoresIndexLoaded: false,
+    boxscoresCache: {},         // seasonNum -> { season, summary, players } | null
+    bsPlayerTab: "auto",        // auto | batting | pitching | fielding
   };
 
   /* ---------------- Utilities ---------------- */
@@ -2488,9 +2492,10 @@
     if (!t) return `<div class="empty-note">No Season ${s} data found for ${esc(f.name)}.</div>`;
 
     // Load historical franchise, playoffs, and ballpark records for finish/playoff summary
-    const [fhAllTs, poAllTs] = await Promise.all([
+    const [fhAllTs, poAllTs, bsTs] = await Promise.all([
       ensureHistoryLoaded("franchises_history"),
       ensureHistoryLoaded("playoffs"),
+      s >= 68 ? ensureBoxscoresLoaded(s) : Promise.resolve(null),
     ]);
     const fhMapTs = {};
     if (fhAllTs && Array.isArray(fhAllTs.franchises)) {
@@ -3107,9 +3112,14 @@
     const prevS = s > minAvailS ? s - 1 : null;
     const nextS = s < maxAvailS ? s + 1 : null;
 
+    const bsTeamInfo = bsTs ? renderTeamBoxscoreSections(bsTs, fid, s, f.abbr) : { headerExtra: "", bodyHtml: "", teamObj: null };
+    const bsTmObj = bsTeamInfo.teamObj || null;
+    const effRS = (bsTmObj && hasVal(bsTmObj.rs || bsTmObj.RS || bsTmObj.r)) ? num(bsTmObj.rs || bsTmObj.RS || bsTmObj.r) : (hasVal(t.r) ? num(t.r) : null);
+    const effRA = (bsTmObj && hasVal(bsTmObj.ra || bsTmObj.RA)) ? num(bsTmObj.ra || bsTmObj.RA) : (hasVal(t.ra) ? num(t.ra) : null);
+    const effDiff = (effRS !== null && effRA !== null) ? (effRS - effRA) : null;
     let pyth = "—";
-    if (hasVal(t.r) && hasVal(t.ra) && (num(t.r) > 0 || num(t.ra) > 0)) {
-      const r2 = Math.pow(num(t.r), 1.83), ra2 = Math.pow(num(t.ra), 1.83);
+    if (effRS !== null && effRA !== null && (effRS > 0 || effRA > 0)) {
+      const r2 = Math.pow(effRS, 1.83), ra2 = Math.pow(effRA, 1.83);
       const ppct = r2 / (r2 + ra2);
       const pw = Math.round(ppct * tmG);
       pyth = `${pw}-${tmG - pw} (${fmtRate(ppct, 3)})`;
@@ -3123,7 +3133,8 @@
         <p><strong>Record:</strong> ${tmW}-${tmL} (${tmPct !== null ? fmtRate(tmPct, 3) : "—"})${tmFinish ? `, Finished ${esc(tmFinish)}` : ""}${lgDivStr ? ` in ${esc(lgDivStr)}` : ""}${tmGB !== "" && tmGB !== "--" && tmGB !== "-" ? ` (${esc(String(tmGB))} GB)` : ""}</p>
         ${tmPlayoffsHtml ? `<p><strong>Playoffs:</strong> ${tmPlayoffsHtml}</p>` : ""}
         <p><strong>Owner:</strong> ${esc(tmOwner)}${bpName ? ` &nbsp;|&nbsp; <strong>Ballpark:</strong> ${esc(bpName)}${bpLoc ? ` (${esc(bpLoc)})` : ""}` : ""}</p>
-        <p><strong>Runs Scored:</strong> ${hasVal(t.r) ? fmtInt(t.r) : "—"} &nbsp;|&nbsp; <strong>Runs Allowed:</strong> ${hasVal(t.ra) ? fmtInt(t.ra) : "—"} &nbsp;|&nbsp; <strong>Pyth W-L%:</strong> ${pyth}</p>
+        <p><strong>RS:</strong> ${effRS !== null ? fmtInt(effRS) : "—"} &nbsp;|&nbsp; <strong>RA:</strong> ${effRA !== null ? fmtInt(effRA) : "—"}${effDiff !== null ? ` &nbsp;|&nbsp; <strong>Run Diff:</strong> ${effDiff > 0 ? "+" : ""}${fmtInt(effDiff)}` : ""} &nbsp;|&nbsp; <strong>Pyth W-L%:</strong> ${pyth}</p>
+        ${bsTeamInfo.headerExtra}
         <div class="meta-nav-links" style="margin-top:6px;">
           ${prevS ? `<a href="#/teams/${fid}/${prevS}">&larr; Season ${prevS}</a>` : ""}
           <a href="#/teams/${fid}">${esc(f.abbr)} History</a>
@@ -3172,6 +3183,10 @@
 
     if (fex.length && pMode === "reg") {
       bodyHtml += `<h2 class="section-title" id="sec-fex-${fid}-${s}">Catching / Extended Fielding</h2>${fexTableHtml}`;
+    }
+
+    if (bsTeamInfo.bodyHtml) {
+      bodyHtml += bsTeamInfo.bodyHtml;
     }
 
     const teamCoachesHtml = await renderTeamCoachesSection(fid, s, { showBrowseLink: true });
@@ -4236,6 +4251,25 @@
 
     const pRatings = findPlayerRatings(p);
     const ratingsHtml = buildPlayerRatingsSection(pRatings);
+    let bsPlayerHtml = "";
+    const bsIdxPl = await ensureBoxscoresIndexLoaded();
+    const bsPlSeasons = bsIdxPl ? getBoxscoreSeasonsDesc() : [];
+    const bsPlTargets = bsPlSeasons.length ? bsPlSeasons.slice(0, 3) : (sList.includes(68) ? [68] : []);
+    if (bsPlTargets.length) {
+      const bsEntriesPl = [];
+      for (const bsS of bsPlTargets) {
+        const entry = await ensureBoxscoresLoaded(bsS);
+        if (!entry || !entry.players) continue;
+        const pidVal = p.pid || (pRatings && pRatings.pid) || null;
+        const batR = bsFindPlayerRecord(entry.players, "batting", p.name, pidVal, slug);
+        const pitR = bsFindPlayerRecord(entry.players, "pitching", p.name, pidVal, slug);
+        const fldR = bsFindPlayerRecord(entry.players, "fielding", p.name, pidVal, slug);
+        if (batR || pitR || fldR) bsEntriesPl.push({ season: bsS, bat: batR, pit: pitR, fld: fldR });
+      }
+      if (bsEntriesPl.length) {
+        bsPlayerHtml = renderPlayerBoxscoreSection(p.name, bsEntriesPl);
+      }
+    }
     const pRatingsLatest = pRatings ? (getLatestSeasonRatingsObj(pRatings) || {}) : {};
     const rAge = (pRatings && hasVal(pRatings.age)) ? pRatings.age : (hasVal(pRatingsLatest.age) ? pRatingsLatest.age : bio.age);
     const rBt = (pRatings && pRatings.b_t) ? pRatings.b_t : (pRatingsLatest.b_t || "");
@@ -4280,6 +4314,7 @@
       ${honorsHtml}
       ${contractsHtml}
       ${sections}
+      ${bsPlayerHtml}
       ${ratingsHtml}
     `;
   }
@@ -4749,8 +4784,21 @@
   }
 
   async function renderBallparks() {
-    const bpHist = await ensureHistoryLoaded("ballparks_history");
-    const bp = await ensureHistoryLoaded("ballparks");
+    const [bpHist, bp, bsBpIdx] = await Promise.all([
+      ensureHistoryLoaded("ballparks_history"),
+      ensureHistoryLoaded("ballparks"),
+      ensureBoxscoresIndexLoaded(),
+    ]);
+    const bsBpSeasons = bsBpIdx ? getBoxscoreSeasonsDesc() : [];
+    const bsBpSeason = bsBpSeasons.length ? bsBpSeasons[0] : null;
+    const bsBpEntry = bsBpSeason ? await ensureBoxscoresLoaded(bsBpSeason) : null;
+    const bsPfList = (bsBpEntry && bsBpEntry.summary) ? bsGetParkFactors(bsBpEntry.summary) : [];
+    const bsPfByPark = {};
+    const bsPfByFid = {};
+    bsPfList.forEach(pf => {
+      if (pf.ballpark) bsPfByPark[String(pf.ballpark).toLowerCase()] = pf;
+      if (pf.fid !== null && pf.fid !== undefined) bsPfByFid[String(pf.fid)] = pf;
+    });
     const histSeasons = (bpHist && bpHist.seasons && typeof bpHist.seasons === "object")
       ? Object.keys(bpHist.seasons).map(Number).filter(n => !isNaN(n) && bpHist.seasons[String(n)] && Array.isArray(bpHist.seasons[String(n)].ballparks) && bpHist.seasons[String(n)].ballparks.length).sort((a, b) => b - a)
       : [];
@@ -4786,6 +4834,7 @@
         b3: ef["3b"] !== undefined ? ef["3b"] : ef["3B"],
         hr_lf: ef.hr_lf !== undefined ? ef.hr_lf : ef["HR LF"],
         hr_rf: ef.hr_rf !== undefined ? ef.hr_rf : ef["HR RF"],
+        pf: (b.ballpark && bsPfByPark[String(b.ballpark).toLowerCase()]) || (b.fid !== undefined && bsPfByFid[String(b.fid)]) || null,
       };
     });
     const cols = [
@@ -4810,6 +4859,21 @@
       { key: "hr_lf", label: "HR LF", render: r => fmtEff(r.hr_lf) },
       { key: "hr_rf", label: "HR RF", render: r => fmtEff(r.hr_rf) }
     );
+    if (bsPfList.length) {
+      const pfLbl = `S${bsBpSeason}+`;
+      cols.push(
+        { key: "pf_r", label: `PF R (${pfLbl})`, render: r => (r.pf && hasVal(r.pf.R)) ? fmtInt(r.pf.R) : "—" },
+        { key: "pf_hr", label: `PF HR (${pfLbl})`, render: r => (r.pf && hasVal(r.pf.HR)) ? fmtInt(r.pf.HR) : "—" },
+        { key: "pf_2b", label: `PF 2B (${pfLbl})`, render: r => (r.pf && hasVal(r.pf.B2)) ? fmtInt(r.pf.B2) : "—" },
+        { key: "pf_3b", label: `PF 3B (${pfLbl})`, render: r => (r.pf && hasVal(r.pf.B3)) ? fmtInt(r.pf.B3) : "—" }
+      );
+      rows.forEach(r => {
+        r.pf_r = r.pf && hasVal(r.pf.R) ? num(r.pf.R) : null;
+        r.pf_hr = r.pf && hasVal(r.pf.HR) ? num(r.pf.HR) : null;
+        r.pf_2b = r.pf && hasVal(r.pf.B2) ? num(r.pf.B2) : null;
+        r.pf_3b = r.pf && hasVal(r.pf.B3) ? num(r.pf.B3) : null;
+      });
+    }
     const seasonSel = histSeasons.length > 1
       ? `<div style="margin:0 0 8px;display:flex;align-items:center;gap:8px;font-size:12px;"><label for="bp-season-select"><strong>Season:</strong></label><select id="bp-season-select">${histSeasons.map(y => `<option value="${y}"${y === activeBpSeason ? " selected" : ""}>Season ${y}</option>`).join("")}</select></div>`
       : "";
@@ -5069,7 +5133,10 @@
 
   async function renderSeasonDetail(seasonNum) {
     const s = Number(seasonNum);
-    const sd = await ensureSeasonLoaded(s);
+    const [sd, bsSd] = await Promise.all([
+      ensureSeasonLoaded(s),
+      s >= 68 ? ensureBoxscoresLoaded(s) : Promise.resolve(null),
+    ]);
     if (!sd) return `<div class="empty-note">Season ${s} is not loaded.</div>`;
 
     const lf = STATE.leagueFilter;
@@ -5097,6 +5164,66 @@
       const showNL = lf === "ALL" || lf === "NL";
       if (showAL) bodyHtml += `<h2 class="section-title">American League</h2><div class="standings-grid">${DIV_ORDER_AL.map(d => renderDivisionCard(d, byDiv[d], s)).join("")}</div>`;
       if (showNL) bodyHtml += `<h2 class="section-title">National League</h2><div class="standings-grid">${DIV_ORDER_NL.map(d => renderDivisionCard(d, byDiv[d], s)).join("")}</div>`;
+      if (bsSd && bsSd.summary) {
+        const bsTeamsRaw = bsSd.summary.teams;
+        const bsTeamRows = [];
+        if (Array.isArray(bsTeamsRaw)) {
+          bsTeamsRaw.forEach(t => bsTeamRows.push(t));
+        } else if (bsTeamsRaw && typeof bsTeamsRaw === "object") {
+          Object.entries(bsTeamsRaw).forEach(([k, v]) => bsTeamRows.push(Object.assign({ _k: k }, v)));
+        }
+        if (bsTeamRows.length) {
+          const normTmRows = bsTeamRows.map(tr => {
+            const fId = tr.fid !== undefined ? String(tr.fid) : String(tr._k || "");
+            const ab = tr.abbr || tr.tm || getCanonicalAbbr(fId, "");
+            const rs = bsPick(tr, ["rs", "RS", "r"]);
+            const ra = bsPick(tr, ["ra", "RA"]);
+            const diff = (hasVal(rs) && hasVal(ra)) ? (num(rs) - num(ra)) : null;
+            let pythPct = null;
+            if (hasVal(rs) && hasVal(ra) && (num(rs) > 0 || num(ra) > 0)) {
+              const r2 = Math.pow(num(rs), 1.83), ra2 = Math.pow(num(ra), 1.83);
+              pythPct = r2 / (r2 + ra2);
+            }
+            return {
+              fid: fId,
+              team: tr.team || tr.name || ab || fId,
+              rs: hasVal(rs) ? num(rs) : null,
+              ra: hasVal(ra) ? num(ra) : null,
+              diff,
+              pyth: pythPct,
+              home: bsFmtSplitWL(tr.home || (tr.splits && tr.splits.home)),
+              away: bsFmtSplitWL(tr.away || (tr.splits && tr.splits.away)),
+              one_run: bsFmtSplitWL(tr.one_run || tr["1_run"] || (tr.splits && tr.splits.one_run)),
+              extra_inn: bsFmtSplitWL(tr.extra_inn || tr.extras || (tr.splits && tr.splits.extra_inn)),
+            };
+          });
+          const bsTmCols = [
+            { key: "team", label: "Team", align: "left", render: r => r.fid ? `<a href="#/teams/${esc(r.fid)}/${s}">${esc(r.team)}</a>` : esc(r.team) },
+            { key: "rs", label: "RS", render: r => hasVal(r.rs) ? fmtInt(r.rs) : "—" },
+            { key: "ra", label: "RA", render: r => hasVal(r.ra) ? fmtInt(r.ra) : "—" },
+            { key: "diff", label: "Diff", render: r => hasVal(r.diff) ? `${r.diff > 0 ? "+" : ""}${fmtInt(r.diff)}` : "—" },
+            { key: "pyth", label: "Pyth W-L%", render: r => hasVal(r.pyth) ? fmtRate(r.pyth, 3) : "—" },
+            { key: "home", label: "Home", align: "center" },
+            { key: "away", label: "Away", align: "center" },
+            { key: "one_run", label: "1-Run", align: "center" },
+            { key: "extra_inn", label: "Extra-Inn", align: "center" },
+          ];
+          bodyHtml += `<h2 class="section-title">Box-Score Team Splits &amp; Run Differential <span class="bs-era-badge">S${s}+</span></h2>${buildSortableTable(`bs-sd-tm-${s}`, bsTmCols, normTmRows)}`;
+        }
+        const sdPf = bsGetParkFactors(bsSd.summary);
+        if (sdPf.length) {
+          const pfCols = [
+            { key: "ballpark", label: "Ballpark", align: "left", bold: true },
+            { key: "team", label: "Team", align: "left", render: r => r.fid ? `<a href="#/teams/${esc(r.fid)}/${s}">${esc(r.team || "—")}</a>` : esc(r.team || "—") },
+            { key: "games", label: "G", render: r => hasVal(r.games) ? fmtInt(r.games) : "—" },
+            { key: "R", label: "PF R", render: r => hasVal(r.R) ? fmtInt(r.R) : "—" },
+            { key: "HR", label: "PF HR", render: r => hasVal(r.HR) ? fmtInt(r.HR) : "—" },
+            { key: "B2", label: "PF 2B", render: r => hasVal(r.B2) ? fmtInt(r.B2) : "—" },
+            { key: "B3", label: "PF 3B", render: r => hasVal(r.B3) ? fmtInt(r.B3) : "—" },
+          ];
+          bodyHtml += `<h2 class="section-title">Empirical Park Factors (100 = Lg Avg) <span class="bs-era-badge">S${s}+</span></h2>${buildSortableTable(`bs-sd-pf-${s}`, pfCols, sdPf)}`;
+        }
+      }
     } else if (STATE.seasonTab === "teams") {
       const ts = computeYearlyTeamStats(sd, s, lf);
       const tmLink = (r) => `<a href="#/teams/${esc(r.fid)}/${s}">${esc(r.name)}</a>`;
@@ -5656,10 +5783,17 @@
   }
 
   async function renderFeatsSection(lgFilter) {
-    const [paData, fhData] = await Promise.all([
+    const [paData, fhData, bsFeatsIdx] = await Promise.all([
       ensureHistoryLoaded("player_awards"),
       ensureHistoryLoaded("franchises_history"),
+      ensureBoxscoresIndexLoaded(),
     ]);
+    const bsFeatSeasons = bsFeatsIdx ? getBoxscoreSeasonsDesc() : [];
+    const bsFeatsEntries = [];
+    for (const bsS of bsFeatSeasons) {
+      const en = await ensureBoxscoresLoaded(bsS);
+      if (en && en.summary) bsFeatsEntries.push(en);
+    }
     if (!paData || !paData.players || typeof paData.players !== "object") {
       return `<div class="empty-note">Player awards data (<code>data/history/player_awards.json</code>) is not loaded yet.</div>`;
     }
@@ -5701,7 +5835,32 @@
       return { fid, abbr, full };
     };
 
-    const allPerfect = [], allNoHit = [], allCycles = [];
+    const allPerfect = [], allNoHit = [], allCycles = [], allMaddux = [];
+    bsFeatsEntries.forEach(en => {
+      bsGetFeatsList(en.summary, en.season).forEach(f => {
+        if (lgFilter && lgFilter !== "ALL" && f.lg && f.lg !== lgFilter) return;
+        const row = {
+          season: f.season,
+          date: f.date || "—",
+          player: f.player,
+          slug: f.slug,
+          fid: f.fid,
+          teamAbbr: f.teamAbbr || f.teamFull,
+          teamFull: f.teamFull || f.teamAbbr,
+          lg: f.lg || "—",
+          opponent: f.opponent || "—",
+          score: f.score || "—",
+          park: f.park || "—",
+          pc: hasVal(f.pc) ? num(f.pc) : null,
+          level: f.level || "ML",
+          verified: true,
+        };
+        if (f.kind === "perfect") allPerfect.push(row);
+        else if (f.kind === "no_hitter") allNoHit.push(row);
+        else if (f.kind === "cycle") allCycles.push(row);
+        else if (f.kind === "maddux") allMaddux.push(row);
+      });
+    });
     Object.values(paData.players).forEach(pl => {
       if (!pl || !Array.isArray(pl.awards)) return;
       pl.awards.forEach(a => {
@@ -5730,7 +5889,7 @@
       });
     });
 
-    const sortFeat = (arr) => arr.sort((a, b) => (b.season - a.season) || a.player.localeCompare(b.player));
+    const sortFeat = (arr) => arr.sort((a, b) => (b.verified ? 1 : 0) - (a.verified ? 1 : 0) || (b.season - a.season) || String(b.date || "").localeCompare(String(a.date || "")) || a.player.localeCompare(b.player));
     const lvFilter = STATE.featsLevel || "ML";
     const filterByLv = (arr) => lvFilter === "ALL" ? arr.slice() : arr.filter(r => r.level.toUpperCase() === "ML");
 
@@ -5741,8 +5900,12 @@
         const extra = (lvFilter === "ML" && minorCount > 0) ? ` (${minorCount} in the minors — switch to All Levels to view.)` : "";
         return `<h2 class="section-title">${esc(title)} <span class="sub">0</span></h2><div class="empty-note">None recorded in ${lvFilter === "ML" ? "ML" : "loaded seasons"} yet${extra} — S40–S67 player awards have not been fully scraped.</div>`;
       }
+      const hasBoxCols = shown.some(r => r.verified);
       const cols = [
-        { key: "season", label: "Season", align: "center", render: r => `<a href="#/seasons/${r.season}"><strong>S${r.season}</strong></a>` },
+        { key: "season", label: "Season", align: "center", render: r => `<a href="#/seasons/${r.season}"><strong>S${r.season}</strong></a>${r.verified ? `<span class="bs-src-tag">PBP</span>` : ""}` },
+      ];
+      if (hasBoxCols) cols.push({ key: "date", label: "Date", align: "center", render: r => esc(r.date || "—") });
+      cols.push(
         { key: "player", label: "Player", align: "left", render: r => `<a href="#/players/${esc(r.slug)}"><strong>${esc(r.player)}</strong></a>` },
         {
           key: "teamFull",
@@ -5751,10 +5914,20 @@
           render: r => r.fid
             ? `<a href="#/teams/${esc(r.fid)}/${r.season}" title="${esc(r.teamFull)}">${esc(r.teamAbbr)}</a> <span style="color:#666;font-size:11px;">(${esc(r.teamFull)})</span>`
             : esc(r.teamFull),
-        },
+        }
+      );
+      if (hasBoxCols) {
+        cols.push(
+          { key: "opponent", label: "Opponent", align: "left", render: r => esc(r.opponent || "—") },
+          { key: "score", label: "Score", align: "center", render: r => esc(r.score || "—") },
+          { key: "park", label: "Park", align: "left", render: r => esc(r.park || "—") },
+          { key: "pc", label: "PC", render: r => hasVal(r.pc) ? fmtInt(r.pc) : "—" }
+        );
+      }
+      cols.push(
         { key: "lg", label: "Lg", align: "center" },
-        { key: "level", label: "Level", align: "center" },
-      ];
+        { key: "level", label: "Level", align: "center" }
+      );
       return `<h2 class="section-title">${esc(title)} <span class="sub">${shown.length}</span></h2>${buildSortableTable(id, cols, shown)}`;
     };
 
@@ -5771,6 +5944,7 @@
       ${buildFeatTable("tbl-feat-pg", "Perfect Games", allPerfect)}
       ${buildFeatTable("tbl-feat-nh", "No-Hitters", allNoHit)}
       ${buildFeatTable("tbl-feat-cy", "Hit for the Cycle", allCycles)}
+      ${allMaddux.length ? buildFeatTable("tbl-feat-mx", "Maddux (CG SHO, <100 PC · S68+)", allMaddux) : ""}
     `;
   }
 
@@ -5876,6 +6050,15 @@
       return `<h2 class="section-title">${esc(title)} <span class="sub">${scopeLabel}${lf !== "ALL" ? ` · ${lf}` : ""}</span></h2><div class="rec-grid">${cards}</div>`;
     };
 
+    const bsRecIdx = await ensureBoxscoresIndexLoaded();
+    const bsRecSeasons = bsRecIdx ? getBoxscoreSeasonsDesc() : [];
+    const bsRecEntries = [];
+    for (const bsS of bsRecSeasons) {
+      const en = await ensureBoxscoresLoaded(bsS);
+      if (en) bsRecEntries.push(en);
+    }
+    const bsRecHtml = bsRecEntries.length ? renderBoxscoreRecordsSection(bsRecEntries, lf, ff) : "";
+
     const sList = getLoadedSeasonsDesc();
     const spanTxt = sList.length ? `S${sList[sList.length - 1]}–S${sList[0]} (${sList.length} loaded season${sList.length === 1 ? "" : "s"})` : "No seasons loaded";
 
@@ -5883,10 +6066,584 @@
       <h1 class="page-title">${esc(frTitle)} Leaders &amp; Records</h1>
       <p style="margin:0 0 6px;color:#555;font-size:12px;">${scopeLabel} leaders computed live across ${spanTxt}. Click <strong>Top 50</strong> on any card to expand.</p>
       ${controlsHtml}
+      ${bsRecHtml}
       ${renderSection("batting", "Batting Leaders & Records", isCareer ? data.careerBat : data.seasonBat)}
       ${renderSection("pitching", "Pitching Leaders & Records", isCareer ? data.careerPit : data.seasonPit)}
       ${renderSection("fielding", "Fielding Leaders & Records", isCareer ? data.careerFld : data.seasonFld)}
     `;
+  }
+
+  /* ---------------- S68+ Box-Score + Play-by-Play Foundation (data/boxscores/) ---------------- */
+  async function fetchJsonQuiet(url) {
+    try {
+      const res = await fetch(url);
+      if (!res || !res.ok) return null;
+      return await res.json();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function ensureBoxscoresIndexLoaded() {
+    if (STATE.boxscoresIndexLoaded) return STATE.boxscoresIndex;
+    STATE.boxscoresIndexLoaded = true;
+    const data = await fetchJsonQuiet("data/boxscores/index.json");
+    STATE.boxscoresIndex = (data && typeof data === "object") ? data : null;
+    return STATE.boxscoresIndex;
+  }
+
+  function getBoxscoreSeasonsDesc() {
+    const idx = STATE.boxscoresIndex;
+    if (!idx || !Array.isArray(idx.seasons)) return [];
+    const nums = idx.seasons.map(item => {
+      if (typeof item === "number" || typeof item === "string") return Number(item);
+      if (item && typeof item === "object") return Number(item.season || item.year || 0);
+      return 0;
+    }).filter(n => n > 0 && !isNaN(n));
+    return Array.from(new Set(nums)).sort((a, b) => b - a);
+  }
+
+  async function ensureBoxscoresLoaded(seasonNum) {
+    const s = Number(seasonNum);
+    if (!s || isNaN(s) || s < 68) return null;
+    if (Object.prototype.hasOwnProperty.call(STATE.boxscoresCache, s)) {
+      return STATE.boxscoresCache[s];
+    }
+    const idx = await ensureBoxscoresIndexLoaded();
+    if (idx && Array.isArray(idx.seasons) && idx.seasons.length > 0) {
+      const avail = getBoxscoreSeasonsDesc();
+      if (avail.length && !avail.includes(s)) {
+        STATE.boxscoresCache[s] = null;
+        return null;
+      }
+    }
+    const pad = padSeason2(s);
+    const [summary, players] = await Promise.all([
+      fetchJsonQuiet(`data/boxscores/s${pad}_summary.json`),
+      fetchJsonQuiet(`data/boxscores/s${pad}_players.json`),
+    ]);
+    if (!summary && !players) {
+      STATE.boxscoresCache[s] = null;
+      return null;
+    }
+    const entry = { season: s, summary: summary || null, players: players || null };
+    STATE.boxscoresCache[s] = entry;
+    return entry;
+  }
+
+  function bsPick(obj, keys) {
+    if (!obj || typeof obj !== "object") return undefined;
+    for (const k of keys) {
+      if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
+    }
+    return undefined;
+  }
+
+  function bsFmtSplitWL(val) {
+    if (!val && val !== 0) return "—";
+    if (typeof val === "string") return val;
+    if (typeof val === "object") {
+      const w = bsPick(val, ["w", "W"]);
+      const l = bsPick(val, ["l", "L"]);
+      if (w !== undefined && l !== undefined) return `${w}-${l}`;
+      if (val.record) return String(val.record);
+    }
+    return String(val);
+  }
+
+  function bsFmtSplitLine(val) {
+    if (!val) return "—";
+    if (typeof val === "string") return val;
+    if (typeof val === "object") {
+      if (val.line) return String(val.line);
+      if (val.slash) return String(val.slash);
+      const ba = bsPick(val, ["ba", "BA", "avg", "AVG"]);
+      const obp = bsPick(val, ["obp", "OBP"]);
+      const slg = bsPick(val, ["slg", "SLG"]);
+      const ops = bsPick(val, ["ops", "OPS"]);
+      const era = bsPick(val, ["era", "ERA"]);
+      const whip = bsPick(val, ["whip", "WHIP"]);
+      const ip = bsPick(val, ["ip", "IP"]);
+      const hr = bsPick(val, ["hr", "HR"]);
+      const rbi = bsPick(val, ["rbi", "RBI"]);
+      if (ba !== undefined || obp !== undefined || slg !== undefined) {
+        const parts = [];
+        if (ba !== undefined) parts.push(fmtRate(ba, 3));
+        if (obp !== undefined) parts.push(fmtRate(obp, 3));
+        if (slg !== undefined) parts.push(fmtRate(slg, 3));
+        let s = parts.join("/");
+        if (ops !== undefined) s += ` (${fmtRate(ops, 3)})`;
+        else if (hr !== undefined || rbi !== undefined) {
+          const tail = [];
+          if (hr !== undefined) tail.push(`${hr} HR`);
+          if (rbi !== undefined) tail.push(`${rbi} RBI`);
+          s += ` (${tail.join(", ")})`;
+        }
+        return s;
+      }
+      if (era !== undefined || ip !== undefined) {
+        const parts = [];
+        if (era !== undefined) parts.push(`${fmtDec(era, 2)} ERA`);
+        if (whip !== undefined) parts.push(`${fmtDec(whip, 2)} WHIP`);
+        if (ip !== undefined) parts.push(`${ip} IP`);
+        return parts.join(" · ");
+      }
+      const w = bsPick(val, ["w", "W"]);
+      const l = bsPick(val, ["l", "L"]);
+      if (w !== undefined && l !== undefined) return `${w}-${l}`;
+    }
+    return String(val);
+  }
+
+  function bsFmtPct(v, dec) {
+    if (!hasVal(v)) return "—";
+    const n = Number(v);
+    if (isNaN(n)) return esc(String(v));
+    const pct = Math.abs(n) <= 1.0 && n !== 0 ? n * 100 : n;
+    return `${pct.toFixed(dec === undefined ? 1 : dec)}%`;
+  }
+
+  function bsFmtSigned(v, dec) {
+    if (!hasVal(v)) return "—";
+    const n = Number(v);
+    if (isNaN(n)) return esc(String(v));
+    const d = dec === undefined ? 2 : dec;
+    const s = n.toFixed(d);
+    return n > 0 ? `+${s}` : s;
+  }
+
+  function bsGetPlayerBucket(playersData, cat) {
+    if (!playersData || typeof playersData !== "object") return null;
+    return playersData[cat] || (playersData.players && playersData.players[cat]) || null;
+  }
+
+  function bsFindPlayerRecord(playersData, cat, name, pid, slug) {
+    const bucket = bsGetPlayerBucket(playersData, cat);
+    if (!bucket) return null;
+    const targetSlug = slug || slugify(name || "");
+    const targetName = String(name || "").trim().toLowerCase();
+    const targetPid = pid !== undefined && pid !== null && pid !== "" ? String(pid) : null;
+
+    if (Array.isArray(bucket)) {
+      for (const r of bucket) {
+        if (!r || typeof r !== "object") continue;
+        if (targetPid && r.pid !== undefined && String(r.pid) === targetPid) return r;
+        const rn = String(r.player || r.name || "").trim().toLowerCase();
+        if (rn && rn === targetName) return r;
+        if (r.slug && r.slug === targetSlug) return r;
+        if (rn && slugify(rn) === targetSlug) return r;
+      }
+      return null;
+    }
+
+    if (typeof bucket === "object") {
+      if (targetPid && bucket[targetPid]) return bucket[targetPid];
+      if (targetSlug && bucket[targetSlug]) return bucket[targetSlug];
+      if (name && bucket[name]) return bucket[name];
+      if (targetName && bucket[targetName]) return bucket[targetName];
+      for (const v of Object.values(bucket)) {
+        if (!v || typeof v !== "object") continue;
+        if (targetPid && v.pid !== undefined && String(v.pid) === targetPid) return v;
+        const vn = String(v.player || v.name || "").trim().toLowerCase();
+        if (vn && (vn === targetName || slugify(vn) === targetSlug)) return v;
+      }
+    }
+    return null;
+  }
+
+  function bsNormalizeBucketList(playersData, cat) {
+    const bucket = bsGetPlayerBucket(playersData, cat);
+    if (!bucket) return [];
+    if (Array.isArray(bucket)) return bucket.filter(Boolean);
+    if (typeof bucket === "object") {
+      return Object.entries(bucket).map(([k, v]) => {
+        if (!v || typeof v !== "object") return null;
+        return Object.assign({ _key: k }, v);
+      }).filter(Boolean);
+    }
+    return [];
+  }
+
+  function bsGetTeamSummary(summaryData, fid, abbr, name) {
+    if (!summaryData || typeof summaryData !== "object") return null;
+    const teams = summaryData.teams;
+    if (!teams) return null;
+    const fStr = String(fid);
+    const abbrU = String(abbr || "").toUpperCase();
+    const nameL = String(name || "").toLowerCase();
+
+    if (Array.isArray(teams)) {
+      return teams.find(t =>
+        (t && t.fid !== undefined && String(t.fid) === fStr) ||
+        (t && abbrU && String(t.abbr || t.tm || "").toUpperCase() === abbrU) ||
+        (t && nameL && String(t.team || t.name || "").toLowerCase() === nameL)
+      ) || null;
+    }
+    if (typeof teams === "object") {
+      if (teams[fStr]) return teams[fStr];
+      if (abbrU && teams[abbrU]) return teams[abbrU];
+      for (const [k, v] of Object.entries(teams)) {
+        if (!v || typeof v !== "object") continue;
+        if (String(v.fid || k) === fStr) return v;
+        if (abbrU && String(v.abbr || v.tm || k).toUpperCase() === abbrU) return v;
+        if (nameL && String(v.team || v.name || "").toLowerCase() === nameL) return v;
+      }
+    }
+    return null;
+  }
+
+  function bsGetParkFactors(summaryData) {
+    if (!summaryData || typeof summaryData !== "object") return [];
+    const pf = summaryData.park_factors;
+    if (!pf) return [];
+    const norm = (item, keyName) => {
+      if (!item || typeof item !== "object") return null;
+      return {
+        ballpark: item.ballpark || item.park || item.name || keyName || "—",
+        fid: item.fid !== undefined ? item.fid : null,
+        team: item.team || item.abbr || "",
+        games: bsPick(item, ["games", "g", "G"]),
+        R: bsPick(item, ["R", "r", "runs", "pf_r", "PF_R"]),
+        HR: bsPick(item, ["HR", "hr", "pf_hr", "PF_HR"]),
+        B2: bsPick(item, ["2B", "b2", "doubles", "pf_2b", "PF_2B"]),
+        B3: bsPick(item, ["3B", "b3", "triples", "pf_3b", "PF_3B"]),
+        H: bsPick(item, ["H", "h", "hits", "pf_h", "PF_H"]),
+      };
+    };
+    if (Array.isArray(pf)) return pf.map(it => norm(it, "")).filter(Boolean);
+    if (typeof pf === "object") {
+      return Object.entries(pf).map(([k, v]) => norm(v, k)).filter(Boolean);
+    }
+    return [];
+  }
+
+  function bsGetFeatsList(summaryData, seasonNum) {
+    if (!summaryData || typeof summaryData !== "object" || !summaryData.feats) return [];
+    const f = summaryData.feats;
+    const out = [];
+    const pushItem = (it, defaultType) => {
+      if (!it || typeof it !== "object") return;
+      const tRaw = String(it.type || it.feat || it.kind || defaultType || "").toLowerCase();
+      let kind = "";
+      if (tRaw.includes("perfect")) kind = "perfect";
+      else if (tRaw.includes("no_hit") || tRaw.includes("no-hit") || tRaw.includes("no hit")) kind = "no_hitter";
+      else if (tRaw.includes("cycle")) kind = "cycle";
+      else if (tRaw.includes("maddux")) kind = "maddux";
+      if (!kind) return;
+      const player = it.player || it.name || "";
+      out.push({
+        kind,
+        season: Number(it.season || seasonNum || 68),
+        date: it.date || it.game_date || "—",
+        player,
+        slug: it.slug || slugify(player),
+        fid: it.fid !== undefined ? String(it.fid) : null,
+        teamAbbr: it.team_abbr || it.abbr || it.team || "",
+        teamFull: it.team_name || it.team || it.franchise || "",
+        lg: String(it.lg || it.league || "—").toUpperCase(),
+        opponent: it.opponent || it.opp || "—",
+        score: it.score || it.result || "—",
+        park: it.park || it.ballpark || "—",
+        pc: bsPick(it, ["pc", "PC", "pitches", "pitch_count"]),
+        level: String(it.level || "ML"),
+        verified: true,
+      });
+    };
+    if (Array.isArray(f)) {
+      f.forEach(it => pushItem(it, ""));
+    } else if (typeof f === "object") {
+      Object.entries(f).forEach(([k, arr]) => {
+        if (Array.isArray(arr)) arr.forEach(it => pushItem(it, k));
+      });
+    }
+    return out;
+  }
+
+  function bsGetTeamGames(summaryData, fid, abbr, teamObj) {
+    const src = (teamObj && (teamObj.games || teamObj.recent_games || teamObj.box_scores)) ||
+      (summaryData && (summaryData.games || summaryData.box_scores || summaryData.recent_games)) || null;
+    if (!Array.isArray(src)) return [];
+    const fStr = String(fid);
+    const abbrU = String(abbr || "").toUpperCase();
+    const isTeamLocal = teamObj && (src === teamObj.games || src === teamObj.recent_games || src === teamObj.box_scores);
+    const filtered = isTeamLocal ? src : src.filter(g => {
+      if (!g || typeof g !== "object") return false;
+      const hFid = g.home_fid !== undefined ? String(g.home_fid) : "";
+      const aFid = g.away_fid !== undefined ? String(g.away_fid) : "";
+      const tFid = g.fid !== undefined ? String(g.fid) : "";
+      const hTm = String(g.home || g.home_abbr || "").toUpperCase();
+      const aTm = String(g.away || g.away_abbr || "").toUpperCase();
+      return hFid === fStr || aFid === fStr || tFid === fStr || (abbrU && (hTm === abbrU || aTm === abbrU));
+    });
+    return filtered.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  }
+
+  function bsGetPogLeaders(summaryData, fid, abbr, teamObj) {
+    const local = teamObj && (teamObj.pog_leaders || teamObj.pog);
+    if (Array.isArray(local) && local.length) return local;
+    const global = summaryData && summaryData.pog_leaders;
+    if (!Array.isArray(global)) return [];
+    const fStr = String(fid);
+    const abbrU = String(abbr || "").toUpperCase();
+    return global.filter(p =>
+      (p && p.fid !== undefined && String(p.fid) === fStr) ||
+      (p && abbrU && String(p.team || p.abbr || "").toUpperCase() === abbrU)
+    );
+  }
+
+  function renderPlayerBoxscoreSection(playerName, entries) {
+    if (!entries || !entries.length) return "";
+    const latest = entries[0];
+    const hasBat = !!latest.bat;
+    const hasPit = !!latest.pit;
+    const hasFld = !!latest.fld;
+    if (!hasBat && !hasPit && !hasFld) return "";
+
+    let tab = STATE.bsPlayerTab || "auto";
+    if (tab === "auto" || (tab === "batting" && !hasBat) || (tab === "pitching" && !hasPit) || (tab === "fielding" && !hasFld)) {
+      tab = hasPit ? "pitching" : (hasBat ? "batting" : "fielding");
+    }
+
+    const tabsHtml = [
+      hasBat ? `<button type="button" class="pill-btn${tab === "batting" ? " active" : ""}" data-bs-player-tab="batting">Batting</button>` : "",
+      hasPit ? `<button type="button" class="pill-btn${tab === "pitching" ? " active" : ""}" data-bs-player-tab="pitching">Pitching</button>` : "",
+      hasFld ? `<button type="button" class="pill-btn${tab === "fielding" ? " active" : ""}" data-bs-player-tab="fielding">Fielding</button>` : "",
+    ].filter(Boolean).join("");
+
+    const kvRows = (pairs) => pairs
+      .filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== "—")
+      .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("");
+
+    let body = "";
+    if (tab === "pitching" && hasPit) {
+      const r = latest.pit;
+      const stripItems = [
+        ["PC", hasVal(bsPick(r, ["pc", "PC"])) ? fmtInt(bsPick(r, ["pc", "PC"])) : "—"],
+        ["PC/IP", hasVal(bsPick(r, ["pc_ip", "PC_IP", "pc_per_ip"])) ? fmtDec(bsPick(r, ["pc_ip", "PC_IP", "pc_per_ip"]), 1) : "—"],
+        ["avg GSc", hasVal(bsPick(r, ["gsc", "GSc", "avg_gsc"])) ? fmtDec(bsPick(r, ["gsc", "GSc", "avg_gsc"]), 1) : "—"],
+        ["QS", hasVal(bsPick(r, ["qs", "QS"])) ? fmtInt(bsPick(r, ["qs", "QS"])) : "—"],
+        ["Maddux", hasVal(bsPick(r, ["maddux", "Maddux"])) ? fmtInt(bsPick(r, ["maddux", "Maddux"])) : "—"],
+        ["WPA", hasVal(bsPick(r, ["wpa", "WPA"])) ? bsFmtSigned(bsPick(r, ["wpa", "WPA"]), 2) : "—"],
+        ["RE24", hasVal(bsPick(r, ["re24", "RE24"])) ? bsFmtSigned(bsPick(r, ["re24", "RE24"]), 2) : "—"],
+      ];
+      const stripHtml = `<div class="bs-strip">${stripItems.map(([k, v]) => `<div class="bs-strip-item"><span class="bs-strip-k">${esc(k)}</span><span class="bs-strip-v">${v}</span></div>`).join("")}</div>`;
+
+      const reliefPairs = [
+        ["HLD / BS", (hasVal(bsPick(r, ["hld", "HLD"])) || hasVal(bsPick(r, ["bs", "BS"]))) ? `${fmtInt(bsPick(r, ["hld", "HLD"]) || 0)} / ${fmtInt(bsPick(r, ["bs", "BS"]) || 0)}` : "—"],
+        ["IRS%", bsFmtPct(bsPick(r, ["irs_pct", "IRS_pct", "IRS%"]), 1)],
+        ["SD / MD", (hasVal(bsPick(r, ["sd", "SD"])) || hasVal(bsPick(r, ["md", "MD"]))) ? `${fmtInt(bsPick(r, ["sd", "SD"]) || 0)} / ${fmtInt(bsPick(r, ["md", "MD"]) || 0)}` : "—"],
+      ];
+      const battedPairs = [
+        ["GB%", bsFmtPct(bsPick(r, ["gb_pct", "GB_pct", "GB%"]), 1)],
+        ["FB%", bsFmtPct(bsPick(r, ["fb_pct", "FB_pct", "FB%"]), 1)],
+        ["HR/FB", bsFmtPct(bsPick(r, ["hr_fb", "HR_FB", "HR/FB"]), 1)],
+        ["K%", bsFmtPct(bsPick(r, ["k_pct", "K_pct", "K%"]), 1)],
+        ["BB%", bsFmtPct(bsPick(r, ["bb_pct", "BB_pct", "BB%"]), 1)],
+        ["FIP / xFIP", (hasVal(bsPick(r, ["fip", "FIP"])) || hasVal(bsPick(r, ["xfip", "xFIP"]))) ? `${hasVal(bsPick(r, ["fip", "FIP"])) ? fmtDec(bsPick(r, ["fip", "FIP"]), 2) : "—"} / ${hasVal(bsPick(r, ["xfip", "xFIP"])) ? fmtDec(bsPick(r, ["xfip", "xFIP"]), 2) : "—"}` : "—"],
+      ];
+      const splitsObj = r.splits || {};
+      const restObj = r.rest || splitsObj.rest || {};
+      const splitPairs = [
+        ["Home", esc(bsFmtSplitLine(r.home || splitsObj.home))],
+        ["Away", esc(bsFmtSplitLine(r.away || splitsObj.away))],
+        ["4 Days Rest", esc(bsFmtSplitLine(restObj["4_days"] || restObj["4"] || r.rest_4))],
+        ["5+ Days Rest", esc(bsFmtSplitLine(restObj["5_plus"] || restObj["5+"] || r.rest_5))],
+      ];
+      body = `${stripHtml}<div class="bs-split-grid">
+        <div class="bs-split-card"><h4>Batted Ball &amp; Command</h4><table class="bs-kv-table"><tbody>${kvRows(battedPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
+        <div class="bs-split-card"><h4>Bullpen / Leverage</h4><table class="bs-kv-table"><tbody>${kvRows(reliefPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
+        <div class="bs-split-card"><h4>Home / Away &amp; Rest</h4><table class="bs-kv-table"><tbody>${kvRows(splitPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
+      </div>`;
+    } else if (tab === "batting" && hasBat) {
+      const r = latest.bat;
+      const stripItems = [
+        ["ISO", hasVal(bsPick(r, ["iso", "ISO"])) ? fmtRate(bsPick(r, ["iso", "ISO"]), 3) : "—"],
+        ["BABIP", hasVal(bsPick(r, ["babip", "BABIP"])) ? fmtRate(bsPick(r, ["babip", "BABIP"]), 3) : "—"],
+        ["wOBA", hasVal(bsPick(r, ["woba", "wOBA"])) ? fmtRate(bsPick(r, ["woba", "wOBA"]), 3) : "—"],
+        ["wRC+", hasVal(bsPick(r, ["wrc_plus", "wRC+", "wRC_plus"])) ? fmtInt(bsPick(r, ["wrc_plus", "wRC+", "wRC_plus"])) : "—"],
+        ["WPA", hasVal(bsPick(r, ["wpa", "WPA"])) ? bsFmtSigned(bsPick(r, ["wpa", "WPA"]), 2) : "—"],
+        ["RE24", hasVal(bsPick(r, ["re24", "RE24"])) ? bsFmtSigned(bsPick(r, ["re24", "RE24"]), 2) : "—"],
+        ["Clutch", hasVal(bsPick(r, ["clutch", "Clutch"])) ? bsFmtSigned(bsPick(r, ["clutch", "Clutch"]), 2) : "—"],
+      ];
+      const stripHtml = `<div class="bs-strip">${stripItems.map(([k, v]) => `<div class="bs-strip-item"><span class="bs-strip-k">${esc(k)}</span><span class="bs-strip-v">${v}</span></div>`).join("")}</div>`;
+
+      const sitObj = r.situational || r.splits || {};
+      const spray = r.spray || {};
+      const bbObj = r.batted_ball || {};
+      const sitPairs = [
+        ["2-Out RBI", hasVal(bsPick(r, ["two_out_rbi", "rbi_2out", "2out_rbi"])) ? fmtInt(bsPick(r, ["two_out_rbi", "rbi_2out", "2out_rbi"])) : "—"],
+        ["RISP", esc(bsFmtSplitLine(r.risp || sitObj.risp))],
+        ["Bases Loaded", esc(bsFmtSplitLine(r.bases_loaded || sitObj.bases_loaded))],
+        ["Hit Streak (Max)", hasVal(bsPick(r, ["max_hit_streak", "hit_streak", "streaks"])) ? esc(String(bsPick(r, ["max_hit_streak", "hit_streak", "streaks"]))) : "—"],
+      ];
+      const sprayPairs = [
+        ["Spray LF / CF / RF", (hasVal(spray.lf || r.lf_pct) || hasVal(spray.cf || r.cf_pct) || hasVal(spray.rf || r.rf_pct)) ? `${bsFmtPct(spray.lf !== undefined ? spray.lf : r.lf_pct, 0)} / ${bsFmtPct(spray.cf !== undefined ? spray.cf : r.cf_pct, 0)} / ${bsFmtPct(spray.rf !== undefined ? spray.rf : r.rf_pct, 0)}` : "—"],
+        ["GB%", bsFmtPct(bsPick(bbObj, ["gb_pct", "GB%"]) !== undefined ? bsPick(bbObj, ["gb_pct", "GB%"]) : bsPick(r, ["gb_pct", "GB%"]), 1)],
+        ["FB%", bsFmtPct(bsPick(bbObj, ["fb_pct", "FB%"]) !== undefined ? bsPick(bbObj, ["fb_pct", "FB%"]) : bsPick(r, ["fb_pct", "FB%"]), 1)],
+        ["LD%", bsFmtPct(bsPick(bbObj, ["ld_pct", "LD%"]) !== undefined ? bsPick(bbObj, ["ld_pct", "LD%"]) : bsPick(r, ["ld_pct", "LD%"]), 1)],
+        ["PU%", bsFmtPct(bsPick(bbObj, ["pu_pct", "PU%"]) !== undefined ? bsPick(bbObj, ["pu_pct", "PU%"]) : bsPick(r, ["pu_pct", "PU%"]), 1)],
+      ];
+      const splitPairs = [
+        ["Home", esc(bsFmtSplitLine(r.home || sitObj.home))],
+        ["Away", esc(bsFmtSplitLine(r.away || sitObj.away))],
+        ["vs LHP", esc(bsFmtSplitLine(r.vs_lhp || sitObj.vs_lhp || sitObj.vs_l))],
+        ["vs RHP", esc(bsFmtSplitLine(r.vs_rhp || sitObj.vs_rhp || sitObj.vs_r))],
+      ];
+      body = `${stripHtml}<div class="bs-split-grid">
+        <div class="bs-split-card"><h4>Situational &amp; Streaks</h4><table class="bs-kv-table"><tbody>${kvRows(sitPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
+        <div class="bs-split-card"><h4>Spray &amp; Batted Ball</h4><table class="bs-kv-table"><tbody>${kvRows(sprayPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
+        <div class="bs-split-card"><h4>Home / Away &amp; Platoon</h4><table class="bs-kv-table"><tbody>${kvRows(splitPairs) || '<tr><td colspan="2">—</td></tr>'}</tbody></table></div>
+      </div>`;
+    } else if (tab === "fielding" && hasFld) {
+      const f = latest.fld;
+      const byPos = Array.isArray(f.by_position) ? f.by_position : (f.positions && typeof f.positions === "object" ? Object.entries(f.positions).map(([pos, val]) => Object.assign({ pos }, val)) : [f]);
+      const trs = byPos.map(row => {
+        const net = bsPick(row, ["fld_net", "plus_minus", "net", "drs"]);
+        const csPct = bsPick(row, ["cs_pct", "CS%"]);
+        const pb = bsPick(row, ["pb", "PB"]);
+        return `<tr>
+          <td class="center"><strong>${esc(row.pos || row.position || "—")}</strong></td>
+          <td>${hasVal(row.inn || row.Inn) ? esc(String(row.inn || row.Inn)) : "—"}</td>
+          <td>${hasVal(row.plays_made) ? fmtInt(row.plays_made) : "—"}</td>
+          <td>${hasVal(row.chances || row.ch) ? fmtInt(row.chances || row.ch) : "—"}</td>
+          <td class="bold">${hasVal(net) ? bsFmtSigned(net, 1) : "—"}</td>
+          <td>${hasVal(csPct) ? bsFmtPct(csPct, 1) : "—"}</td>
+          <td>${hasVal(pb) ? fmtInt(pb) : "—"}</td>
+        </tr>`;
+      }).join("");
+      body = `<div class="table-wrap"><table class="stats"><thead><tr><th class="center">Pos</th><th>Inn</th><th>Plays</th><th>Ch</th><th>Fielding +/-</th><th>CS%</th><th>PB</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+    }
+
+    return `
+      <h2 class="section-title">Box-Score Advanced &amp; Splits (S${latest.season}+) <span class="bs-era-badge">S68+ Box-Score Era</span></h2>
+      <div class="pill-nav" style="margin:0 0 8px;">${tabsHtml}</div>
+      ${body}
+    `;
+  }
+
+  function renderTeamBoxscoreSections(bsEntry, fid, s, abbr) {
+    if (!bsEntry || !bsEntry.summary) return { headerExtra: "", bodyHtml: "", teamObj: null };
+    const tm = bsGetTeamSummary(bsEntry.summary, fid, abbr, "");
+    const headerLines = [];
+    let bodyHtml = "";
+
+    if (tm) {
+      const haHome = bsFmtSplitWL(tm.home || (tm.splits && tm.splits.home));
+      const haAway = bsFmtSplitWL(tm.away || (tm.splits && tm.splits.away));
+      const oneRun = bsFmtSplitWL(tm.one_run || tm["1_run"] || (tm.splits && tm.splits.one_run));
+      const extraInn = bsFmtSplitWL(tm.extra_inn || tm.extras || (tm.splits && tm.splits.extra_inn));
+      const streak = tm.longest_streak || (tm.max_win_streak || tm.max_loss_streak ? `W${tm.max_win_streak || 0} / L${tm.max_loss_streak || 0}` : "");
+      const parts = [];
+      if (haHome !== "—" || haAway !== "—") parts.push(`<strong>Home:</strong> ${esc(haHome)} &nbsp;|&nbsp; <strong>Away:</strong> ${esc(haAway)}`);
+      if (oneRun !== "—") parts.push(`<strong>1-Run:</strong> ${esc(oneRun)}`);
+      if (extraInn !== "—") parts.push(`<strong>Extra-Inn:</strong> ${esc(extraInn)}`);
+      if (streak) parts.push(`<strong>Longest W/L:</strong> ${esc(streak)}`);
+      if (parts.length) headerLines.push(`<p>${parts.join(" &nbsp;|&nbsp; ")} <span class="bs-era-badge">S68+</span></p>`);
+
+      const stripItems = [];
+      if (hasVal(tm.pc || tm.PC)) stripItems.push(["Team PC", fmtInt(tm.pc || tm.PC)]);
+      if (hasVal(tm.qs || tm.QS)) stripItems.push(["QS", fmtInt(tm.qs || tm.QS)]);
+      if (hasVal(tm.avg_gsc || tm.GSc)) stripItems.push(["avg GSc", fmtDec(tm.avg_gsc || tm.GSc, 1)]);
+      if (hasVal(tm.fld_net)) stripItems.push(["fld_net +/-", bsFmtSigned(tm.fld_net, 1)]);
+      const pog = bsGetPogLeaders(bsEntry.summary, fid, abbr, tm);
+      if (pog.length) {
+        const pogTxt = pog.slice(0, 3).map(p => `<a href="#/players/${esc(p.slug || slugify(p.player || p.name))}">${esc(p.player || p.name)}</a> (${fmtInt(p.pog || p.count || 0)})`).join(", ");
+        stripItems.push(["POG Leaders", pogTxt]);
+      }
+      if (stripItems.length) {
+        bodyHtml += `<h2 class="section-title" id="sec-bs-${fid}-${s}">Box-Score Pitching / Fielding / POG <span class="bs-era-badge">S${s}</span></h2>
+          <div class="bs-strip">${stripItems.map(([k, v]) => `<div class="bs-strip-item"><span class="bs-strip-k">${esc(k)}</span><span class="bs-strip-v">${v}</span></div>`).join("")}</div>`;
+      }
+    }
+
+    const games = bsGetTeamGames(bsEntry.summary, fid, abbr, tm);
+    if (games.length) {
+      const trs = games.slice(0, 25).map(g => {
+        const dt = g.date || "—";
+        const opp = g.opponent || (String(g.home_fid) === String(fid) ? `vs ${g.away || g.away_abbr || "—"}` : `@ ${g.home || g.home_abbr || "—"}`);
+        const score = g.score || (hasVal(g.rs) && hasVal(g.ra) ? `${Number(g.rs) > Number(g.ra) ? "W" : "L"} ${g.rs}-${g.ra}` : "—");
+        const park = g.park || g.ballpark || "—";
+        const dec = [g.wp ? `W: ${g.wp}` : "", g.lp ? `L: ${g.lp}` : ""].filter(Boolean).join(" / ") || (g.decision || "—");
+        const pogName = g.pog || g.player_of_game || "";
+        const pogCell = pogName ? `<a href="#/players/${esc(slugify(pogName))}">${esc(pogName)}</a>` : "—";
+        return `<tr>
+          <td class="center">${esc(dt)}</td>
+          <td class="left">${esc(opp)}</td>
+          <td class="center"><strong>${esc(score)}</strong></td>
+          <td class="left">${esc(park)}</td>
+          <td class="left">${esc(dec)}</td>
+          <td class="left">${pogCell}</td>
+        </tr>`;
+      }).join("");
+      bodyHtml += `<h2 class="section-title">Recent / Season Box Scores <span class="sub">${games.length} game${games.length === 1 ? "" : "s"}</span></h2>
+        <div class="table-wrap"><table class="stats"><thead><tr><th class="center">Date</th><th class="left">Opponent</th><th class="center">Score</th><th class="left">Park</th><th class="left">W/L Pitcher</th><th class="left">POG</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+    }
+
+    return { headerExtra: headerLines.join(""), bodyHtml, teamObj: tm };
+  }
+
+  function renderBoxscoreRecordsSection(bsEntries, lf, ff) {
+    if (!bsEntries || !bsEntries.length) return "";
+    const batRows = [], pitRows = [], fldRows = [], pogRows = [];
+    bsEntries.forEach(entry => {
+      const s = entry.season;
+      if (entry.players) {
+        bsNormalizeBucketList(entry.players, "batting").forEach(r => {
+          const rLg = String(r.lg || r.league || "").toUpperCase();
+          if (lf && lf !== "ALL" && rLg && rLg !== lf) return;
+          if (ff && ff !== "ALL" && r.fid !== undefined && String(r.fid) !== String(ff)) return;
+          batRows.push(Object.assign({ season: s, slug: r.slug || slugify(r.player || r.name || ""), player: r.player || r.name || "—", meta: `S${s}${r.team || r.abbr ? " " + (r.team || r.abbr) : ""}` }, r));
+        });
+        bsNormalizeBucketList(entry.players, "pitching").forEach(r => {
+          const rLg = String(r.lg || r.league || "").toUpperCase();
+          if (lf && lf !== "ALL" && rLg && rLg !== lf) return;
+          if (ff && ff !== "ALL" && r.fid !== undefined && String(r.fid) !== String(ff)) return;
+          pitRows.push(Object.assign({ season: s, slug: r.slug || slugify(r.player || r.name || ""), player: r.player || r.name || "—", meta: `S${s}${r.team || r.abbr ? " " + (r.team || r.abbr) : ""}` }, r));
+        });
+        bsNormalizeBucketList(entry.players, "fielding").forEach(r => {
+          const rLg = String(r.lg || r.league || "").toUpperCase();
+          if (lf && lf !== "ALL" && rLg && rLg !== lf) return;
+          if (ff && ff !== "ALL" && r.fid !== undefined && String(r.fid) !== String(ff)) return;
+          fldRows.push(Object.assign({ season: s, slug: r.slug || slugify(r.player || r.name || ""), player: r.player || r.name || "—", meta: `S${s}${r.team || r.abbr ? " " + (r.team || r.abbr) : ""}` }, r));
+        });
+      }
+      if (entry.summary && Array.isArray(entry.summary.pog_leaders)) {
+        entry.summary.pog_leaders.forEach(p => {
+          const rLg = String(p.lg || p.league || "").toUpperCase();
+          if (lf && lf !== "ALL" && rLg && rLg !== lf) return;
+          if (ff && ff !== "ALL" && p.fid !== undefined && String(p.fid) !== String(ff)) return;
+          pogRows.push({
+            season: s,
+            slug: p.slug || slugify(p.player || p.name || ""),
+            player: p.player || p.name || "—",
+            meta: `S${s}${p.team || p.abbr ? " " + (p.team || p.abbr) : ""}`,
+            pog: num(p.pog !== undefined ? p.pog : p.count),
+          });
+        });
+      }
+    });
+
+    const cards = [];
+    const addCard = (title, rows, key, fmt) => {
+      const valid = rows.filter(r => hasVal(r[key])).sort((a, b) => Number(b[key]) - Number(a[key])).slice(0, 5);
+      if (!valid.length) return;
+      const trs = valid.map((r, i) => `<tr><td class="rank">${i + 1}.</td><td class="left"><a href="#/players/${esc(r.slug)}">${esc(r.player)}</a> <span class="rec-meta">(${esc(r.meta)})</span></td><td class="bold">${fmt(r[key])}</td></tr>`).join("");
+      cards.push(`<div class="rec-card"><h3><span>${esc(title)}</span></h3><table class="mini"><tbody>${trs}</tbody></table></div>`);
+    };
+    addCard("PC (Pitching)", pitRows, "pc", fmtInt);
+    addCard("QS (Quality Starts)", pitRows, "qs", fmtInt);
+    addCard("avg GSc", pitRows, "avg_gsc", v => fmtDec(v, 1));
+    if (!pitRows.some(r => hasVal(r.avg_gsc))) addCard("avg GSc", pitRows, "gsc", v => fmtDec(v, 1));
+    addCard("WPA (Pitching)", pitRows, "wpa", v => bsFmtSigned(v, 2));
+    addCard("WPA (Batting)", batRows, "wpa", v => bsFmtSigned(v, 2));
+    addCard("RE24 (Batting)", batRows, "re24", v => bsFmtSigned(v, 2));
+    addCard("2-Out RBI", batRows, "two_out_rbi", fmtInt);
+    addCard("RISP BA", batRows, "risp_ba", v => fmtRate(v, 3));
+    addCard("Fielding +/-", fldRows, "fld_net", v => bsFmtSigned(v, 1));
+    addCard("POG", pogRows, "pog", fmtInt);
+
+    if (!cards.length) return "";
+    return `<h2 class="section-title">S68+ Box-Score Leaders <span class="bs-era-badge">S68+ Box-Score Era</span></h2><div class="rec-grid">${cards.join("")}</div>`;
   }
 
   /* ---------------- Ratings (data/ratings/ratings_history.json) ---------------- */
@@ -7159,6 +7916,13 @@
         return;
       }
 
+      const bsPTab = e.target.closest("[data-bs-player-tab]");
+      if (bsPTab) {
+        STATE.bsPlayerTab = bsPTab.getAttribute("data-bs-player-tab");
+        handleRoute();
+        return;
+      }
+
       const azBtn = e.target.closest("[data-az]");
       if (azBtn) {
         STATE.playerAZ = azBtn.getAttribute("data-az");
@@ -7255,7 +8019,7 @@
   }
 
   // Expose minimal API for automated verification
-  window.__BREF_APP__ = { STATE, handleRoute, renderHome, renderTeams, renderFranchise, renderTeamSeason, renderPlayers, renderPlayer, renderSeasons, renderSeasonDetail, renderLeaders, renderPlayoffs, renderAwards, renderBallparks, renderRecords, renderRatings, renderCoaches, toFranchiseArray, toSeasonArray, normalizeLoadedIndex };
+  window.__BREF_APP__ = { STATE, handleRoute, ensureBoxscoresLoaded, ensureBoxscoresIndexLoaded, renderHome, renderTeams, renderFranchise, renderTeamSeason, renderPlayers, renderPlayer, renderSeasons, renderSeasonDetail, renderLeaders, renderPlayoffs, renderAwards, renderBallparks, renderRecords, renderRatings, renderCoaches, toFranchiseArray, toSeasonArray, normalizeLoadedIndex };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);

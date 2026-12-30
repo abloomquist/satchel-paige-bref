@@ -1266,3 +1266,94 @@ tr.season-sep td {
 .aw-tm a {
   color: #555;
 }
+
+/* ===== S68+ Box-Score Advanced Stats & Splits ===== */
+.bs-era-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #5c1a1a;
+  background: #f5eaea;
+  border: 1px solid #d4b2b2;
+  border-radius: 2px;
+  vertical-align: middle;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.bs-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  margin: 8px 0 12px;
+  background: #f8f8f5;
+  border: 1px solid #c8c8b8;
+  font-size: 12px;
+}
+.bs-strip-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 72px;
+}
+.bs-strip-k {
+  font-size: 10px;
+  font-weight: 700;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.bs-strip-v {
+  font-size: 13px;
+  font-weight: 700;
+  color: #111;
+  font-variant-numeric: tabular-nums;
+}
+.bs-split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+.bs-split-card {
+  background: #fff;
+  border: 1px solid #ccc;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.bs-split-card h4 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #444;
+  text-transform: uppercase;
+  border-bottom: 1px solid #ddd;
+  padding-bottom: 3px;
+}
+.bs-kv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.bs-kv-table td {
+  padding: 2px 4px;
+  border-bottom: 1px solid #eee;
+}
+.bs-kv-table td:last-child {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bs-src-tag {
+  display: inline-block;
+  padding: 0 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #2b542c;
+  background: #eaf4ea;
+  border: 1px solid #b8d8b8;
+  border-radius: 2px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
