@@ -3728,11 +3728,12 @@
     await ensureRatingsLoaded();
     const pRatings = findPlayerRatings(p);
     const ratingsHtml = buildPlayerRatingsSection(pRatings);
-    const rAge = (pRatings && hasVal(pRatings.age)) ? pRatings.age : bio.age;
-    const rBt = (pRatings && pRatings.b_t) ? pRatings.b_t : "";
-    const rHt = (pRatings && pRatings.height) ? pRatings.height : bio.height;
-    const rWt = (pRatings && pRatings.weight) ? pRatings.weight : bio.weight;
-    const rBorn = (pRatings && pRatings.born) ? pRatings.born : bio.born;
+    const pRatingsLatest = pRatings ? (getLatestSeasonRatingsObj(pRatings) || {}) : {};
+    const rAge = (pRatings && hasVal(pRatings.age)) ? pRatings.age : (hasVal(pRatingsLatest.age) ? pRatingsLatest.age : bio.age);
+    const rBt = (pRatings && pRatings.b_t) ? pRatings.b_t : (pRatingsLatest.b_t || "");
+    const rHt = (pRatings && pRatings.height) ? pRatings.height : ((pRatingsLatest.ratings && pRatingsLatest.ratings.HT) || bio.height);
+    const rWt = (pRatings && pRatings.weight) ? pRatings.weight : ((pRatingsLatest.ratings && pRatingsLatest.ratings.WT) || bio.weight);
+    const rBorn = (pRatings && (pRatings.born || pRatings.birthplace)) ? (pRatings.born || pRatings.birthplace) : bio.born;
     const rPitches = (pRatings && pRatings.pitches) ? (Array.isArray(pRatings.pitches) ? pRatings.pitches.join(", ") : pRatings.pitches) : (bio.pitch_mix ? (Array.isArray(bio.pitch_mix) ? bio.pitch_mix.join(", ") : bio.pitch_mix) : "");
     const rSal = (pRatings && hasVal(pRatings.salary)) ? pRatings.salary : "";
     const rMlYrs = (pRatings && hasVal(pRatings.ml_years)) ? pRatings.ml_years : "";
@@ -4952,7 +4953,6 @@
       }
       const raw = await resp.json();
       if (raw && typeof raw === "object") {
-        // Support { players: { pid: {...} } } or direct map
         STATE.ratingsData = raw.players ? raw : { players: raw };
       } else {
         STATE.ratingsData = null;
@@ -4963,14 +4963,55 @@
     return STATE.ratingsData;
   }
 
+  function unwrapRatingsDict(obj) {
+    if (!obj || typeof obj !== "object") return null;
+    if (obj.ratings && typeof obj.ratings === "object") return obj.ratings;
+    return obj;
+  }
+
+  function getLatestSeasonRatingsObj(rec) {
+    if (!rec || !rec.seasons || typeof rec.seasons !== "object") return null;
+    if (hasVal(rec.latest_season) && rec.seasons[String(rec.latest_season)]) {
+      return rec.seasons[String(rec.latest_season)];
+    }
+    const keys = Object.keys(rec.seasons).map(Number).filter(n => !isNaN(n)).sort((a, b) => b - a);
+    return keys.length ? rec.seasons[String(keys[0])] : null;
+  }
+
+  function getCanonicalTeamName(fid, fallback) {
+    const fStr = String(fid !== undefined && fid !== null ? fid : "").trim();
+    const abbr = getCanonicalAbbr(fStr, "");
+    const fh = STATE.history && STATE.history.franchises_history;
+    if (fh && fh.franchises && fStr) {
+      const fo = Array.isArray(fh.franchises)
+        ? fh.franchises.find(x => x && String(x.fid) === fStr)
+        : fh.franchises[fStr];
+      if (fo) {
+        const cn = String(fo.current_name || fo.name || fo.s67_name || "").trim();
+        if (cn && cn !== abbr && cn !== fStr) return cn;
+      }
+    }
+    const list = toFranchiseArray(STATE.index && STATE.index.franchises);
+    const idxObj = list.find(x => String(x.fid) === fStr);
+    if (idxObj) {
+      const nm = String(idxObj.current_team_name || idxObj.name || "").trim();
+      if (nm && nm !== abbr && nm !== fStr) return nm;
+      if (Array.isArray(idxObj.eras)) {
+        for (let i = idxObj.eras.length - 1; i >= 0; i--) {
+          const en = String(idxObj.eras[i] && idxObj.eras[i].team_name || "").trim();
+          if (en && en !== abbr && en !== fStr) return en;
+        }
+      }
+    }
+    return fallback || abbr || fStr;
+  }
+
   function findPlayerRatings(p) {
     const rd = STATE.ratingsData;
     if (!rd || !rd.players || !p) return null;
     const players = rd.players;
-    // Direct pid match
     const pid = String(p.pid || p._player_id || "").trim();
     if (pid && players[pid]) return players[pid];
-    // Normalized name match (case-insensitive via slugify)
     const targetSlug = slugify(p.name || p.player || "");
     if (!targetSlug) return null;
     const vals = Object.values(players);
@@ -4993,23 +5034,25 @@
     const mode = STATE.ratingsMode === "events" ? "events" : "summary";
     const rows = [];
 
-    if (rec.current && typeof rec.current === "object") {
+    const curR = unwrapRatingsDict(rec.current);
+    if (curR) {
       rows.push({
         event: "Current",
         season: "",
-        ht: rec.height || "",
-        wt: rec.weight || "",
-        r: rec.current,
+        ht: curR.HT || rec.height || "",
+        wt: curR.WT || rec.weight || "",
+        r: curR,
         cls: "rating-current-row",
       });
     }
-    if (rec.projected && typeof rec.projected === "object") {
+    const projR = unwrapRatingsDict(rec.projected);
+    if (projR) {
       rows.push({
-        event: "Projected",
-        season: "",
-        ht: rec.height || "",
-        wt: rec.weight || "",
-        r: rec.projected,
+        event: (rec.projected && rec.projected.event) || "Projected",
+        season: (rec.projected && hasVal(rec.projected.as_of_season)) ? `S${rec.projected.as_of_season}` : "",
+        ht: projR.HT || rec.height || "",
+        wt: projR.WT || rec.weight || "",
+        r: projR,
         cls: "rating-proj-row",
       });
     }
@@ -5020,30 +5063,53 @@
     seasonNums.forEach(s => {
       const sObj = seasonsObj[String(s)];
       if (!sObj || typeof sObj !== "object") return;
-      if (mode === "events" && Array.isArray(sObj.events) && sObj.events.length) {
-        sObj.events.forEach(ev => {
-          if (!ev || typeof ev !== "object") return;
-          const evRatings = ev.ratings || ev;
-          rows.push({
-            event: ev.event || ev.type || "Season",
-            season: `S${ev.season || s}`,
-            ht: ev.ht || ev.height || rec.height || "",
-            wt: ev.wt || ev.weight || rec.weight || "",
-            r: evRatings,
-            cls: "",
+      if (mode === "events" && sObj.events) {
+        if (Array.isArray(sObj.events) && sObj.events.length) {
+          sObj.events.forEach(ev => {
+            if (!ev || typeof ev !== "object") return;
+            const er = unwrapRatingsDict(ev) || {};
+            rows.push({
+              event: ev.event || ev.type || "Season",
+              season: `S${ev.season || s}`,
+              ht: er.HT || ev.ht || ev.height || rec.height || "",
+              wt: er.WT || ev.wt || ev.weight || rec.weight || "",
+              r: er,
+              cls: "",
+            });
           });
-        });
-      } else {
-        const primary = sObj.ratings || sObj;
-        rows.push({
-          event: sObj.event || "Regular Season",
-          season: `S${s}`,
-          ht: sObj.ht || sObj.height || rec.height || "",
-          wt: sObj.wt || sObj.weight || rec.weight || "",
-          r: primary,
-          cls: "",
-        });
+          return;
+        }
+        if (typeof sObj.events === "object" && Object.keys(sObj.events).length) {
+          const evOrder = ["RegularSeason", "Opening Day", "Spring Training"];
+          const evKeys = Object.keys(sObj.events).sort((a, b) => {
+            const ia = evOrder.indexOf(a), ib = evOrder.indexOf(b);
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+          });
+          evKeys.forEach(ek => {
+            const evVal = sObj.events[ek];
+            const er = unwrapRatingsDict(evVal);
+            if (!er) return;
+            rows.push({
+              event: ek,
+              season: `S${s}`,
+              ht: er.HT || rec.height || "",
+              wt: er.WT || rec.weight || "",
+              r: er,
+              cls: "",
+            });
+          });
+          return;
+        }
       }
+      const primary = unwrapRatingsDict(sObj) || {};
+      rows.push({
+        event: sObj.primary_event || sObj.event || "RegularSeason",
+        season: `S${s}`,
+        ht: primary.HT || sObj.ht || sObj.height || rec.height || "",
+        wt: primary.WT || sObj.wt || sObj.weight || rec.weight || "",
+        r: primary,
+        cls: "",
+      });
     });
 
     if (!rows.length) return "";
@@ -5086,6 +5152,7 @@
   }
 
   async function renderRatings() {
+    await ensureHistoryLoaded("franchises_history");
     const rd = await ensureRatingsLoaded();
     if (!rd || !rd.players || !Object.keys(rd.players).length) {
       return `
@@ -5101,7 +5168,13 @@
     const under27 = !!STATE.ratingsUnder27;
     const q = String(STATE.ratingsSearch || "").trim().toLowerCase();
 
-    const franchises = toFranchiseArray(STATE.index && STATE.index.franchises).slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+    const franchises = toFranchiseArray(STATE.index && STATE.index.franchises)
+      .map(f => ({
+        fid: String(f.fid),
+        abbr: getCanonicalAbbr(f.fid, f.abbr),
+        fullName: getCanonicalTeamName(f.fid, f.name),
+      }))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
 
     const getTeamLg = (fid) => {
       const f = getFranchise(fid) || {};
@@ -5119,18 +5192,27 @@
     const rows = [];
     Object.values(rd.players).forEach(rec => {
       if (!rec || typeof rec !== "object") return;
-      const fid = String(rec.fid !== undefined && rec.fid !== null ? rec.fid : "");
-      const abbr = getCanonicalAbbr(fid, rec.team || fid);
+      const latest = getLatestSeasonRatingsObj(rec) || {};
+      const fid = String(hasVal(rec.fid) ? rec.fid : (hasVal(latest.fid) ? latest.fid : ""));
+      const rawTeam = rec.team || latest.team || rec.latest_team || fid;
+      const abbr = getCanonicalAbbr(fid, rawTeam);
       const lg = getTeamLg(fid);
-      const ageNum = hasVal(rec.age) ? Number(rec.age) : null;
+      const rawAge = hasVal(rec.age) ? rec.age : latest.age;
+      const ageNum = hasVal(rawAge) ? Number(rawAge) : null;
+      const pos = rec.pos || latest.pos || rec.latest_pos || "";
+      const bt = rec.b_t || latest.b_t || "";
 
       if (lf !== "ALL" && lg !== lf) return;
       if (ff !== "ALL" && fid !== ff) return;
       if (under27 && (ageNum === null || ageNum > 27)) return;
       const pName = String(rec.player || rec.name || "");
-      if (q && !pName.toLowerCase().includes(q) && !abbr.toLowerCase().includes(q) && !String(rec.pos || "").toLowerCase().includes(q)) return;
+      if (q && !pName.toLowerCase().includes(q) && !abbr.toLowerCase().includes(q) && !String(pos).toLowerCase().includes(q)) return;
 
-      const rObj = (tab === "projected" ? (rec.projected || rec.current) : rec.current) || {};
+      const curObj = unwrapRatingsDict(rec.current) || unwrapRatingsDict(latest) || {};
+      const projObj = unwrapRatingsDict(rec.projected) || curObj;
+      const rObj = (tab === "projected" ? projObj : curObj) || {};
+      const ovRaw = hasVal(rObj.OV) ? rObj.OV : (hasVal(rec.overall) ? rec.overall : latest.overall);
+
       rows.push({
         pid: rec.pid || "",
         player: pName,
@@ -5138,10 +5220,10 @@
         fid,
         team: abbr,
         lg,
-        pos: rec.pos || "",
+        pos,
         age: ageNum,
-        b_t: rec.b_t || "",
-        ov: hasVal(rObj.OV) ? Number(rObj.OV) : (hasVal(rec.overall) ? Number(rec.overall) : null),
+        b_t: bt,
+        ov: hasVal(ovRaw) ? Number(ovRaw) : null,
         ...rObj,
       });
     });
@@ -5199,7 +5281,7 @@
           <label class="rec-lbl" for="ratings-fid-select">Team:</label>
           <select id="ratings-fid-select">
             <option value="ALL"${ff === "ALL" ? " selected" : ""}>All Teams</option>
-            ${franchises.map(f => `<option value="${f.fid}"${String(f.fid) === ff ? " selected" : ""}>${esc(getCanonicalAbbr(f.fid, f.abbr))} — ${esc(f.name)}</option>`).join("")}
+            ${franchises.map(f => `<option value="${f.fid}"${f.fid === ff ? " selected" : ""}>${esc(f.abbr)}${f.fullName && f.fullName !== f.abbr ? ` — ${esc(f.fullName)}` : ""}</option>`).join("")}
           </select>
         </div>
         <label style="cursor:pointer;display:flex;align-items:center;gap:4px;">
