@@ -27,6 +27,11 @@
     sortState: {},          // tableId -> { key, dir }
     playerIndex: null,      // built lazily across loaded seasons
     loadedFromLocal: false,
+    compiledManifest: null,     // data/compiled/manifest.json when pre-computed
+    compiledSearch: null,       // data/compiled/search_index.json
+    compiledRecords: null,      // data/compiled/records.json
+    compiledPlayerBuckets: {},  // bucket ('a'..'z'|'other') -> map
+    compiledTeams: {},          // fid -> pre-computed franchise history
   };
 
   /* ---------------- Utilities ---------------- */
@@ -217,6 +222,48 @@
     };
   }
 
+  async function loadCompiledRecords() {
+    if (!STATE.compiledManifest) return null;
+    if (STATE.compiledRecords) return STATE.compiledRecords;
+    try {
+      const r = await fetch("data/compiled/records.json");
+      if (r && r.ok) {
+        STATE.compiledRecords = await r.json();
+        return STATE.compiledRecords;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function loadCompiledPlayerBucket(slug) {
+    if (!STATE.compiledManifest) return null;
+    const s = String(slug || "").toLowerCase();
+    const bk = (s && s[0] >= "a" && s[0] <= "z") ? s[0] : "other";
+    if (STATE.compiledPlayerBuckets[bk]) return STATE.compiledPlayerBuckets[bk];
+    try {
+      const r = await fetch(`data/compiled/players/${bk}.json`);
+      if (r && r.ok) {
+        STATE.compiledPlayerBuckets[bk] = await r.json();
+        return STATE.compiledPlayerBuckets[bk];
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function loadCompiledTeam(fid) {
+    if (!STATE.compiledManifest) return null;
+    const key = String(fid);
+    if (STATE.compiledTeams[key]) return STATE.compiledTeams[key];
+    try {
+      const r = await fetch(`data/compiled/teams/${key}.json`);
+      if (r && r.ok) {
+        STATE.compiledTeams[key] = await r.json();
+        return STATE.compiledTeams[key];
+      }
+    } catch (e) {}
+    return null;
+  }
+
   async function boot() {
     try {
       if (window.__BREF_EMBEDDED__) {
@@ -237,6 +284,18 @@
       if (c) c.innerHTML = `<div class="empty-note">Startup error: ${esc(bootErr && bootErr.message ? bootErr.message : bootErr)}</div>`;
       return;
     }
+
+    // Fast-path: silently probe pre-computed data/compiled/manifest.json (404-safe fallback)
+    try {
+      const mResp = await fetch("data/compiled/manifest.json");
+      if (mResp && mResp.ok) {
+        STATE.compiledManifest = await mResp.json();
+        try {
+          const sResp = await fetch("data/compiled/search_index.json");
+          if (sResp && sResp.ok) STATE.compiledSearch = await sResp.json();
+        } catch (e) {}
+      }
+    } catch (e) {}
 
     try {
       let resp = await fetch("data/index.json");
@@ -1157,11 +1216,86 @@
     return n + (s[(v - 20) % 10] || s[v] || s[0]);
   }
 
-  function computeTopPlayerForTeamSeason(sd, fid) {
+  function computeTopPlayerForTeamSeason(sd, fid, seasonNum) {
     const fStr = String(fid);
     if (!sd) return null;
+    const sNum = Number(seasonNum || sd.season || 0);
     const bat = (sd.batting || []).filter(r => String(r.fid) === fStr);
     const pit = (sd.pitching || []).filter(r => String(r.fid) === fStr);
+
+    // Primary: highest combined WAR (bWAR + pWAR) across batters & pitchers
+    if (sNum > 0) {
+      const ctx = computeSeasonLeagueContext(sNum);
+      const byPlayer = new Map();
+      const ensure = (name) => {
+        const sl = slugify(name);
+        if (!byPlayer.has(sl)) byPlayer.set(sl, { name, slug: sl, war: 0, hasWar: false });
+        return byPlayer.get(sl);
+      };
+
+      bat.forEach(r => {
+        if (!r || !r.player) return;
+        const lg = r.lg || (typeof resolvePlayerLg === "function" ? resolvePlayerLg(fStr, sNum, "") : "");
+        const lgB = (ctx.byLg && ctx.byLg[lg] && ctx.byLg[lg].bat && ctx.byLg[lg].bat.obp > 0)
+          ? ctx.byLg[lg].bat
+          : { obp: ctx.lgOBP || 0.320, slg: ctx.lgSLG || 0.410 };
+        const ab = num(r.AB);
+        const h = num(r.H), b2 = num(r["2B"]), b3 = num(r["3B"]), hr = num(r.HR);
+        const bb = num(r.BB), hbp = num(r.HBP), sf = num(r.SF), sh = num(r.SH);
+        const pa = hasVal(r.PA) ? num(r.PA) : (ab + bb + hbp + sf + sh);
+        const tb = h + b2 + 2 * b3 + 3 * hr;
+        const obpDen = ab + bb + hbp + sf;
+        const obp = obpDen > 0 ? (h + bb + hbp) / obpDen : null;
+        const slg = ab > 0 ? tb / ab : null;
+        const war = (obp !== null && slg !== null && pa > 0)
+          ? ((((obp - lgB.obp) * 1.15 + (slg - lgB.slg) * 0.65) * pa) + (pa / 600) * 20) / 10
+          : null;
+        if (war !== null && isFinite(war)) {
+          const entry = ensure(r.player);
+          entry.war += war;
+          entry.hasWar = true;
+        }
+      });
+
+      pit.forEach(r => {
+        if (!r || !r.player) return;
+        const lg = r.lg || (typeof resolvePlayerLg === "function" ? resolvePlayerLg(fStr, sNum, "") : "");
+        const lgP = (ctx.byLg && ctx.byLg[lg] && ctx.byLg[lg].pit && ctx.byLg[lg].pit.ip > 0)
+          ? ctx.byLg[lg].pit
+          : { lgERA: ctx.lgERA || 4.20, cFIP: ctx.cFIP || 3.10, lgFIP: ctx.lgFIP || 4.20 };
+        const ip3 = ipToThirds(r.IP, r.IP_str);
+        const ip = ip3 / 3;
+        const hr = num(r.HR), bb = num(r.BB), hbp = num(r.HBP), so = num(r.SO);
+        const fip = ip > 0 ? (((13 * hr) + (3 * (bb + hbp)) - (2 * so)) / ip) + lgP.cFIP : null;
+        const war = (fip !== null && ip > 0)
+          ? (((lgP.lgFIP + 1.0 - fip) / 10.0) * (ip / 9.0))
+          : null;
+        if (war !== null && isFinite(war)) {
+          const entry = ensure(r.player);
+          entry.war += war;
+          entry.hasWar = true;
+        }
+      });
+
+      let bestWar = -1e9;
+      let bestEntry = null;
+      byPlayer.forEach(entry => {
+        if (entry.hasWar && entry.war > bestWar) {
+          bestWar = entry.war;
+          bestEntry = entry;
+        }
+      });
+      if (bestEntry) {
+        return {
+          name: bestEntry.name,
+          slug: bestEntry.slug,
+          stat: fmtDec(bestEntry.war, 1),
+          war: bestEntry.war,
+        };
+      }
+    }
+
+    // Fallback: RC / OPS for batters, IP / ERA for pitchers (only when WAR cannot be computed)
     let best = null;
     if (bat.length) {
       const qual = bat.filter(r => num(r.AB) >= 100);
@@ -1349,7 +1483,7 @@
       const nPit = (sd.pitching || []).filter(r => String(r.fid) === String(fid)).length || null;
       const topP = t.top_player
         ? { name: t.top_player, slug: slugify(t.top_player), stat: hasVal(t.top_player_val) ? fmtDec(t.top_player_val, 1) : "" }
-        : computeTopPlayerForTeamSeason(sd, fid);
+        : computeTopPlayerForTeamSeason(sd, fid, s);
 
       totW += w; totL += l; totTies += ties;
       yrMap[s] = {
@@ -3769,6 +3903,250 @@
     `;
   }
 
+  function computeYearlyTeamStats(sd, seasonNum, leagueFilter) {
+    const s = Number(seasonNum || sd.season || 0);
+    const lf = leagueFilter || "ALL";
+    const ctx = computeSeasonLeagueContext(s);
+    const teamsMeta = sd.teams || {};
+
+    const calcWoba = (h, b2, b3, hr, bb, ibb, hbp, ab, sf) => {
+      const s1 = Math.max(0, h - b2 - b3 - hr);
+      const ubb = Math.max(0, bb - ibb);
+      const den = ab + ubb + sf + hbp;
+      if (den <= 0) return null;
+      return (0.69 * ubb + 0.72 * hbp + 0.89 * s1 + 1.27 * b2 + 1.62 * b3 + 2.10 * hr) / den;
+    };
+
+    // League wOBA for Rbat+
+    let lgWobaNum = 0, lgWobaDen = 0;
+    (sd.batting || []).forEach(r => {
+      const h = num(r.H), b2 = num(r["2B"]), b3 = num(r["3B"]), hr = num(r.HR);
+      const bb = num(r.BB), ibb = num(r.IBB), hbp = num(r.HBP), ab = num(r.AB), sf = num(r.SF);
+      const s1 = Math.max(0, h - b2 - b3 - hr);
+      const ubb = Math.max(0, bb - ibb);
+      const den = ab + ubb + sf + hbp;
+      if (den > 0) {
+        lgWobaNum += 0.69 * ubb + 0.72 * hbp + 0.89 * s1 + 1.27 * b2 + 1.62 * b3 + 2.10 * hr;
+        lgWobaDen += den;
+      }
+    });
+    const lgWobaAll = lgWobaDen > 0 ? lgWobaNum / lgWobaDen : 0.320;
+
+    const getTmInfo = (fid, fallbackTm, fallbackLg) => {
+      const fStr = String(fid);
+      const tm = teamsMeta[fStr] || teamsMeta[fid] || {};
+      const fr = getFranchise(fStr) || {};
+      const name = tm.name || fr.name || fallbackTm || fStr;
+      const abbr = tm.abbr || fr.abbr || fallbackTm || fStr;
+      const lg = normalizeLgDiv(tm.lg || fallbackLg || fr.lg || "", typeof tm.div === "string" ? tm.div : "") || fallbackLg || "";
+      const g = num(tm.g || (num(tm.w) + num(tm.l)), 0);
+      const w = num(tm.w, 0);
+      const l = num(tm.l, 0);
+      return { fid: fStr, name, abbr, lg: lg.startsWith("AL") ? "AL" : (lg.startsWith("NL") ? "NL" : lg), g, w, l };
+    };
+
+    // --- TEAM BATTING ---
+    const batMap = {};
+    (sd.batting || []).forEach(r => {
+      const fStr = String(r.fid || "");
+      if (!fStr) return;
+      const info = getTmInfo(fStr, r.team, r.lg);
+      if (lf !== "ALL" && info.lg !== lf) return;
+      if (!batMap[fStr]) {
+        batMap[fStr] = {
+          fid: fStr, name: info.name, abbr: info.abbr, lg: info.lg, G: info.g,
+          players: 0, PA: 0, AB: 0, R: 0, H: 0, "2B": 0, "3B": 0, HR: 0, RBI: 0,
+          SB: 0, CS: 0, BB: 0, SO: 0, HBP: 0, SH: 0, SF: 0, IBB: 0, TB: 0, WAR: 0,
+        };
+      }
+      const t = batMap[fStr];
+      t.players++;
+      const ab = num(r.AB), h = num(r.H), b2 = num(r["2B"]), b3 = num(r["3B"]), hr = num(r.HR);
+      const bb = num(r.BB), hbp = num(r.HBP), sf = num(r.SF), sh = num(r.SH), ibb = num(r.IBB);
+      const pa = hasVal(r.PA) ? num(r.PA) : (ab + bb + hbp + sf + sh);
+      const tb = h + b2 + 2 * b3 + 3 * hr;
+      t.PA += pa; t.AB += ab; t.R += num(r.R); t.H += h; t["2B"] += b2; t["3B"] += b3; t.HR += hr;
+      t.RBI += num(r.RBI); t.SB += num(r.SB); t.CS += num(r.CS); t.BB += bb; t.SO += num(r.SO);
+      t.HBP += hbp; t.SH += sh; t.SF += sf; t.IBB += ibb; t.TB += tb;
+      const lgB = (ctx.byLg && ctx.byLg[info.lg] && ctx.byLg[info.lg].bat && ctx.byLg[info.lg].bat.obp > 0)
+        ? ctx.byLg[info.lg].bat : { obp: ctx.lgOBP || 0.320, slg: ctx.lgSLG || 0.410 };
+      const obpDen = ab + bb + hbp + sf;
+      const obp = obpDen > 0 ? (h + bb + hbp) / obpDen : null;
+      const slg = ab > 0 ? tb / ab : null;
+      if (obp !== null && slg !== null && pa > 0) {
+        t.WAR += ((((obp - lgB.obp) * 1.15 + (slg - lgB.slg) * 0.65) * pa) + (pa / 600) * 20) / 10;
+      }
+    });
+
+    const finalizeBat = (t, isTotal) => {
+      const obpDen = t.AB + t.BB + t.HBP + t.SF;
+      const BA = t.AB > 0 ? t.H / t.AB : null;
+      const OBP = obpDen > 0 ? (t.H + t.BB + t.HBP) / obpDen : null;
+      const SLG = t.AB > 0 ? t.TB / t.AB : null;
+      const OPS = (OBP !== null && SLG !== null) ? OBP + SLG : null;
+      const lgB = (!isTotal && ctx.byLg && ctx.byLg[t.lg] && ctx.byLg[t.lg].bat && ctx.byLg[t.lg].bat.obp > 0)
+        ? ctx.byLg[t.lg].bat : { obp: ctx.lgOBP || 0.320, slg: ctx.lgSLG || 0.410 };
+      const OPS_PLUS = (OBP !== null && SLG !== null && lgB.obp > 0 && lgB.slg > 0)
+        ? Math.round(100 * ((OBP / lgB.obp) + (SLG / lgB.slg) - 1)) : null;
+      const rOBA = calcWoba(t.H, t["2B"], t["3B"], t.HR, t.BB, t.IBB, t.HBP, t.AB, t.SF);
+      const Rbat_PLUS = (rOBA !== null && lgWobaAll > 0) ? Math.round(100 * (rOBA / lgWobaAll)) : null;
+      const RG = t.G > 0 ? t.R / t.G : null;
+      return { ...t, BA, OBP, SLG, OPS, OPS_PLUS, rOBA, Rbat_PLUS, RG };
+    };
+
+    const batRows = Object.values(batMap).map(t => finalizeBat(t, false)).sort((a, b) => (b.R || 0) - (a.R || 0));
+    const batSum = { fid: "", name: "League Totals", abbr: "", lg: lf === "ALL" ? "MLB" : lf, G: 0, players: 0, PA: 0, AB: 0, R: 0, H: 0, "2B": 0, "3B": 0, HR: 0, RBI: 0, SB: 0, CS: 0, BB: 0, SO: 0, HBP: 0, SH: 0, SF: 0, IBB: 0, TB: 0, WAR: 0 };
+    batRows.forEach(r => {
+      ["G", "players", "PA", "AB", "R", "H", "2B", "3B", "HR", "RBI", "SB", "CS", "BB", "SO", "HBP", "SH", "SF", "IBB", "TB", "WAR"].forEach(k => { batSum[k] += num(r[k]); });
+    });
+    const batTotal = finalizeBat(batSum, true);
+
+    // --- TEAM PITCHING ---
+    const pitMap = {};
+    (sd.pitching || []).forEach(r => {
+      const fStr = String(r.fid || "");
+      if (!fStr) return;
+      const info = getTmInfo(fStr, r.team, r.lg);
+      if (lf !== "ALL" && info.lg !== lf) return;
+      if (!pitMap[fStr]) {
+        pitMap[fStr] = {
+          fid: fStr, name: info.name, abbr: info.abbr, lg: info.lg, W: info.w, L: info.l, G: info.g,
+          players: 0, CG: 0, SHO: 0, SV: 0, IP3: 0, H: 0, R: 0, ER: 0, HR: 0, BB: 0, IBB: 0, SO: 0, HBP: 0, BK: 0, WP: 0, BF: 0, WAR: 0,
+        };
+      }
+      const t = pitMap[fStr];
+      t.players++;
+      const ip3 = ipToThirds(r.IP, r.IP_str);
+      const ip = ip3 / 3;
+      const hr = num(r.HR), bb = num(r.BB), hbp = num(r.HBP), so = num(r.SO);
+      t.CG += num(r.CG); t.SHO += num(r.SHO); t.SV += num(r.SV); t.IP3 += ip3;
+      t.H += num(r.H); t.R += num(r.R); t.ER += num(r.ER); t.HR += hr;
+      t.BB += bb; t.IBB += num(r.IBB); t.SO += so; t.HBP += hbp;
+      t.BK += num(r.BK); t.WP += num(r.WP); t.BF += num(r.BF);
+      const lgP = (ctx.byLg && ctx.byLg[info.lg] && ctx.byLg[info.lg].pit && ctx.byLg[info.lg].pit.ip > 0)
+        ? ctx.byLg[info.lg].pit : { lgERA: ctx.lgERA || 4.20, cFIP: ctx.cFIP || 3.10, lgFIP: ctx.lgFIP || 4.20 };
+      if (ip > 0) {
+        const fip = (((13 * hr) + (3 * (bb + hbp)) - (2 * so)) / ip) + lgP.cFIP;
+        t.WAR += (((lgP.lgFIP + 1.0 - fip) / 10.0) * (ip / 9.0));
+      }
+    });
+
+    const finalizePit = (t, isTotal) => {
+      const ip = t.IP3 / 3;
+      const lgP = (!isTotal && ctx.byLg && ctx.byLg[t.lg] && ctx.byLg[t.lg].pit && ctx.byLg[t.lg].pit.ip > 0)
+        ? ctx.byLg[t.lg].pit : { lgERA: ctx.lgERA || 4.20, cFIP: ctx.cFIP || 3.10, lgFIP: ctx.lgFIP || 4.20 };
+      const WL_PCT = (t.W + t.L) > 0 ? t.W / (t.W + t.L) : null;
+      const ERA = ip > 0 ? (t.ER * 9) / ip : null;
+      const RAG = t.G > 0 ? t.R / t.G : null;
+      const FIP = ip > 0 ? (((13 * t.HR) + (3 * (t.BB + t.HBP)) - (2 * t.SO)) / ip) + lgP.cFIP : null;
+      const ERA_PLUS = (ERA !== null && ERA > 0 && lgP.lgERA > 0) ? Math.round(100 * (lgP.lgERA / ERA)) : null;
+      const WHIP = ip > 0 ? (t.BB + t.H) / ip : null;
+      const H9 = ip > 0 ? (t.H * 9) / ip : null;
+      const HR9 = ip > 0 ? (t.HR * 9) / ip : null;
+      const BB9 = ip > 0 ? (t.BB * 9) / ip : null;
+      const SO9 = ip > 0 ? (t.SO * 9) / ip : null;
+      const SOBB = t.BB > 0 ? t.SO / t.BB : null;
+      return { ...t, IP: ip, IP_str: thirdsToIpStr(t.IP3), WL_PCT, ERA, RAG, FIP, ERA_PLUS, WHIP, H9, HR9, BB9, SO9, SOBB };
+    };
+
+    const pitRows = Object.values(pitMap).map(t => finalizePit(t, false)).sort((a, b) => (a.ERA ?? 99) - (b.ERA ?? 99));
+    const pitSum = { fid: "", name: "League Totals", abbr: "", lg: lf === "ALL" ? "MLB" : lf, W: 0, L: 0, G: 0, players: 0, CG: 0, SHO: 0, SV: 0, IP3: 0, H: 0, R: 0, ER: 0, HR: 0, BB: 0, IBB: 0, SO: 0, HBP: 0, BK: 0, WP: 0, BF: 0, WAR: 0 };
+    pitRows.forEach(r => {
+      ["W", "L", "G", "players", "CG", "SHO", "SV", "IP3", "H", "R", "ER", "HR", "BB", "IBB", "SO", "HBP", "BK", "WP", "BF", "WAR"].forEach(k => { pitSum[k] += num(r[k]); });
+    });
+    const pitTotal = finalizePit(pitSum, true);
+
+    // --- TEAM FIELDING ---
+    const fldMap = {};
+    (sd.fielding || []).forEach(r => {
+      const fStr = String(r.fid || "");
+      if (!fStr) return;
+      const info = getTmInfo(fStr, r.team, r.lg);
+      if (lf !== "ALL" && info.lg !== lf) return;
+      if (!fldMap[fStr]) {
+        fldMap[fStr] = { fid: fStr, name: info.name, abbr: info.abbr, lg: info.lg, G: info.g, players: 0, GS: 0, Inn3: 0, PO: 0, A: 0, E: 0, DP: 0 };
+      }
+      const t = fldMap[fStr];
+      t.players++;
+      t.GS += num(r.GS);
+      t.Inn3 += ipToThirds(r.Inn, r.Inn_str);
+      t.PO += num(r.PO); t.A += num(r.A); t.E += num(r.E); t.DP += num(r.DP);
+    });
+
+    const finalizeFld = (t) => {
+      const Ch = t.PO + t.A + t.E;
+      const Inn = t.Inn3 / 3;
+      const FLD_PCT = Ch > 0 ? (t.PO + t.A) / Ch : null;
+      const RF9 = Inn > 0 ? ((t.PO + t.A) * 9) / Inn : null;
+      const RFG = t.G > 0 ? (t.PO + t.A) / t.G : null;
+      return { ...t, Ch, Inn, Inn_str: thirdsToIpStr(t.Inn3), FLD_PCT, RF9, RFG };
+    };
+
+    const fldRows = Object.values(fldMap).map(finalizeFld).sort((a, b) => (b.FLD_PCT || 0) - (a.FLD_PCT || 0));
+    const fldSum = { fid: "", name: "League Totals", abbr: "", lg: lf === "ALL" ? "MLB" : lf, G: 0, players: 0, GS: 0, Inn3: 0, PO: 0, A: 0, E: 0, DP: 0 };
+    fldRows.forEach(r => {
+      ["G", "players", "GS", "Inn3", "PO", "A", "E", "DP"].forEach(k => { fldSum[k] += num(r[k]); });
+    });
+    const fldTotal = finalizeFld(fldSum);
+
+    return { batRows, batTotal, pitRows, pitTotal, fldRows, fldTotal };
+  }
+
+  function buildTeamStatsTable(tableId, cols, rows, totalRow) {
+    const st = STATE.sortState[tableId];
+    const sorted = rows.slice();
+    if (st && st.key) {
+      const mult = st.dir === "asc" ? 1 : -1;
+      sorted.sort((a, b) => {
+        const av = a[st.key], bv = b[st.key];
+        if (typeof av === "string" || typeof bv === "string") return String(av || "").localeCompare(String(bv || "")) * mult;
+        const an = hasVal(av) ? Number(av) : -1e15;
+        const bn = hasVal(bv) ? Number(bv) : -1e15;
+        return (an - bn) * mult;
+      });
+    }
+    const thead = `<thead><tr>${cols.map(c => {
+      const arrow = st && st.key === c.key ? (st.dir === "asc" ? " ▲" : " ▼") : "";
+      const cls = [c.align === "left" ? "left" : (c.align === "center" ? "center" : ""), "sortable"].filter(Boolean).join(" ");
+      return `<th class="${cls}" data-table="${tableId}" data-key="${c.key}">${esc(c.label)}${arrow}</th>`;
+    }).join("")}</tr></thead>`;
+
+    // Find single-category leaders for Black Ink bolding (only non-name columns)
+    const leaders = {};
+    cols.forEach(c => {
+      if (!c.leader) return;
+      let best = c.leader === "min" ? 1e15 : -1e15;
+      let count = 0;
+      sorted.forEach(r => {
+        const v = r[c.key];
+        if (!hasVal(v) || !isFinite(Number(v))) return;
+        const nv = Number(v);
+        if (c.leader === "min" ? (nv < best - 1e-9) : (nv > best + 1e-9)) {
+          best = nv; count = 1;
+        } else if (Math.abs(nv - best) <= 1e-9) {
+          count++;
+        }
+      });
+      if (count > 0 && isFinite(best)) leaders[c.key] = best;
+    });
+
+    const tbody = sorted.map(r => `<tr>${cols.map(c => {
+      const alignCls = c.align === "left" ? "left" : (c.align === "center" ? "center" : "");
+      const rawVal = c.render ? c.render(r) : (hasVal(r[c.key]) ? esc(r[c.key]) : "—");
+      const v = r[c.key];
+      const isLead = c.leader && hasVal(v) && leaders[c.key] !== undefined && Math.abs(Number(v) - leaders[c.key]) <= 1e-9;
+      return `<td class="${[alignCls, isLead ? "bold" : ""].filter(Boolean).join(" ")}">${rawVal}</td>`;
+    }).join("")}</tr>`).join("");
+
+    const tfoot = totalRow ? `<tfoot><tr class="totals-row">${cols.map(c => {
+      const alignCls = c.align === "left" ? "left" : (c.align === "center" ? "center" : "");
+      const val = c.renderTotal ? c.renderTotal(totalRow) : (c.render ? c.render(totalRow) : (hasVal(totalRow[c.key]) ? esc(totalRow[c.key]) : "—"));
+      return `<td class="${[alignCls, "bold"].filter(Boolean).join(" ")}">${val}</td>`;
+    }).join("")}</tr></tfoot>` : "";
+
+    return `<div class="table-wrap"><table class="stats" id="${tableId}">${thead}<tbody>${tbody}</tbody>${tfoot}</table></div>`;
+  }
+
   async function renderSeasonDetail(seasonNum) {
     const s = Number(seasonNum);
     const sd = await ensureSeasonLoaded(s);
@@ -3781,8 +4159,8 @@
     const lgt = getLeagueTotals(batAll, pitAll);
     const byDiv = getStandingsByDiv(sd);
 
-    const tabs = ["standings", "batting", "pitching", "fielding"];
-    const tabLabels = { standings: "Standings", batting: "Batting", pitching: "Pitching", fielding: "Fielding" };
+    const tabs = ["standings", "teams", "batting", "pitching", "fielding"];
+    const tabLabels = { standings: "Standings", teams: "Team Stats", batting: "Batting", pitching: "Pitching", fielding: "Fielding" };
     const pillHtml = `
       <div class="pill-nav" style="justify-content:space-between;">
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
@@ -3799,6 +4177,91 @@
       const showNL = lf === "ALL" || lf === "NL";
       if (showAL) bodyHtml += `<h2 class="section-title">American League</h2><div class="standings-grid">${DIV_ORDER_AL.map(d => renderDivisionCard(d, byDiv[d], s)).join("")}</div>`;
       if (showNL) bodyHtml += `<h2 class="section-title">National League</h2><div class="standings-grid">${DIV_ORDER_NL.map(d => renderDivisionCard(d, byDiv[d], s)).join("")}</div>`;
+    } else if (STATE.seasonTab === "teams") {
+      const ts = computeYearlyTeamStats(sd, s, lf);
+      const tmLink = (r) => `<a href="#/teams/${esc(r.fid)}/${s}">${esc(r.name)}</a>`;
+      const tmBatCols = [
+        { key: "name", label: "Tm", align: "left", render: tmLink, renderTotal: () => "League Totals / Avg" },
+        { key: "lg", label: "Lg", align: "center" },
+        { key: "players", label: "#Bat" },
+        { key: "RG", label: "R/G", leader: "max", render: r => fmtDec(r.RG, 2) },
+        { key: "G", label: "G", render: r => fmtInt(r.G) },
+        { key: "PA", label: "PA", leader: "max", render: r => fmtInt(r.PA) },
+        { key: "AB", label: "AB", leader: "max", render: r => fmtInt(r.AB) },
+        { key: "R", label: "R", leader: "max", render: r => fmtInt(r.R) },
+        { key: "H", label: "H", leader: "max", render: r => fmtInt(r.H) },
+        { key: "2B", label: "2B", leader: "max", render: r => fmtInt(r["2B"]) },
+        { key: "3B", label: "3B", leader: "max", render: r => fmtInt(r["3B"]) },
+        { key: "HR", label: "HR", leader: "max", render: r => fmtInt(r.HR) },
+        { key: "RBI", label: "RBI", leader: "max", render: r => fmtInt(r.RBI) },
+        { key: "SB", label: "SB", leader: "max", render: r => fmtInt(r.SB) },
+        { key: "CS", label: "CS", render: r => fmtInt(r.CS) },
+        { key: "BB", label: "BB", leader: "max", render: r => fmtInt(r.BB) },
+        { key: "SO", label: "SO", render: r => fmtInt(r.SO) },
+        { key: "BA", label: "BA", leader: "max", render: r => fmtRate(r.BA, 3) },
+        { key: "OBP", label: "OBP", leader: "max", render: r => fmtRate(r.OBP, 3) },
+        { key: "SLG", label: "SLG", leader: "max", render: r => fmtRate(r.SLG, 3) },
+        { key: "OPS", label: "OPS", leader: "max", render: r => fmtRate(r.OPS, 3) },
+        { key: "OPS_PLUS", label: "OPS+", leader: "max", render: r => hasVal(r.OPS_PLUS) ? fmtInt(r.OPS_PLUS) : "—" },
+        { key: "rOBA", label: "rOBA", leader: "max", render: r => fmtRate(r.rOBA, 3) },
+        { key: "Rbat_PLUS", label: "Rbat+", leader: "max", render: r => hasVal(r.Rbat_PLUS) ? fmtInt(r.Rbat_PLUS) : "—" },
+        { key: "TB", label: "TB", leader: "max", render: r => fmtInt(r.TB) },
+        { key: "WAR", label: "WAR", leader: "max", render: r => fmtDec(r.WAR, 1) },
+      ];
+      const tmPitCols = [
+        { key: "name", label: "Tm", align: "left", render: tmLink, renderTotal: () => "League Totals / Avg" },
+        { key: "lg", label: "Lg", align: "center" },
+        { key: "players", label: "#P" },
+        { key: "RAG", label: "RA/G", leader: "min", render: r => fmtDec(r.RAG, 2) },
+        { key: "W", label: "W", leader: "max", render: r => fmtInt(r.W) },
+        { key: "L", label: "L", render: r => fmtInt(r.L) },
+        { key: "WL_PCT", label: "W-L%", leader: "max", render: r => fmtRate(r.WL_PCT, 3) },
+        { key: "ERA", label: "ERA", leader: "min", render: r => fmtDec(r.ERA, 2) },
+        { key: "G", label: "G", render: r => fmtInt(r.G) },
+        { key: "CG", label: "CG", leader: "max", render: r => fmtInt(r.CG) },
+        { key: "SHO", label: "SHO", leader: "max", render: r => fmtInt(r.SHO) },
+        { key: "SV", label: "SV", leader: "max", render: r => fmtInt(r.SV) },
+        { key: "IP", label: "IP", leader: "max", render: r => r.IP_str },
+        { key: "H", label: "H", leader: "min", render: r => fmtInt(r.H) },
+        { key: "R", label: "R", leader: "min", render: r => fmtInt(r.R) },
+        { key: "ER", label: "ER", leader: "min", render: r => fmtInt(r.ER) },
+        { key: "HR", label: "HR", leader: "min", render: r => fmtInt(r.HR) },
+        { key: "BB", label: "BB", leader: "min", render: r => fmtInt(r.BB) },
+        { key: "SO", label: "SO", leader: "max", render: r => fmtInt(r.SO) },
+        { key: "HBP", label: "HBP", render: r => fmtInt(r.HBP) },
+        { key: "ERA_PLUS", label: "ERA+", leader: "max", render: r => hasVal(r.ERA_PLUS) ? fmtInt(r.ERA_PLUS) : "—" },
+        { key: "FIP", label: "FIP", leader: "min", render: r => fmtDec(r.FIP, 2) },
+        { key: "WHIP", label: "WHIP", leader: "min", render: r => fmtDec(r.WHIP, 3) },
+        { key: "H9", label: "H9", leader: "min", render: r => fmtDec(r.H9, 1) },
+        { key: "HR9", label: "HR9", leader: "min", render: r => fmtDec(r.HR9, 1) },
+        { key: "BB9", label: "BB9", leader: "min", render: r => fmtDec(r.BB9, 1) },
+        { key: "SO9", label: "SO9", leader: "max", render: r => fmtDec(r.SO9, 1) },
+        { key: "SOBB", label: "SO/BB", leader: "max", render: r => fmtDec(r.SOBB, 2) },
+        { key: "WAR", label: "WAR", leader: "max", render: r => fmtDec(r.WAR, 1) },
+      ];
+      const tmFldCols = [
+        { key: "name", label: "Tm", align: "left", render: tmLink, renderTotal: () => "League Totals / Avg" },
+        { key: "lg", label: "Lg", align: "center" },
+        { key: "players", label: "#Fld" },
+        { key: "G", label: "G", render: r => fmtInt(r.G) },
+        { key: "GS", label: "GS", render: r => fmtInt(r.GS) },
+        { key: "Inn", label: "Inn", leader: "max", render: r => r.Inn_str },
+        { key: "Ch", label: "Ch", leader: "max", render: r => fmtInt(r.Ch) },
+        { key: "PO", label: "PO", leader: "max", render: r => fmtInt(r.PO) },
+        { key: "A", label: "A", leader: "max", render: r => fmtInt(r.A) },
+        { key: "E", label: "E", leader: "min", render: r => fmtInt(r.E) },
+        { key: "DP", label: "DP", leader: "max", render: r => fmtInt(r.DP) },
+        { key: "FLD_PCT", label: "Fld%", leader: "max", render: r => fmtRate(r.FLD_PCT, 3) },
+        { key: "RF9", label: "RF/9", leader: "max", render: r => fmtDec(r.RF9, 2) },
+        { key: "RFG", label: "RF/G", leader: "max", render: r => fmtDec(r.RFG, 2) },
+      ];
+      const lgLabel = lf === "ALL" ? "MLB" : lf;
+      bodyHtml += `<h2 class="section-title">Team Standard Batting (${lgLabel})</h2>${buildTeamStatsTable(`tmbat-${s}-${lf}`, tmBatCols, ts.batRows, ts.batTotal)}`;
+      bodyHtml += `<h2 class="section-title">Team Standard Pitching (${lgLabel})</h2>${buildTeamStatsTable(`tmpit-${s}-${lf}`, tmPitCols, ts.pitRows, ts.pitTotal)}`;
+      bodyHtml += ts.fldRows.length
+        ? `<h2 class="section-title">Team Standard Fielding (${lgLabel})</h2>${buildTeamStatsTable(`tmfld-${s}-${lf}`, tmFldCols, ts.fldRows, ts.fldTotal)}`
+        : `<h2 class="section-title">Team Standard Fielding (${lgLabel})</h2><div class="empty-note">Fielding totals not yet loaded for Season ${s}.</div>`;
+      bodyHtml += `<div class="bref-ink-legend"><strong>Bold</strong> indicates league leader in that category. Team totals are aggregated live from player rows.</div>`;
     } else if (STATE.seasonTab === "batting") {
       bodyHtml += `<h2 class="section-title">Standard Batting (${lf === "ALL" ? "MLB" : lf})</h2>${buildSortableTable(`sb-${s}-${lf}`, batStdCols(true), batAll)}`;
     } else if (STATE.seasonTab === "pitching") {
@@ -4388,6 +4851,9 @@
     const content = document.getElementById("content");
     if (!content) return;
 
+    const navSeasonWrap = document.querySelector(".nav-right");
+    if (navSeasonWrap) navSeasonWrap.style.display = (routeKey === "records") ? "none" : "";
+
     let html = "";
     try {
     if (!parts.length) {
@@ -4417,7 +4883,7 @@
         populateGlobalSeasonSelect();
         html = await renderLeaders(parts[1]);
       } else {
-        html = await renderRecords("ALL");
+        html = await renderRecords(undefined);
       }
     } else if (routeKey === "playoffs") {
       setActiveNav("playoffs");
@@ -4451,9 +4917,15 @@
     window.addEventListener("hashchange", handleRoute);
     document.addEventListener("change", (e) => {
       if (e.target && e.target.id === "rec-fid-select") {
-        STATE.recordsFid = e.target.value;
+        const nextFid = String(e.target.value || "ALL");
+        STATE.recordsFid = nextFid;
         STATE.recordsExpand = null;
-        handleRoute();
+        const targetHash = nextFid === "ALL" ? "#/records" : `#/records/franchise/${encodeURIComponent(nextFid)}`;
+        if (window.location.hash !== targetHash) {
+          window.location.hash = targetHash;
+        } else {
+          handleRoute();
+        }
       } else if (e.target && e.target.id === "rec-qual-toggle") {
         STATE.recordsQual = !!e.target.checked;
         handleRoute();
@@ -4470,7 +4942,7 @@
         STATE.activeSeason = Number(sel.value);
         const h = window.location.hash || "#/";
         if (h.startsWith("#/leaders")) window.location.hash = `#/leaders/${STATE.activeSeason}`;
-        else if (h.startsWith("#/seasons/")) window.location.hash = `#/seasons/${STATE.activeSeason}`;
+        else if (h === "#/seasons" || h.startsWith("#/seasons/")) window.location.hash = `#/seasons/${STATE.activeSeason}`;
         else if (/^#\/teams\/\d+\/\d+/.test(h)) {
           const fid = h.split("/")[2];
           window.location.hash = `#/teams/${fid}/${STATE.activeSeason}`;
