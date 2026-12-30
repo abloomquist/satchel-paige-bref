@@ -1517,10 +1517,11 @@
 
   async function renderTeams() {
     await ensureAllSeasonsLoaded();
-    const [fhAll, bpAll, poAll] = await Promise.all([
+    const [fhAll, bpAll, poAll, bsAll] = await Promise.all([
       ensureHistoryLoaded("franchises_history"),
       ensureHistoryLoaded("ballparks_history"),
       ensureHistoryLoaded("playoffs"),
+      ensureAllBoxscoresLoaded(),
     ]);
 
     const fhByFid = {};
@@ -1563,7 +1564,12 @@
       seasons.forEach(s => {
         const td = STATE.seasonsCache[s] && STATE.seasonsCache[s].teams;
         const t = td && td[fKey];
-        if (t) {
+        const bsT = bsAll && bsAll[s] && bsAll[s].players && bsAll[s].players.teams && bsAll[s].players.teams[fKey];
+        if (bsT) {
+          w += num(bsT.w); l += num(bsT.l); yrs++;
+          if (minS === null || s < minS) minS = s;
+          if (maxS === null || s > maxS) maxS = s;
+        } else if (t) {
           w += num(t.w); l += num(t.l); yrs++;
           if (minS === null || s < minS) minS = s;
           if (maxS === null || s > maxS) maxS = s;
@@ -1873,11 +1879,12 @@
 
   async function renderFranchise(fid) {
     await ensureAllSeasonsLoaded();
-    await Promise.all([
+    const [,,, , bsAll] = await Promise.all([
       ensureRatingsLoaded(),
       ensureBudgetsLoaded(),
       ensureHistoryLoaded("awards"),
       ensureHistoryLoaded("player_awards"),
+      ensureAllBoxscoresLoaded(),
     ]);
     const fhAll = await ensureHistoryLoaded("franchises_history");
     const fhList = (fhAll && Array.isArray(fhAll.franchises)) ? fhAll.franchises : [];
@@ -2068,6 +2075,72 @@
           nBat: null, nPit: null,
           topPlayer: null,
         };
+      });
+    }
+
+    // Override S68+ season rows directly from data/boxscores/sXX_players.json
+    if (bsAll && typeof bsAll === "object") {
+      const fKeyStr = String(fid);
+      Object.keys(bsAll).forEach(sk => {
+        const sNum = Number(sk);
+        const bsEntry = bsAll[sk];
+        const bsP = bsEntry && bsEntry.players;
+        const bsT = bsP && bsP.teams && bsP.teams[fKeyStr];
+        if (!bsT) return;
+        const bw = num(bsT.w);
+        const bl = num(bsT.l);
+        const bg = hasVal(bsT.g) ? num(bsT.g) : (bw + bl);
+        const brs = hasVal(bsT.rs) ? num(bsT.rs) : null;
+        const bra = hasVal(bsT.ra) ? num(bsT.ra) : null;
+        let bPyth = hasVal(bsT.pyth_pct) ? num(bsT.pyth_pct) : null;
+        if (bPyth === null && brs !== null && bra !== null && (brs > 0 || bra > 0)) {
+          const r2 = Math.pow(brs, 1.83), ra2 = Math.pow(bra, 1.83);
+          bPyth = r2 / (r2 + ra2);
+        }
+        const divStand = bsGetDivisionStandings(sNum, bsP)[fKeyStr] || null;
+        const teamAbbr = bsT.abbr || getCanonicalAbbr(fid, f.abbr);
+        const counts = bsGetTeamCounts(bsP, fid, teamAbbr);
+        if (!yrMap[sNum]) {
+          yrMap[sNum] = {
+            season: sNum,
+            linked: true,
+            tm: bsT.name || displayName,
+            owner: resolveOwnerForSeason(f, sNum),
+            lg: displayDiv || "",
+            ballpark: getHistoricalBallparkForSeason(bpHist, fid, sNum) || ((sNum >= 67 && s67Park) ? s67Park : ""),
+            g: bg, w: bw, l: bl, ties: 0,
+            pct: bg > 0 ? bw / bg : 0,
+            pyth: bPyth,
+            finish: divStand ? divStand.finish : null,
+            finishDisp: divStand ? `${formatOrdinal(divStand.finish)} of ${divStand.divSize}` : "",
+            gb: divStand ? divStand.gb : "",
+            gbNum: divStand ? divStand.gbNum : 0,
+            playoffs: "",
+            r: brs, ra: bra,
+            attendance: null,
+            batAge: null, pAge: null,
+            nBat: counts.nBat, nPit: counts.nPit,
+            topPlayer: null,
+          };
+        } else {
+          const yr = yrMap[sNum];
+          yr.g = bg;
+          yr.w = bw;
+          yr.l = bl;
+          yr.ties = 0;
+          yr.pct = hasVal(bsT.wpct) ? num(bsT.wpct) : (bg > 0 ? bw / bg : 0);
+          if (brs !== null) yr.r = brs;
+          if (bra !== null) yr.ra = bra;
+          if (bPyth !== null) yr.pyth = bPyth;
+          if (divStand) {
+            yr.finish = divStand.finish;
+            yr.finishDisp = `${formatOrdinal(divStand.finish)} of ${divStand.divSize}`;
+            yr.gb = divStand.gb;
+            yr.gbNum = divStand.gbNum;
+          }
+          if (counts.nBat !== null) yr.nBat = counts.nBat;
+          if (counts.nPit !== null) yr.nPit = counts.nPit;
+        }
       });
     }
 
@@ -2687,13 +2760,13 @@
     const bsPlayersTs = (pModeTs !== "po" && bsTs && bsTs.players) ? bsTs.players : null;
     const rawBat = pModeTs === "po"
       ? (poTeamTs ? poTeamTs.batting.map(r => normalizePoStatRow(r, s, fid, poTeamTs.abbr, poTeamTs.lg)) : [])
-      : allBatRows.filter(r => String(r.fid) === fStr).map(r => bsPlayersTs ? bsApplyBatOverlay(r, bsFindPlayerRecord(bsPlayersTs, "batting", r.player, r.pid, slugify(r.player), r.team || f.abbr)) : r);
+      : allBatRows.filter(r => String(r.fid) === fStr).map(r => bsPlayersTs ? bsApplyBatOverlay(r, bsGetTeamStint(bsFindPlayerRecord(bsPlayersTs, "batting", r.player, r.pid, slugify(r.player), r.team || f.abbr), fStr, r.team || f.abbr)) : r);
     const rawPit = pModeTs === "po"
       ? (poTeamTs ? poTeamTs.pitching.map(r => normalizePoStatRow(r, s, fid, poTeamTs.abbr, poTeamTs.lg)) : [])
-      : (sd.pitching || []).filter(r => String(r.fid) === fStr).map(r => bsPlayersTs ? bsApplyPitOverlay(r, bsFindPlayerRecord(bsPlayersTs, "pitching", r.player, r.pid, slugify(r.player), r.team || f.abbr)) : r);
+      : (sd.pitching || []).filter(r => String(r.fid) === fStr).map(r => bsPlayersTs ? bsApplyPitOverlay(r, bsGetTeamStint(bsFindPlayerRecord(bsPlayersTs, "pitching", r.player, r.pid, slugify(r.player), r.team || f.abbr), fStr, r.team || f.abbr)) : r);
     const rawFld = pModeTs === "po"
       ? (poTeamTs ? poTeamTs.fielding.map(r => normalizePoStatRow(r, s, fid, poTeamTs.abbr, poTeamTs.lg)) : [])
-      : (sd.fielding || []).filter(r => String(r.fid) === fStr).map(r => bsPlayersTs ? bsApplyFldOverlay(r, bsFindPlayerRecord(bsPlayersTs, "fielding", r.player, r.pid, slugify(r.player), r.team || f.abbr)) : r);
+      : (sd.fielding || []).filter(r => String(r.fid) === fStr).map(r => bsPlayersTs ? bsApplyFldOverlay(r, bsGetTeamStint(bsFindPlayerRecord(bsPlayersTs, "fielding", r.player, r.pid, slugify(r.player), r.team || f.abbr), fStr, r.team || f.abbr)) : r);
     const rawFex = pModeTs === "po" ? [] : (sd.fielding_ext || []).filter(r => String(r.fid) === fStr);
 
     // Map fielding appearances per player for starter lineup & B-Ref Pos summary
@@ -3657,6 +3730,7 @@
 
     await Promise.all([
       ensureHistoryLoaded("awards"),
+      ensureHistoryLoaded("franchises_history"),
       ensureHistoryLoaded("player_awards"),
     ]);
     // Pre-compute combined awards early so Season ★ and Awards column appear inside Standard tables
@@ -3703,9 +3777,9 @@
         if (entry && entry.players) bsPlMap[bsS] = entry.players;
       }
     }
-    const srcBat = pMode === "po" ? plPo.bat : p.bat.map(r => bsPlMap[r.season] ? bsApplyBatOverlay(r, bsFindPlayerRecord(bsPlMap[r.season], "batting", r.player || p.name, r.pid || p.pid, slug, r.team)) : r);
-    const srcPit = pMode === "po" ? plPo.pit : p.pit.map(r => bsPlMap[r.season] ? bsApplyPitOverlay(r, bsFindPlayerRecord(bsPlMap[r.season], "pitching", r.player || p.name, r.pid || p.pid, slug, r.team)) : r);
-    const srcFld = pMode === "po" ? plPo.fld : p.fld.map(r => bsPlMap[r.season] ? bsApplyFldOverlay(r, bsFindPlayerRecord(bsPlMap[r.season], "fielding", r.player || p.name, r.pid || p.pid, slug, r.team)) : r);
+    const srcBat = pMode === "po" ? plPo.bat : bsExpandPlayerSeasonRows(p.bat, "batting", bsPlMap, p.name, p.pid, slug, bsApplyBatOverlay);
+    const srcPit = pMode === "po" ? plPo.pit : bsExpandPlayerSeasonRows(p.pit, "pitching", bsPlMap, p.name, p.pid, slug, bsApplyPitOverlay);
+    const srcFld = pMode === "po" ? plPo.fld : bsExpandPlayerSeasonRows(p.fld, "fielding", bsPlMap, p.name, p.pid, slug, bsApplyFldOverlay);
 
     // Batting Career
     if (srcBat.length) {
@@ -3768,7 +3842,7 @@
       const bCols = [
         { key: "season", label: "Season", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">S${x.season}</a>${x._isAS ? '<span class="bref-as-star" title="All-Star">&#9733;</span>' : ""}` },
         { key: "_age", label: "Age", align: "center", render: x => hasVal(x._age) ? esc(x._age) : "" },
-        { key: "team", label: "Team", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
+        { key: "team", label: "Team", align: "center", render: x => x._isTotRow || !x.fid ? `<strong>${esc(x.team)}</strong>` : `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
         { key: "lg", label: "Lg", align: "center", render: x => esc(resolvePlayerLg(x)) },
         { key: "_war", label: "WAR", render: x => x._war !== null ? wrapPersonalBest(x._war.toFixed(1), "_war", x._war, batBests) : "—" },
         { key: "G", label: "G", render: x => wrapPersonalBest(fmtInt(x.G), "G", num(x.G), batBests) },
@@ -3938,7 +4012,7 @@
       const pCols = [
         { key: "season", label: "Season", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">S${x.season}</a>${x._isAS ? '<span class="bref-as-star" title="All-Star">&#9733;</span>' : ""}` },
         { key: "_age", label: "Age", align: "center", render: x => hasVal(x._age) ? esc(x._age) : "" },
-        { key: "team", label: "Team", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
+        { key: "team", label: "Team", align: "center", render: x => x._isTotRow || !x.fid ? `<strong>${esc(x.team)}</strong>` : `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
         { key: "lg", label: "Lg", align: "center", render: x => esc(resolvePlayerLg(x)) },
         { key: "_war", label: "WAR", render: x => x._war !== null ? wrapPersonalBest(x._war.toFixed(1), "_war", x._war, pitBests) : "—" },
         { key: "W", label: "W", render: x => wrapPersonalBest(fmtInt(x.W), "W", num(x.W), pitBests) },
@@ -4296,7 +4370,11 @@
       const cRows = sortedContracts.map(c => {
         const sLbl = hasVal(c.season) ? `S${c.season}` : "—";
         const rawTm = String(c.team || "").trim();
-        const tmLbl = c.fid ? `<a href="#/teams/${c.fid}">${esc(getCanonicalAbbr(c.fid, rawTm))}</a>` : esc(rawTm || "—");
+        const resCTm = resolveCanonicalTeamForSeason(c.fid, c.season, rawTm);
+        const cFid = resCTm.fid || c.fid;
+        const cName = resCTm.name || rawTm || "—";
+        const cHref = cFid ? (hasVal(c.season) ? `#/teams/${cFid}/${c.season}` : `#/teams/${cFid}`) : "";
+        const tmLbl = cHref ? `<a href="${cHref}">${esc(cName)}</a>` : esc(cName);
         const ownerLbl = (c.owner && c.owner.toUpperCase() !== "NONE") ? esc(c.owner) : "—";
         const typeLbl = c.type ? esc(c.type) : "—";
         const dateLbl = c.date ? esc(c.date) : "—";
@@ -4320,7 +4398,11 @@
         .join("");
 
       const awRows = combinedAwards.map(a => {
-        const tmLink = a.fid ? `<a href="#/teams/${a.fid}">${esc(a.team)}</a>` : (esc(a.team) || "—");
+        const resTm = resolveCanonicalTeamForSeason(a.fid, a.season, a.team);
+        const tmFid = resTm.fid || a.fid;
+        const tmName = resTm.name || a.team || "—";
+        const tmHref = tmFid ? (a.season ? `#/teams/${tmFid}/${a.season}` : `#/teams/${tmFid}`) : "";
+        const tmLink = tmHref ? `<a href="${tmHref}">${esc(tmName)}</a>` : esc(tmName);
         const isMilestone = /No-Hitter|Perfect Game|World Series Ring/i.test(a.award);
         const awCell = isMilestone ? `<strong style="color:#8b0000;">${esc(a.award)}</strong>` : `<strong>${esc(a.award)}</strong>`;
         return `<tr>
@@ -4436,9 +4518,10 @@
 
   async function renderSeasons() {
     await ensureAllSeasonsLoaded();
-    const [poData, fhData] = await Promise.all([
+    const [poData, fhData, bsAll] = await Promise.all([
       ensureHistoryLoaded("playoffs"),
       ensureHistoryLoaded("franchises_history"),
+      ensureAllBoxscoresLoaded(),
     ]);
     const fhMap = {};
     if (fhData && Array.isArray(fhData.franchises)) {
@@ -4485,7 +4568,8 @@
 
     const rows = list.map(s => {
       const sd = STATE.seasonsCache[s] || {};
-      const lgt = getLeagueTotals(sd.batting || [], sd.pitching || []);
+      const bsLgt = (bsAll && bsAll[s] && bsAll[s].players) ? bsGetLeagueTotals(bsAll[s].players) : null;
+      const lgt = bsLgt || getLeagueTotals(sd.batting || [], sd.pitching || []);
       const isUniv = sd.dh_mode ? sd.dh_mode === "universal" : s >= 68;
       const ch = getChampForSeason(s);
       return {
@@ -5956,8 +6040,10 @@
           }
         }
       }
+      const resFTm = resolveCanonicalTeamForSeason(fid, sk, a.franchise || a.team || "");
+      fid = resFTm.fid || fid;
       const abbr = fid ? (fidToAbbr[fid] || "") : "";
-      const full = a.franchise || a.team || abbr || "—";
+      const full = resFTm.name || a.franchise || a.team || abbr || "—";
       return { fid, abbr, full };
     };
 
@@ -6270,6 +6356,99 @@
     return entry;
   }
 
+  async function ensureAllBoxscoresLoaded() {
+    await ensureBoxscoresIndexLoaded();
+    const seasons = getBoxscoreSeasonsDesc();
+    const map = {};
+    if (!seasons.length) return map;
+    await Promise.all(seasons.map(async s => {
+      const entry = await ensureBoxscoresLoaded(s);
+      if (entry && entry.players) map[s] = entry;
+    }));
+    return map;
+  }
+
+  function bsGetTeamCounts(bsPlayers, fid, abbr) {
+    if (!bsPlayers || typeof bsPlayers !== "object") return { nBat: null, nPit: null };
+    const fStr = String(fid);
+    const aUp = String(abbr || "").toUpperCase();
+    const matchTeam = (r) => {
+      if (!r || typeof r !== "object") return false;
+      if (r.fid !== undefined && r.fid !== null && String(r.fid) === fStr) return true;
+      if (aUp && Array.isArray(r.teams)) {
+        return r.teams.some(tm => String(tm || "").toUpperCase() === aUp);
+      }
+      if (aUp && r.team) return String(r.team).toUpperCase() === aUp;
+      return false;
+    };
+    const batList = bsPlayers.batting ? (Array.isArray(bsPlayers.batting) ? bsPlayers.batting : Object.values(bsPlayers.batting)) : null;
+    const pitList = bsPlayers.pitching ? (Array.isArray(bsPlayers.pitching) ? bsPlayers.pitching : Object.values(bsPlayers.pitching)) : null;
+    const nBat = batList ? batList.filter(matchTeam).length : null;
+    const nPit = pitList ? pitList.filter(matchTeam).length : null;
+    return { nBat: nBat || null, nPit: nPit || null };
+  }
+
+  function bsGetDivisionStandings(seasonNum, bsPlayers) {
+    const out = {};
+    if (!bsPlayers || !bsPlayers.teams || typeof bsPlayers.teams !== "object") return out;
+    const sd = STATE.seasonsCache[seasonNum];
+    const baseTeams = (sd && sd.teams && typeof sd.teams === "object") ? sd.teams : {};
+    const byDiv = {};
+    const allFids = new Set([
+      ...Object.keys(baseTeams),
+      ...Object.keys(bsPlayers.teams),
+    ]);
+    allFids.forEach(fk => {
+      const bt = baseTeams[fk] || {};
+      const bst = bsPlayers.teams[fk] || {};
+      const fr = getFranchise(fk);
+      const divKey = bt.div || (fr && fr.div) || bt.lg || (fr && fr.lg) || "";
+      if (!divKey) return;
+      const w = hasVal(bst.w) ? num(bst.w) : num(bt.w);
+      const l = hasVal(bst.l) ? num(bst.l) : num(bt.l);
+      const g = hasVal(bst.g) ? num(bst.g) : (w + l);
+      const rs = hasVal(bst.rs) ? num(bst.rs) : (hasVal(bt.r) ? num(bt.r) : 0);
+      const ra = hasVal(bst.ra) ? num(bst.ra) : (hasVal(bt.ra) ? num(bt.ra) : 0);
+      const pct = g > 0 ? w / g : 0;
+      if (!byDiv[divKey]) byDiv[divKey] = [];
+      byDiv[divKey].push({ fid: fk, div: divKey, w, l, g, pct, diff: rs - ra });
+    });
+    Object.keys(byDiv).forEach(divKey => {
+      const list = byDiv[divKey].sort((a, b) => {
+        if (b.pct !== a.pct) return b.pct - a.pct;
+        if (b.w !== a.w) return b.w - a.w;
+        return b.diff - a.diff;
+      });
+      const lead = list[0];
+      list.forEach((item, idx) => {
+        const gbNum = lead ? ((lead.w - item.w) + (item.l - lead.l)) / 2 : 0;
+        const gbDisp = idx === 0 || gbNum === 0 ? "--" : (Number.isInteger(gbNum) ? `${gbNum}.0` : gbNum.toFixed(1));
+        out[item.fid] = {
+          finish: idx + 1,
+          divSize: list.length,
+          gb: gbDisp,
+          gbNum: idx === 0 ? 0 : gbNum,
+        };
+      });
+    });
+    return out;
+  }
+
+  function bsGetLeagueTotals(bsPlayers) {
+    if (!bsPlayers || typeof bsPlayers !== "object") return null;
+    const batList = bsPlayers.batting ? (Array.isArray(bsPlayers.batting) ? bsPlayers.batting : Object.values(bsPlayers.batting)) : [];
+    const pitList = bsPlayers.pitching ? (Array.isArray(bsPlayers.pitching) ? bsPlayers.pitching : Object.values(bsPlayers.pitching)) : [];
+    if (!batList.length && !pitList.length) return null;
+    const mappedBat = batList.map(x => ({
+      AB: x.ab, H: x.h, "2B": x.b2, "3B": x.b3, HR: x.hr, BB: x.bb, R: x.r, SB: x.sb, SO: x.so,
+      HBP: x.hbp, SF: x.sf,
+    }));
+    const mappedPit = pitList.map(x => ({
+      IP_str: x.ip, IP: x.ip, H: x.h, ER: x.er, BB: x.bb, SO: x.so, HR: x.hr,
+    }));
+    return getLeagueTotals(mappedBat, mappedPit);
+  }
+
   function bsPick(obj, keys) {
     if (!obj || typeof obj !== "object") return undefined;
     for (const k of keys) {
@@ -6421,6 +6600,124 @@
     const d = dec === undefined ? 2 : dec;
     const s = n.toFixed(d);
     return n > 0 ? `+${s}` : s;
+  }
+
+  function bsGetTeamStint(bs, fid, abbr) {
+    if (!bs || typeof bs !== "object") return bs;
+    const bt = bs.by_team;
+    if (!bt || typeof bt !== "object") return bs;
+    const fStr = fid !== undefined && fid !== null ? String(fid).trim() : "";
+    const aUp = String(abbr || "").trim().toUpperCase();
+    let stint = null;
+    if (fStr && bt[fStr] && typeof bt[fStr] === "object") {
+      stint = bt[fStr];
+    } else if (aUp) {
+      const k = Object.keys(bt).find(key => {
+        if (key.toUpperCase() === aUp) return true;
+        const v = bt[key];
+        if (v && typeof v === "object") {
+          if (v.abbr && String(v.abbr).toUpperCase() === aUp) return true;
+          if (v.fid !== undefined && String(v.fid) === fStr) return true;
+        }
+        return false;
+      });
+      if (k) stint = bt[k];
+    }
+    if (!stint) return bs;
+    return Object.assign({}, bs, stint, { _isStint: true });
+  }
+
+  function bsGetOrderedTeamStints(bs) {
+    if (!bs || typeof bs !== "object" || !bs.by_team || typeof bs.by_team !== "object") return [];
+    const bt = bs.by_team;
+    const keys = Object.keys(bt).filter(k => bt[k] && typeof bt[k] === "object");
+    if (keys.length < 2) return [];
+    const frList = toFranchiseArray(STATE.index && STATE.index.franchises);
+    const byAbbr = {}, byFid = {};
+    frList.forEach(fr => {
+      if (!fr || fr.fid === undefined) return;
+      const fs = String(fr.fid);
+      const ab = String(getCanonicalAbbr(fs, fr.abbr || "") || fr.abbr || "").toUpperCase();
+      byFid[fs] = fr;
+      if (ab) byAbbr[ab] = fr;
+    });
+    const orderIdx = (k, v) => {
+      if (Array.isArray(bs.teams)) {
+        const ab = String((v && v.abbr) || k || "").toUpperCase();
+        const i = bs.teams.findIndex(t => String(t || "").toUpperCase() === ab);
+        if (i >= 0) return i;
+      }
+      return 999;
+    };
+    return keys
+      .map(k => {
+        const v = bt[k];
+        const fr = byFid[String(v.fid !== undefined ? v.fid : k)] || byAbbr[String(v.abbr || k).toUpperCase()] || null;
+        const fid = v.fid !== undefined ? String(v.fid) : (fr ? String(fr.fid) : (/^\d+$/.test(k) ? k : ""));
+        const abbr = v.abbr || (fr ? getCanonicalAbbr(fr.fid, fr.abbr) : k);
+        const lgRaw = v.lg || (fr ? fr.lg : "") || "";
+        const lg = String(lgRaw).toUpperCase().includes("NL") ? "NL" : (String(lgRaw).toUpperCase().includes("AL") ? "AL" : lgRaw);
+        return { key: k, fid, abbr, lg, stint: Object.assign({}, bs, v, { _isStint: true }), ord: orderIdx(k, v) };
+      })
+      .sort((a, b) => a.ord - b.ord);
+  }
+
+  function bsExpandPlayerSeasonRows(baseRows, cat, bsPlMap, pName, pPid, slug, applyFn) {
+    const out = [];
+    const seenMultiSeasons = new Set();
+    const bySeason = {};
+    baseRows.forEach(r => {
+      if (!bySeason[r.season]) bySeason[r.season] = [];
+      bySeason[r.season].push(r);
+    });
+    baseRows.forEach(r => {
+      const bsPl = bsPlMap && bsPlMap[r.season];
+      if (!bsPl) {
+        out.push(r);
+        return;
+      }
+      const bsRec = bsFindPlayerRecord(bsPl, cat, r.player || pName, r.pid || pPid, slug, r.team);
+      if (!bsRec) {
+        out.push(r);
+        return;
+      }
+      const stints = bsGetOrderedTeamStints(bsRec);
+      const isMulti = stints.length >= 2;
+      if (isMulti) {
+        if (seenMultiSeasons.has(r.season)) return;
+        seenMultiSeasons.add(r.season);
+        const totLabel = `${stints.length}TM`;
+        const uniqLgs = Array.from(new Set(stints.map(s => s.lg).filter(Boolean)));
+        const totRow = applyFn(Object.assign({}, r, {
+          team: totLabel,
+          fid: "",
+          lg: uniqLgs.length === 1 ? uniqLgs[0] : (r.lg || ""),
+          _rowClass: "tot-row",
+          _isTotRow: true,
+        }), bsRec);
+        totRow.team = totLabel;
+        totRow._rowClass = "tot-row";
+        totRow._isTotRow = true;
+        out.push(totRow);
+        stints.forEach(st => {
+          const stRow = applyFn(Object.assign({}, r, {
+            team: st.abbr,
+            fid: st.fid,
+            lg: st.lg || r.lg || "",
+            _isStintRow: true,
+            _rowClass: "",
+          }), st.stint);
+          stRow.team = st.abbr;
+          stRow.fid = st.fid;
+          stRow.lg = st.lg || r.lg || "";
+          stRow._isStintRow = true;
+          out.push(stRow);
+        });
+      } else {
+        out.push(applyFn(r, bsGetTeamStint(bsRec, r.fid, r.team)));
+      }
+    });
+    return out;
   }
 
   function bsApplyBatOverlay(r, bs) {
@@ -6959,22 +7256,25 @@
     activeEntries.forEach(entry => {
       const s = entry.season;
       if (entry.players) {
-        bsNormalizeBucketList(entry.players, "batting").forEach(r => {
-          if (!matchesFilter(r)) return;
+        bsNormalizeBucketList(entry.players, "batting").forEach(r0 => {
+          if (!matchesFilter(r0)) return;
+          const r = (ff && ff !== "ALL") ? bsGetTeamStint(r0, ff, fidToInfo[String(ff)] && fidToInfo[String(ff)].abbr) : r0;
           const cleanNm = bsCleanPlayerName(r.player || r.name || "");
           if (!cleanNm) return;
           const tmLbl = getRowTeamLabel(r);
           batRows.push(Object.assign({}, r, { season: s, slug: slugify(cleanNm), player: cleanNm, meta: `S${s}${tmLbl ? " " + tmLbl : ""}` }));
         });
-        bsNormalizeBucketList(entry.players, "pitching").forEach(r => {
-          if (!matchesFilter(r)) return;
+        bsNormalizeBucketList(entry.players, "pitching").forEach(r0 => {
+          if (!matchesFilter(r0)) return;
+          const r = (ff && ff !== "ALL") ? bsGetTeamStint(r0, ff, fidToInfo[String(ff)] && fidToInfo[String(ff)].abbr) : r0;
           const cleanNm = bsCleanPlayerName(r.player || r.name || "");
           if (!cleanNm) return;
           const tmLbl = getRowTeamLabel(r);
           pitRows.push(Object.assign({}, r, { season: s, slug: slugify(cleanNm), player: cleanNm, meta: `S${s}${tmLbl ? " " + tmLbl : ""}` }));
         });
-        bsNormalizeBucketList(entry.players, "fielding").forEach(r => {
-          if (!matchesFilter(r)) return;
+        bsNormalizeBucketList(entry.players, "fielding").forEach(r0 => {
+          if (!matchesFilter(r0)) return;
+          const r = (ff && ff !== "ALL") ? bsGetTeamStint(r0, ff, fidToInfo[String(ff)] && fidToInfo[String(ff)].abbr) : r0;
           const cleanNm = bsCleanPlayerName(r.player || r.name || "");
           if (!cleanNm) return;
           const tmLbl = getRowTeamLabel(r);
@@ -8122,6 +8422,73 @@
       }
     }
     return fallback || abbr || fStr;
+  }
+
+  function resolveCanonicalTeamForSeason(fid, seasonNum, fallback) {
+    const fStr = String(fid !== undefined && fid !== null ? fid : "").trim();
+    const sNum = Number(seasonNum || 0);
+    const fh = STATE.history && STATE.history.franchises_history;
+    const list = fh && fh.franchises
+      ? (Array.isArray(fh.franchises) ? fh.franchises : Object.values(fh.franchises))
+      : [];
+    let fo = null;
+    if (fStr && list.length) {
+      fo = list.find(x => x && String(x.fid) === fStr) || null;
+    }
+    if (!fo && list.length && fallback) {
+      const fb = String(fallback).trim().toLowerCase();
+      fo = list.find(x => {
+        if (!x) return false;
+        const abbr = String(x.current_abbr || x.abbr || "").toLowerCase();
+        const cn = String(x.current_name || x.s67_name || x.name || "").toLowerCase();
+        const hbs = x.history_by_season && sNum ? (x.history_by_season[String(sNum)] || x.history_by_season[sNum]) : null;
+        const hName = hbs ? String(hbs.team_name || "").toLowerCase() : "";
+        if (abbr && fb === abbr) return true;
+        if (cn && (fb === cn || cn.endsWith(" " + fb))) return true;
+        if (hName && (fb === hName || hName.endsWith(" " + fb))) return true;
+        return false;
+      }) || null;
+      if (!fo) {
+        const fbTokens = fb.split(/\s+/).filter(Boolean);
+        const mascot = fbTokens[fbTokens.length - 1];
+        if (mascot && mascot.length >= 4) {
+          const matches = list.filter(x => {
+            if (!x) return false;
+            const hbs = x.history_by_season && sNum ? (x.history_by_season[String(sNum)] || x.history_by_season[sNum]) : null;
+            const hName = hbs ? String(hbs.team_name || "").toLowerCase() : "";
+            const cn = String(x.current_name || x.s67_name || x.name || "").toLowerCase();
+            return (hName && hName.endsWith(" " + mascot)) || (cn && cn.endsWith(" " + mascot));
+          });
+          if (matches.length === 1) fo = matches[0];
+        }
+      }
+      if (!fo) {
+        // Fallback: match against STATE.index.franchises
+        const idxList = toFranchiseArray(STATE.index && STATE.index.franchises);
+        const idxHit = idxList.find(x => {
+          const ab = String(x.abbr || "").toLowerCase();
+          const nm = String(x.name || "").toLowerCase();
+          return (ab && fb === ab) || (nm && (fb === nm || nm.endsWith(" " + fb)));
+        });
+        if (idxHit) {
+          const hitFid = String(idxHit.fid);
+          fo = list.find(x => x && String(x.fid) === hitFid) || null;
+          if (!fo) return { fid: hitFid, name: idxHit.name || getCanonicalTeamName(hitFid, fallback) };
+        }
+      }
+    }
+    if (fo) {
+      const resolvedFid = fo.fid !== undefined && fo.fid !== null ? String(fo.fid) : fStr;
+      if (sNum && fo.history_by_season) {
+        const hbs = fo.history_by_season[String(sNum)] || fo.history_by_season[sNum];
+        if (hbs && hbs.team_name && String(hbs.team_name).trim() !== "") {
+          return { fid: resolvedFid, name: String(hbs.team_name).trim() };
+        }
+      }
+      const cn = String(fo.current_name || fo.name || fo.s67_name || "").trim();
+      if (cn) return { fid: resolvedFid, name: cn };
+    }
+    return { fid: fStr || null, name: getCanonicalTeamName(fStr, fallback) || fallback || "" };
   }
 
   function findPlayerRatings(p) {
