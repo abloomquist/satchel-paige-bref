@@ -1163,3 +1163,50 @@ tr.rating-proj-row td {
   background: #701118;
   color: #fff;
 }
+
+/* Team Budget Strip (Team-Season) & Budget History */
+.budget-strip {
+  background: #f5f5f0;
+  border: 1px solid #c8c8b8;
+  padding: 8px 10px;
+  margin: 8px 0 12px;
+}
+.budget-strip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #701118;
+}
+.budget-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 5px;
+}
+.budget-chip {
+  background: #fff;
+  border: 1px solid #d5d5c8;
+  padding: 4px 6px;
+  text-align: center;
+}
+.budget-chip.budget-total {
+  background: #fff9db;
+  border-color: #c9b56a;
+}
+.budget-chip .bk {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  color: #555;
+  font-weight: 700;
+}
+.budget-chip .bv {
+  font-size: 12px;
+  font-weight: 700;
+  color: #111;
+}
+.budget-chip .br {
+  font-size: 9.5px;
+  color: #666;
+}

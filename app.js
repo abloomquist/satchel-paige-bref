@@ -40,6 +40,8 @@
     ratingsFid: "ALL",
     ratingsSearch: "",
     ratingsUnder27: false,
+    budgetsData: null,          // data/budgets/budgets_history.json
+    budgetsLoaded: false,
   };
 
   /* ---------------- Utilities ---------------- */
@@ -1526,6 +1528,7 @@
   async function renderFranchise(fid) {
     await ensureAllSeasonsLoaded();
     await ensureRatingsLoaded();
+    await ensureBudgetsLoaded();
     const fhAll = await ensureHistoryLoaded("franchises_history");
     const fhList = (fhAll && Array.isArray(fhAll.franchises)) ? fhAll.franchises : [];
     const fhRec = fhList.find(x => String(x.fid) === String(fid)) || null;
@@ -1916,6 +1919,7 @@
             </table>
           </div>
           <p class="dh-legend"><sup class="dh-sup">*</sup> Universal DH (S67+) &mdash; AL/NL leagues unchanged across all seasons (S1&ndash;S66: AL DH, NL no DH &middot; S67+: Universal DH). Unverified historic team names shown as &mdash;.</p>
+          ${renderFranchiseBudgetSection(fid, yrMap)}
           ${(() => {
             const bp = f.ballpark_s67 || bpRec;
             if (!bp || !bp.dimensions) return "";
@@ -2179,6 +2183,7 @@
       return (typeof lookupPlayerProfile === "function") ? lookupPlayerProfile(ppData, { name, slug: sl }, sl) : null;
     };
     await ensureRatingsLoaded();
+    await ensureBudgetsLoaded();
     const getAge = (prof, row) => {
       const bio = (prof && (prof.bio || prof)) || {};
       const ref = row ? { pid: row.pid || row._player_id, name: row.player || row.name } : null;
@@ -2710,6 +2715,7 @@
           ${nextS ? `<a href="#/teams/${fid}/${nextS}">Season ${nextS} &rarr;</a>` : ""}
         </div>
       </div>
+      ${renderTeamSeasonBudgetStrip(fid, s)}
     `;
 
     const sidebarHtml = `
@@ -5359,6 +5365,199 @@
       <p style="margin:0 0 6px;color:#555;font-size:12px;">Showing <strong>${rows.length}</strong> player${rows.length === 1 ? "" : "s"}.${tab === "projected" ? " Projected ratings default to current after age 27." : ""}</p>
       ${controlsHtml}
       ${buildSortableTable(tblId, baseCols.concat(groupCols), rows)}
+    `;
+  }
+
+  /* ---------------- Budgets (data/budgets/budgets_history.json) ---------------- */
+  const BUDGET_CATS = [
+    ["player_payroll", "Player", "player_payroll_final"],
+    ["prospect_payroll", "Prospect", "prospect_payroll_final"],
+    ["coaches_payroll", "Coaches", "coaches_payroll_final"],
+    ["college_scouting", "College", "college_scouting_final"],
+    ["high_school_scouting", "HS", "high_school_scouting_final"],
+    ["international_scouting", "Intl", "international_scouting_final"],
+    ["advanced_scouting", "Adv", "advanced_scouting_final"],
+    ["training", "Training", "training_final"],
+    ["medical", "Medical", "medical_final"],
+  ];
+
+  function parseBudgetNum(v) {
+    if (v === null || v === undefined || v === "") return null;
+    if (typeof v === "number") return isFinite(v) ? v : null;
+    const cleaned = String(v).replace(/[$,\s]/g, "");
+    if (!cleaned || cleaned === "-" || cleaned === "—") return null;
+    const n = Number(cleaned);
+    return isFinite(n) ? n : null;
+  }
+
+  function fmtBudget(v) {
+    const n = parseBudgetNum(v);
+    if (n === null) return "—";
+    if (Math.abs(n) >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
+    if (Math.abs(n) >= 1e3) return `$${Math.round(n / 1e3)}K`;
+    return `$${Math.round(n).toLocaleString()}`;
+  }
+
+  function fmtBudgetFull(v) {
+    const n = parseBudgetNum(v);
+    if (n === null) return "—";
+    return `$${Math.round(n).toLocaleString()}`;
+  }
+
+  function normalizeBudgetRow(raw, fidHint, seasonHint) {
+    if (!raw || typeof raw !== "object") return null;
+    const fid = String(hasVal(raw.fid) ? raw.fid : (fidHint !== undefined ? fidHint : ""));
+    const season = Number(hasVal(raw.season) ? raw.season : (seasonHint !== undefined ? seasonHint : 0));
+    if (!fid || !season) return null;
+    const out = { fid, season };
+    let sum = 0, hasAny = false;
+    BUDGET_CATS.forEach(([k, , fk]) => {
+      const val = parseBudgetNum(raw[k]);
+      const fval = parseBudgetNum(raw[fk]);
+      out[k] = val;
+      out[fk] = fval;
+      if (val !== null) { sum += val; hasAny = true; }
+    });
+    const totRaw = parseBudgetNum(raw.total_budget ?? raw.total ?? raw.total_spending);
+    out.total_budget = totRaw !== null ? totRaw : (hasAny ? sum : null);
+    return out;
+  }
+
+  async function ensureBudgetsLoaded() {
+    if (STATE.budgetsLoaded) return STATE.budgetsData;
+    STATE.budgetsLoaded = true;
+    try {
+      const resp = await fetch("data/budgets/budgets_history.json");
+      if (!resp.ok) { STATE.budgetsData = null; return null; }
+      const raw = await resp.json();
+      if (!raw || typeof raw !== "object") { STATE.budgetsData = null; return null; }
+      const byFid = {};
+      const bySeason = {};
+      const add = (row) => {
+        if (!row) return;
+        if (!byFid[row.fid]) byFid[row.fid] = {};
+        byFid[row.fid][row.season] = row;
+        if (!bySeason[row.season]) bySeason[row.season] = {};
+        bySeason[row.season][row.fid] = row;
+      };
+      if (raw.by_franchise && typeof raw.by_franchise === "object") {
+        Object.entries(raw.by_franchise).forEach(([fk, sm]) => {
+          if (!sm || typeof sm !== "object") return;
+          const seasonsObj = sm.seasons && typeof sm.seasons === "object" ? sm.seasons : sm;
+          Object.entries(seasonsObj).forEach(([sk, rv]) => add(normalizeBudgetRow(rv, fk, sk)));
+        });
+      } else if (raw.franchises && typeof raw.franchises === "object") {
+        Object.entries(raw.franchises).forEach(([fk, sm]) => {
+          if (!sm || typeof sm !== "object") return;
+          const seasonsObj = sm.seasons && typeof sm.seasons === "object" ? sm.seasons : sm;
+          Object.entries(seasonsObj).forEach(([sk, rv]) => add(normalizeBudgetRow(rv, fk, sk)));
+        });
+      } else if (raw.by_season && typeof raw.by_season === "object") {
+        Object.entries(raw.by_season).forEach(([sk, fm]) => {
+          if (!fm || typeof fm !== "object") return;
+          Object.entries(fm).forEach(([fk, rv]) => add(normalizeBudgetRow(rv, fk, sk)));
+        });
+      }
+      const listCand = Array.isArray(raw) ? raw : (Array.isArray(raw.rows) ? raw.rows : (Array.isArray(raw.records) ? raw.records : (Array.isArray(raw.budgets) ? raw.budgets : null)));
+      if (listCand) {
+        listCand.forEach(rv => add(normalizeBudgetRow(rv)));
+      }
+      STATE.budgetsData = Object.keys(byFid).length ? { byFid, bySeason } : null;
+    } catch (_) {
+      STATE.budgetsData = null;
+    }
+    return STATE.budgetsData;
+  }
+
+  function getBudgetRow(fid, seasonNum) {
+    const bd = STATE.budgetsData;
+    if (!bd) return null;
+    const fMap = bd.byFid[String(fid)];
+    return fMap ? (fMap[Number(seasonNum)] || null) : null;
+  }
+
+  function renderFranchiseBudgetSection(fid, yrMap) {
+    const bd = STATE.budgetsData;
+    if (!bd || !bd.byFid[String(fid)]) return "";
+    const bMap = bd.byFid[String(fid)];
+    const seasons = Object.keys(bMap).map(Number).filter(n => !isNaN(n)).sort((a, b) => b - a);
+    if (!seasons.length) return "";
+
+    const rows = seasons.map(s => {
+      const b = bMap[s];
+      const y = yrMap[s] || {};
+      return {
+        season: s,
+        wl: hasVal(y.w) && hasVal(y.l) ? `${y.w}-${y.l}` : "—",
+        pct: hasVal(y.pct) ? y.pct : null,
+        finish: [y.finishDisp, y.playoffs].filter(Boolean).join(" · ") || "—",
+        ...b,
+      };
+    });
+
+    const catCell = (r, key, fkey) => {
+      const v = r[key], fv = r[fkey];
+      if (v === null || v === undefined) return "—";
+      const diff = fv !== null && fv !== undefined && Math.abs(fv - v) > 0;
+      const tip = diff ? `Opening: ${fmtBudgetFull(v)} → Final: ${fmtBudgetFull(fv)}` : fmtBudgetFull(v);
+      return `<span title="${esc(tip)}">${fmtBudget(v)}${diff ? "*" : ""}</span>`;
+    };
+
+    const cols = [
+      { key: "season", label: "Season", align: "center", render: r => `<a href="#/teams/${esc(fid)}/${r.season}"><strong>S${r.season}</strong></a>` },
+      { key: "wl", label: "W-L", align: "center" },
+      { key: "pct", label: "W-L%", render: r => r.pct !== null ? fmtRate(r.pct, 3) : "—" },
+      { key: "finish", label: "Finish / Playoffs", align: "left" },
+      { key: "total_budget", label: "Total", render: r => `<span title="${esc(fmtBudgetFull(r.total_budget))}">${fmtBudget(r.total_budget)}</span>` },
+      ...BUDGET_CATS.map(([k, lbl, fk]) => ({ key: k, label: lbl, render: r => catCell(r, k, fk) })),
+    ];
+
+    return `
+      <div style="margin-top:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2 class="section-title" style="margin-bottom:4px;">Budget &amp; Payroll History</h2>
+          <a class="ratings-csv-link" href="data/budgets/budgets_flat.csv" download="budgets_flat.csv">Download CSV</a>
+        </div>
+        ${buildSortableTable(`tbl-budget-${fid}`, cols, rows)}
+        <div class="bref-ink-legend">Hover any cell for exact dollar figure. <strong>*</strong> indicates post-transfer final value differs from opening allocation.</div>
+      </div>
+    `;
+  }
+
+  function renderTeamSeasonBudgetStrip(fid, seasonNum) {
+    const bd = STATE.budgetsData;
+    const s = Number(seasonNum);
+    const row = getBudgetRow(fid, s);
+    if (!bd || !row) return "";
+    const seasonAll = Object.values(bd.bySeason[s] || {});
+    const totalTeams = seasonAll.length;
+
+    const getRankStr = (key) => {
+      if (totalTeams < 2 || row[key] === null || row[key] === undefined) return "";
+      const vals = seasonAll.map(x => x[key]).filter(v => v !== null && v !== undefined).sort((a, b) => b - a);
+      const rk = vals.indexOf(row[key]) + 1;
+      return rk > 0 ? `#${rk} of ${vals.length}` : "";
+    };
+
+    const chips = [
+      `<div class="budget-chip budget-total" title="${esc(fmtBudgetFull(row.total_budget))}"><div class="bk">Total Budget</div><div class="bv">${fmtBudget(row.total_budget)}</div>${getRankStr("total_budget") ? `<div class="br">${getRankStr("total_budget")}</div>` : ""}</div>`,
+      ...BUDGET_CATS.map(([k, lbl, fk]) => {
+        const v = row[k], fv = row[fk];
+        const diff = fv !== null && fv !== undefined && Math.abs(fv - v) > 0;
+        const tip = diff ? `Opening: ${fmtBudgetFull(v)} → Final: ${fmtBudgetFull(fv)}` : fmtBudgetFull(v);
+        const rk = getRankStr(k);
+        return `<div class="budget-chip" title="${esc(tip)}"><div class="bk">${esc(lbl)}</div><div class="bv">${fmtBudget(v)}${diff ? "*" : ""}</div>${rk ? `<div class="br">${rk}</div>` : ""}</div>`;
+      }),
+    ].join("");
+
+    return `
+      <div class="budget-strip">
+        <div class="budget-strip-head">
+          <span>Season ${s} Team Budget &amp; League Rank</span>
+          <a href="data/budgets/budgets_flat.csv" download="budgets_flat.csv" style="font-size:11px;font-weight:700;color:#701118;">Download CSV</a>
+        </div>
+        <div class="budget-grid">${chips}</div>
+      </div>
     `;
   }
 
