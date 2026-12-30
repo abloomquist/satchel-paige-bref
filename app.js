@@ -2482,9 +2482,20 @@
     const t = (sd.teams || {})[fStr];
     if (!t) return `<div class="empty-note">No Season ${s} data found for ${esc(f.name)}.</div>`;
 
-    // Strictly prefer franchises_history.json (history_by_season) for historical identity/record/playoffs
-    const fh = (STATE.history && STATE.history.franchises_history && STATE.history.franchises_history.franchises) || {};
-    const fHistObj = fh[fStr] || null;
+    // Load historical franchise, playoffs, and ballpark records for finish/playoff summary
+    const [fhAllTs, poAllTs] = await Promise.all([
+      ensureHistoryLoaded("franchises_history"),
+      ensureHistoryLoaded("playoffs"),
+    ]);
+    const fhMapTs = {};
+    if (fhAllTs && Array.isArray(fhAllTs.franchises)) {
+      fhAllTs.franchises.forEach(rec => {
+        if (rec && rec.fid !== undefined && rec.fid !== null) fhMapTs[String(rec.fid)] = rec;
+      });
+    } else if (fhAllTs && fhAllTs.franchises && typeof fhAllTs.franchises === "object") {
+      Object.assign(fhMapTs, fhAllTs.franchises);
+    }
+    const fHistObj = fhMapTs[fStr] || null;
     const hRow = (fHistObj && fHistObj.history_by_season && (fHistObj.history_by_season[String(s)] || fHistObj.history_by_season[s])) || {};
     const fullTmName = hRow.team_name || t.name || f.name || f.abbr;
     const tmOwner = hRow.owner || t.owner || f.owner || "—";
@@ -2495,10 +2506,53 @@
     const tmFinish = hRow.final_standing || hRow.finish || t.finish || "";
     const tmGB = hasVal(t.gb) ? t.gb : (hasVal(hRow.gb) ? hRow.gb : "");
     const tmPlayoffs = formatPlayoffTokens(hRow.playoffs || t.playoffs || "");
-    const rawLg = hRow.lg || t.lg || f.lg || "";
-    const rawDiv = hRow.div || t.div || f.div || "";
+    const rawLg = hRow.lg || (fHistObj && fHistObj.lg) || t.lg || f.lg || "";
+    const rawDiv = hRow.div || (fHistObj && fHistObj.div) || t.div || f.div || "";
     const lgDivStr = (typeof normalizeLgDiv === "function") ? normalizeLgDiv(rawLg, rawDiv) : `${rawLg} ${rawDiv}`.trim();
     const tmLg = String(rawLg || "").toUpperCase().includes("NL") ? "NL" : "AL";
+
+    const getTsSeasonTeamName = (targetFid, fallback) => {
+      const fo = fhMapTs[String(targetFid)];
+      const hr = fo && fo.history_by_season && (fo.history_by_season[String(s)] || fo.history_by_season[s]);
+      if (hr && hr.team_name) return hr.team_name;
+      return targetFid ? getCanonicalTeamName(targetFid, fallback || "") : (fallback || "—");
+    };
+
+    const buildTeamPoResultHtml = () => {
+      const brAll = (poAllTs && poAllTs.brackets && typeof poAllTs.brackets === "object") ? poAllTs.brackets : {};
+      const br = brAll[String(s)] || (s === 67 && poAllTs && poAllTs.season_67_ml_bracket ? poAllTs.season_67_ml_bracket : null);
+      const matchTeam = (m) => {
+        if (!m) return null;
+        if (String(m.winner_fid) === fStr) return { won: true, score: m.series_score || "", oppName: m.loser || "", oppFid: m.loser_fid };
+        if (String(m.loser_fid) === fStr) return { won: false, score: m.series_score || "", oppName: m.winner || "", oppFid: m.winner_fid };
+        return null;
+      };
+      const fmtOpp = (res, roundLabel) => {
+        const oppDisp = res.oppFid ? `<a href="#/teams/${esc(res.oppFid)}/${s}">${esc(getTsSeasonTeamName(res.oppFid, res.oppName))}</a>` : esc(res.oppName || "—");
+        const detail = [res.score, `vs. ${oppDisp}`].filter(Boolean).join(" ");
+        return `${res.won ? "Won" : "Lost"} ${roundLabel}${detail ? ` (${detail})` : ""}`;
+      };
+      if (br) {
+        if (br.world_series) {
+          const r = matchTeam(br.world_series);
+          if (r) return fmtOpp(r, "World Series");
+        }
+        const al = br.AL || {}, nl = br.NL || {};
+        if (al.alcs) { const r = matchTeam(al.alcs); if (r && !r.won) return fmtOpp(r, "ALCS"); }
+        if (nl.nlcs) { const r = matchTeam(nl.nlcs); if (r && !r.won) return fmtOpp(r, "NLCS"); }
+        for (const m of (al.alds || [])) { const r = matchTeam(m); if (r && !r.won) return fmtOpp(r, "ALDS"); }
+        for (const m of (nl.nlds || [])) { const r = matchTeam(m); if (r && !r.won) return fmtOpp(r, "NLDS"); }
+        for (const m of (al.play_in || [])) { const r = matchTeam(m); if (r && !r.won) return fmtOpp(r, "AL Play-In"); }
+        for (const m of (nl.play_in || [])) { const r = matchTeam(m); if (r && !r.won) return fmtOpp(r, "NL Play-In"); }
+      }
+      if (hRow.ws === true) return "Won World Series";
+      if (hRow.lcs === true) return "Lost World Series";
+      if (hRow.dcs === true) return `Lost ${tmLg}CS`;
+      if (hRow.div === true || hRow.wc === true) return "Lost Div Series";
+      if (tmPlayoffs) return esc(tmPlayoffs);
+      return "";
+    };
+    const tmPlayoffsHtml = buildTeamPoResultHtml();
 
     // Ballpark + venue metadata from ballparks_history.json / history_by_season
     const bphData = (STATE.history && STATE.history.ballparks_history) || null;
@@ -3040,11 +3094,12 @@
       <td style="text-align:right;">${r._cEra !== null && r._cEra > 0 ? fmtDec(r._cEra, 2) : "—"}</td>
     </tr>`).join("")}</tbody></table></div>` : "";
 
-    // Prev / Next season links
-    const availSeasons = getLoadedSeasonsDesc().filter(y => STATE.seasonsCache[y] && STATE.seasonsCache[y].teams && STATE.seasonsCache[y].teams[fStr]);
-    const idx = availSeasons.indexOf(s);
-    const nextS = idx > 0 ? availSeasons[idx - 1] : null;
-    const prevS = (idx >= 0 && idx < availSeasons.length - 1) ? availSeasons[idx + 1] : null;
+    // Prev / Next season links (consecutive across available archive range, not just in-memory cache)
+    const allIdxSeasons = getLoadedSeasonsDesc();
+    const minAvailS = allIdxSeasons.length ? allIdxSeasons[allIdxSeasons.length - 1] : 1;
+    const maxAvailS = allIdxSeasons.length ? allIdxSeasons[0] : s;
+    const prevS = s > minAvailS ? s - 1 : null;
+    const nextS = s < maxAvailS ? s + 1 : null;
 
     let pyth = "—";
     if (hasVal(t.r) && hasVal(t.ra) && (num(t.r) > 0 || num(t.ra) > 0)) {
@@ -3059,7 +3114,8 @@
       <div class="bref-ts-meta-box">
         <h1 class="page-title">${s} ${esc(fullTmName)} Statistics</h1>
         ${(tmAges.batAge !== null || tmAges.pAge !== null) ? `<p class="bref-ts-meta-line">${tmAges.batAge !== null ? `<strong>BatAge:</strong> ${fmtDec(tmAges.batAge, 1)}` : ""}${(tmAges.batAge !== null && tmAges.pAge !== null) ? " &nbsp;&middot;&nbsp; " : ""}${tmAges.pAge !== null ? `<strong>PAge:</strong> ${fmtDec(tmAges.pAge, 1)}` : ""}</p>` : ""}
-        <p><strong>Record:</strong> ${tmW}-${tmL} (${tmPct !== null ? fmtRate(tmPct, 3) : "—"})${tmFinish ? `, Finished ${esc(tmFinish)}` : ""}${lgDivStr ? ` in ${esc(lgDivStr)}` : ""}${tmGB !== "" && tmGB !== "--" ? ` (${esc(String(tmGB))} GB)` : ""}${tmPlayoffs ? ` &nbsp;|&nbsp; <strong>Playoffs:</strong> ${esc(tmPlayoffs)}` : ""}</p>
+        <p><strong>Record:</strong> ${tmW}-${tmL} (${tmPct !== null ? fmtRate(tmPct, 3) : "—"})${tmFinish ? `, Finished ${esc(tmFinish)}` : ""}${lgDivStr ? ` in ${esc(lgDivStr)}` : ""}${tmGB !== "" && tmGB !== "--" && tmGB !== "-" ? ` (${esc(String(tmGB))} GB)` : ""}</p>
+        ${tmPlayoffsHtml ? `<p><strong>Playoffs:</strong> ${tmPlayoffsHtml}</p>` : ""}
         <p><strong>Owner:</strong> ${esc(tmOwner)}${bpName ? ` &nbsp;|&nbsp; <strong>Ballpark:</strong> ${esc(bpName)}${bpLoc ? ` (${esc(bpLoc)})` : ""}` : ""}</p>
         <p><strong>Runs Scored:</strong> ${hasVal(t.r) ? fmtInt(t.r) : "—"} &nbsp;|&nbsp; <strong>Runs Allowed:</strong> ${hasVal(t.ra) ? fmtInt(t.ra) : "—"} &nbsp;|&nbsp; <strong>Pyth W-L%:</strong> ${pyth}</p>
         <div class="meta-nav-links" style="margin-top:6px;">
