@@ -1910,190 +1910,552 @@
     const sd = await ensureSeasonLoaded(s);
     if (!sd) return `<div class="empty-note">Season ${s} is not loaded.</div>`;
     const f = getFranchise(fid);
-    const t = (sd.teams || {})[String(fid)];
+    const fStr = String(fid);
+    const t = (sd.teams || {})[fStr];
     if (!t) return `<div class="empty-note">No Season ${s} data found for ${esc(f.name)}.</div>`;
 
-    const fStr = String(fid);
-    const rawBat = (sd.batting || []).filter(r => String(r.fid) === fStr);
+    // Strictly prefer franchises_history.json (history_by_season) for historical identity/record/playoffs
+    const fh = (STATE.history && STATE.history.franchises_history && STATE.history.franchises_history.franchises) || {};
+    const fHistObj = fh[fStr] || null;
+    const hRow = (fHistObj && fHistObj.history_by_season && (fHistObj.history_by_season[String(s)] || fHistObj.history_by_season[s])) || {};
+    const fullTmName = hRow.team_name || t.name || f.name || f.abbr;
+    const tmOwner = hRow.owner || t.owner || f.owner || "—";
+    const tmW = hasVal(hRow.w) ? num(hRow.w) : num(t.w);
+    const tmL = hasVal(hRow.l) ? num(hRow.l) : num(t.l);
+    const tmG = hasVal(hRow.g) ? num(hRow.g) : (hasVal(t.g) ? num(t.g) : (tmW + tmL));
+    const tmPct = hasVal(hRow.pct) ? num(hRow.pct) : (tmG > 0 ? tmW / tmG : null);
+    const tmFinish = hRow.final_standing || hRow.finish || t.finish || "";
+    const tmGB = hasVal(t.gb) ? t.gb : (hasVal(hRow.gb) ? hRow.gb : "");
+    const tmPlayoffs = formatPlayoffTokens(hRow.playoffs || t.playoffs || "");
+    const rawLg = hRow.lg || t.lg || f.lg || "";
+    const rawDiv = hRow.div || t.div || f.div || "";
+    const lgDivStr = (typeof normalizeLgDiv === "function") ? normalizeLgDiv(rawLg, rawDiv) : `${rawLg} ${rawDiv}`.trim();
+    const tmLg = String(rawLg || "").toUpperCase().includes("NL") ? "NL" : "AL";
+
+    // Ballpark + venue metadata from ballparks_history.json / history_by_season
+    const bphData = (STATE.history && STATE.history.ballparks_history) || null;
+    let bpName = hRow.ballpark || hRow.stadium || "";
+    let bpLoc = "";
+    if (!bpName && bphData && typeof getHistoricalBallparkForSeason === "function") {
+      bpName = getHistoricalBallparkForSeason(bphData, fid, s) || "";
+    }
+    if (bpName && bphData && typeof lookupStadiumMeta === "function") {
+      const meta = lookupStadiumMeta(bphData, bpName);
+      if (meta) {
+        const parts = [meta.city, meta.state_or_country || meta.state || meta.country].filter(Boolean);
+        if (parts.length) bpLoc = parts.join(", ");
+      }
+    }
+
+    // Load profiles & awards lookup helpers
+    const ppData = (STATE.history && STATE.history.player_profiles) || null;
+    const paDirect = (STATE.history && STATE.history.player_awards && STATE.history.player_awards.players) || null;
+    const curSeasonForAge = Number((STATE.index && STATE.index.current_season) || getLoadedSeasonsDesc()[0] || 68);
+    const getProf = (name) => {
+      if (!ppData) return null;
+      const sl = slugify(name);
+      return (typeof lookupPlayerProfile === "function") ? lookupPlayerProfile(ppData, { name, slug: sl }, sl) : null;
+    };
+    const getAge = (prof) => {
+      const bio = (prof && (prof.bio || prof)) || {};
+      return hasVal(bio.age) ? (num(bio.age) - (curSeasonForAge - s)) : null;
+    };
+    const getHandMark = (prof, isPitcher) => {
+      if (!prof) return "";
+      const bio = prof.bio || prof;
+      const h = String(isPitcher ? (bio.throws || "") : (bio.bats || "")).trim().toUpperCase();
+      if (!h) return "";
+      if (!isPitcher && (h.startsWith("S") || h === "B" || h.includes("BOTH"))) return "#";
+      if (h.startsWith("L")) return "*";
+      return "";
+    };
+    const getAwCodes = (name, prof) => {
+      const sl = slugify(name);
+      const list = [];
+      const seen = new Set();
+      const pushList = (arr) => {
+        (arr || []).forEach(a => {
+          if (!a || !a.award || Number(a.season || a.year) !== s) return;
+          const k = `${String(a.award).toLowerCase()}|${String(a.level || "ML").toLowerCase()}`;
+          if (seen.has(k)) return;
+          seen.add(k);
+          list.push(a);
+        });
+      };
+      if (paDirect && typeof paDirect === "object") {
+        const entry = paDirect[sl] || paDirect[name] || Object.values(paDirect).find(e => e && slugify(e.name || "") === sl);
+        if (entry && Array.isArray(entry.awards)) pushList(entry.awards);
+      }
+      if (prof && Array.isArray(prof.awards)) pushList(prof.awards);
+      return getSeasonAwardCodes(list, s);
+    };
+
+    // Season league context for OPS+, wOBA/rOBA, Rbat+, WAR, ERA+, FIP
+    const ctx = computeSeasonLeagueContext(s);
+    const lgB = (ctx.byLg && ctx.byLg[tmLg] && ctx.byLg[tmLg].bat && ctx.byLg[tmLg].bat.obp > 0) ? ctx.byLg[tmLg].bat : { obp: ctx.lgOBP || 0.320, slg: ctx.lgSLG || 0.400, ops: ctx.lgOPS || 0.720 };
+    const lgP = (ctx.byLg && ctx.byLg[tmLg] && ctx.byLg[tmLg].pit && ctx.byLg[tmLg].pit.lgERA > 0) ? ctx.byLg[tmLg].pit : { lgERA: ctx.lgERA || 4.00, cFIP: ctx.cFIP || 3.10, lgFIP: ctx.lgFIP || 4.00 };
+
+    // Compute league-season wOBA (linear weights) from all teams' batting rows in this season
+    const calcWoba = (h, b2, b3, hr, bb, ibb, hbp, ab, sf) => {
+      const s1 = Math.max(0, h - b2 - b3 - hr);
+      const ubb = Math.max(0, bb - ibb);
+      const den = ab + ubb + sf + hbp;
+      if (den <= 0) return null;
+      return (0.69 * ubb + 0.72 * hbp + 0.89 * s1 + 1.27 * b2 + 1.62 * b3 + 2.10 * hr) / den;
+    };
+    const allBatRows = (sd.batting || []);
+    let lgWobaNum = 0, lgWobaDen = 0;
+    allBatRows.forEach(r => {
+      if (r.lg && String(r.lg).toUpperCase() !== tmLg) return;
+      const ab = num(r.AB), h = num(r.H), b2 = num(r["2B"]), b3 = num(r["3B"]), hr = num(r.HR);
+      const bb = num(r.BB), ibb = num(r.IBB), hbp = num(r.HBP), sf = num(r.SF);
+      const s1 = Math.max(0, h - b2 - b3 - hr), ubb = Math.max(0, bb - ibb);
+      lgWobaNum += (0.69 * ubb + 0.72 * hbp + 0.89 * s1 + 1.27 * b2 + 1.62 * b3 + 2.10 * hr);
+      lgWobaDen += (ab + ubb + sf + hbp);
+    });
+    const lgWoba = lgWobaDen > 0 ? (lgWobaNum / lgWobaDen) : 0.315;
+
+    // Filter team rows
+    const rawBat = allBatRows.filter(r => String(r.fid) === fStr);
     const rawPit = (sd.pitching || []).filter(r => String(r.fid) === fStr);
     const rawFld = (sd.fielding || []).filter(r => String(r.fid) === fStr);
     const rawFex = (sd.fielding_ext || []).filter(r => String(r.fid) === fStr);
 
-    // Enrich Batting rows with derived PA, TB, AVG, OBP, SLG, OPS, ISO, BB%, K%
+    // Map fielding appearances per player for starter lineup & B-Ref Pos summary
+    const posCodeMap = { P: "1", C: "2", "1B": "3", "2B": "4", "3B": "5", SS: "6", LF: "7", CF: "8", RF: "9", DH: "D" };
+    const fldByPlayer = {}; // slug -> [{pos, g, gs, inn3}]
+    rawFld.forEach(r => {
+      const sl = slugify(r.player);
+      const pos = String(r.pos || r.Pos || r.POS || r.position || r.Position || "").trim().toUpperCase();
+      if (!pos) return;
+      if (!fldByPlayer[sl]) fldByPlayer[sl] = [];
+      fldByPlayer[sl].push({
+        pos,
+        g: hasVal(r.GP) ? num(r.GP) : num(r.G),
+        gs: hasVal(r.GS) ? num(r.GS) : 0,
+        inn3: ipToThirds(r.Inn !== undefined ? r.Inn : r.INN, String(r.Inn !== undefined ? r.Inn : (r.INN || ""))),
+      });
+    });
+    const pitcherSlugs = new Set(rawPit.map(r => slugify(r.player)));
+    const getPosSummary = (sl) => {
+      const list = (fldByPlayer[sl] || []).slice().sort((a, b) => (b.gs - a.gs) || (b.g - a.g));
+      if (!list.length) return pitcherSlugs.has(sl) ? "1" : "";
+      const primary = list.filter(x => x.gs >= 10);
+      const secondary = list.filter(x => x.gs < 10);
+      const fmt = arr => arr.map(x => posCodeMap[x.pos] || x.pos).join("");
+      if (primary.length) return `*${fmt(primary)}${secondary.length ? "/" + fmt(secondary) : ""}`;
+      return fmt(list);
+    };
+    const getPrimaryPos = (sl, rowPos) => {
+      const list = (fldByPlayer[sl] || []).slice().sort((a, b) => (b.gs - a.gs) || (b.g - a.g));
+      if (list.length) return list[0].pos;
+      const rp = String(rowPos || "").trim().toUpperCase();
+      if (rp) return rp;
+      return pitcherSlugs.has(sl) ? "P" : "";
+    };
+
+    // Enrich Batting rows
     const bat = rawBat.map(r => {
+      const sl = slugify(r.player);
+      const prof = getProf(r.player);
       const ab = num(r.AB), h = num(r.H), b2 = num(r["2B"]), b3 = num(r["3B"]), hr = num(r.HR);
-      const bb = num(r.BB), so = num(r.SO), hbp = hasVal(r.HBP) ? num(r.HBP) : 0;
-      const sf = hasVal(r.SF) ? num(r.SF) : 0, sh = hasVal(r.SH) ? num(r.SH) : 0;
+      const bb = num(r.BB), ibb = hasVal(r.IBB) ? num(r.IBB) : 0, so = num(r.SO);
+      const hbp = hasVal(r.HBP) ? num(r.HBP) : 0, sf = hasVal(r.SF) ? num(r.SF) : 0, sh = hasVal(r.SH) ? num(r.SH) : 0;
       const pa = hasVal(r.PA) ? num(r.PA) : (ab + bb + hbp + sf + sh);
       const tb = h + b2 + 2 * b3 + 3 * hr;
-      const avg = hasVal(r.AVG) ? num(r.AVG) : (ab > 0 ? h / ab : null);
-      const obp = hasVal(r.OBP) ? num(r.OBP) : ((ab + bb + hbp + sf) > 0 ? (h + bb + hbp) / (ab + bb + hbp + sf) : null);
-      const slg = hasVal(r.SLG) ? num(r.SLG) : (ab > 0 ? tb / ab : null);
-      const ops = hasVal(r.OPS) ? num(r.OPS) : ((obp !== null && slg !== null) ? obp + slg : null);
-      const iso = hasVal(r.ISO) ? num(r.ISO) : ((slg !== null && avg !== null) ? slg - avg : null);
-      const bbPct = pa > 0 ? (bb / pa) * 100 : null;
-      const kPct = pa > 0 ? (so / pa) * 100 : null;
-      return Object.assign({}, r, { PA: pa, TB: tb, AVG: avg, OBP: obp, SLG: slg, OPS: ops, ISO: iso, BB_PCT: bbPct, K_PCT: kPct });
+      const avg = ab > 0 ? h / ab : null;
+      const obpDen = ab + bb + hbp + sf;
+      const obp = obpDen > 0 ? (h + bb + hbp) / obpDen : null;
+      const slg = ab > 0 ? tb / ab : null;
+      const ops = (obp !== null && slg !== null) ? (obp + slg) : null;
+      const opsPlus = (obp !== null && slg !== null && lgB.obp > 0 && lgB.slg > 0) ? Math.round(100 * ((obp / lgB.obp) + (slg / lgB.slg) - 1)) : null;
+      const roba = calcWoba(h, b2, b3, hr, bb, ibb, hbp, ab, sf);
+      const rbatPlus = (roba !== null && lgWoba > 0) ? Math.round(100 * (roba / lgWoba)) : null;
+      const war = (obp !== null && slg !== null && pa > 0) ? ((((obp - lgB.obp) * 1.15 + (slg - lgB.slg) * 0.65) * pa) + (pa / 600) * 20) / 10 : null;
+      const aw = getAwCodes(r.player, prof);
+      const priPos = getPrimaryPos(sl, r.pos || r.Pos);
+      return Object.assign({}, r, {
+        _sl: sl, _age: getAge(prof), _hand: getHandMark(prof, false), _priPos: priPos, _posSum: getPosSummary(sl),
+        _isP: pitcherSlugs.has(sl) && priPos === "P",
+        _pa: pa, _tb: tb, _avg: avg, _obp: obp, _slg: slg, _ops: ops,
+        _opsPlus: opsPlus, _roba: roba, _rbatPlus: rbatPlus, _war: war,
+        _aw: aw.codes, _isAS: aw.isAS,
+      });
     });
 
-    // Enrich Pitching rows with derived W-L%, BS, K/9, BB/9, K/BB
-    const pit = rawPit.map(r => {
-      const w = num(r.W), l = num(r.L), sv = num(r.SV);
-      const ip3 = ipToThirds(r.IP, r.IP_str), ip = ip3 / 3;
-      const h = num(r.H), er = num(r.ER), bb = num(r.BB), so = num(r.SO);
-      const svo = hasVal(r.SVO) ? num(r.SVO) : null;
-      const bs = svo !== null ? Math.max(0, svo - sv) : null;
-      const wlPct = (w + l) > 0 ? w / (w + l) : null;
-      const era = hasVal(r.ERA) ? num(r.ERA) : (ip > 0 ? (er * 9) / ip : null);
-      const whip = hasVal(r.WHIP) ? num(r.WHIP) : (ip > 0 ? (bb + h) / ip : null);
-      const k9 = ip > 0 ? (so * 9) / ip : null;
-      const bb9 = ip > 0 ? (bb * 9) / ip : null;
-      const kbb = bb > 0 ? so / bb : null;
-      return Object.assign({}, r, { WL_PCT: wlPct, ERA: era, WHIP: whip, BS: bs, K9: k9, BB9: bb9, KBB: kbb, IP3: ip3 });
+    // 3-Tier B-Ref Batting Grouping: Starters (C..DH), Bench (PA desc), Pitchers (PA desc)
+    const lineupOrder = ["C", "1B", "2B", "SS", "3B", "LF", "CF", "RF", "DH"];
+    const usedSlugs = new Set();
+    const starters = [];
+    lineupOrder.forEach(pos => {
+      const cands = bat.filter(b => !usedSlugs.has(b._sl) && !b._isP && (fldByPlayer[b._sl] || []).some(fp => fp.pos === pos));
+      let best = null;
+      if (cands.length) {
+        cands.sort((a, b) => {
+          const fa = (fldByPlayer[a._sl] || []).find(fp => fp.pos === pos) || { gs: 0, g: 0 };
+          const fb = (fldByPlayer[b._sl] || []).find(fp => fp.pos === pos) || { gs: 0, g: 0 };
+          return (fb.gs - fa.gs) || (fb.g - fa.g) || (b._pa - a._pa);
+        });
+        best = cands[0];
+      } else {
+        const fbCands = bat.filter(b => !usedSlugs.has(b._sl) && !b._isP && b._priPos === pos);
+        if (fbCands.length) {
+          fbCands.sort((a, b) => b._pa - a._pa);
+          best = fbCands[0];
+        }
+      }
+      if (best) {
+        usedSlugs.add(best._sl);
+        starters.push(Object.assign({}, best, { _lineupPos: pos, _isStarter: true }));
+      }
     });
+    const bench = bat.filter(b => !usedSlugs.has(b._sl) && !b._isP).sort((a, b) => b._pa - a._pa);
+    bench.forEach(b => usedSlugs.add(b._sl));
+    const batPitchers = bat.filter(b => !usedSlugs.has(b._sl)).sort((a, b) => b._pa - a._pa);
 
-    // Enrich Fielding rows with catcher CS & CS% from fielding_ext
-    const fexByKey = {};
-    rawFex.forEach(fx => {
-      const k = `${slugify(fx.player)}|${String(fx.pos || "").toUpperCase()}`;
-      fexByKey[k] = fx;
-    });
-    const fld = rawFld.map(r => {
-      const isC = String(r.pos || "").toUpperCase() === "C";
-      const fx = isC ? fexByKey[`${slugify(r.player)}|C`] : null;
-      const cs = fx ? num(fx.CS) : null;
-      const sba = fx ? num(fx.SBA) : null;
-      const csPct = (fx && hasVal(fx["CS%"])) ? num(fx["CS%"]) : ((fx && sba > 0) ? cs / sba : null);
-      return Object.assign({}, r, { CS: cs, SBA: sba, CS_PCT: csPct });
-    });
+    const batHeaders = [
+      { label: "Rk", align: "right" }, { label: "Player", align: "left" }, { label: "Age", align: "right" },
+      { label: "Pos", align: "center" }, { label: "WAR", align: "right" }, { label: "G", align: "right" },
+      { label: "PA", align: "right" }, { label: "AB", align: "right" }, { label: "R", align: "right" },
+      { label: "H", align: "right" }, { label: "2B", align: "right" }, { label: "3B", align: "right" },
+      { label: "HR", align: "right" }, { label: "RBI", align: "right" }, { label: "SB", align: "right" },
+      { label: "CS", align: "right" }, { label: "BB", align: "right" }, { label: "SO", align: "right" },
+      { label: "BA", align: "right" }, { label: "OBP", align: "right" }, { label: "SLG", align: "right" },
+      { label: "OPS", align: "right" }, { label: "OPS+", align: "right" }, { label: "rOBA", align: "right" },
+      { label: "Rbat+", align: "right" }, { label: "TB", align: "right" }, { label: "GIDP", align: "right" },
+      { label: "HBP", align: "right" }, { label: "SH", align: "right" }, { label: "SF", align: "right" },
+      { label: "IBB", align: "right" }, { label: "Pos", align: "left" }, { label: "Awards", align: "left" },
+    ];
+    const renderBatHdrRow = (isRepeat) => `<tr${isRepeat ? ' class="bref-repeat-hdr"' : ''}>${batHeaders.map(h => `<th style="text-align:${h.align};">${h.label}</th>`).join("")}</tr>`;
+    const renderBatDataRow = (r, rk) => {
+      const posTxt = r._isStarter ? `<strong>${esc(r._lineupPos)}</strong>` : esc(r._priPos || "—");
+      return `<tr>
+        <td style="text-align:right;">${rk}</td>
+        <td style="text-align:left;white-space:nowrap;"><a href="#/players/${r._sl}">${esc(r.player)}</a>${r._hand}${r._isAS ? '<span class="bref-as-star" title="All-Star">★</span>' : ''}</td>
+        <td style="text-align:right;">${r._age !== null ? r._age : ""}</td>
+        <td style="text-align:center;">${posTxt}</td>
+        <td style="text-align:right;">${r._war !== null ? r._war.toFixed(1) : ""}</td>
+        <td style="text-align:right;">${fmtInt(r.G)}</td>
+        <td style="text-align:right;">${fmtInt(r._pa)}</td>
+        <td style="text-align:right;">${fmtInt(r.AB)}</td>
+        <td style="text-align:right;">${hasVal(r.R) ? fmtInt(r.R) : ""}</td>
+        <td style="text-align:right;">${fmtInt(r.H)}</td>
+        <td style="text-align:right;">${fmtInt(r["2B"])}</td>
+        <td style="text-align:right;">${fmtInt(r["3B"])}</td>
+        <td style="text-align:right;">${fmtInt(r.HR)}</td>
+        <td style="text-align:right;">${hasVal(r.RBI) ? fmtInt(r.RBI) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.SB) ? fmtInt(r.SB) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.CS) ? fmtInt(r.CS) : ""}</td>
+        <td style="text-align:right;">${fmtInt(r.BB)}</td>
+        <td style="text-align:right;">${fmtInt(r.SO)}</td>
+        <td style="text-align:right;">${r._avg !== null ? fmtRate(r._avg, 3) : ""}</td>
+        <td style="text-align:right;">${r._obp !== null ? fmtRate(r._obp, 3) : ""}</td>
+        <td style="text-align:right;">${r._slg !== null ? fmtRate(r._slg, 3) : ""}</td>
+        <td style="text-align:right;"><strong>${r._ops !== null ? fmtRate(r._ops, 3) : ""}</strong></td>
+        <td style="text-align:right;">${r._opsPlus !== null ? r._opsPlus : ""}</td>
+        <td style="text-align:right;">${r._roba !== null ? fmtRate(r._roba, 3) : ""}</td>
+        <td style="text-align:right;">${r._rbatPlus !== null ? r._rbatPlus : ""}</td>
+        <td style="text-align:right;">${fmtInt(r._tb)}</td>
+        <td style="text-align:right;">${hasVal(r.GIDP) ? fmtInt(r.GIDP) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.HBP) ? fmtInt(r.HBP) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.SH) ? fmtInt(r.SH) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.SF) ? fmtInt(r.SF) : ""}</td>
+        <td style="text-align:right;">${hasVal(r.IBB) ? fmtInt(r.IBB) : ""}</td>
+        <td style="text-align:left;white-space:nowrap;">${esc(r._posSum)}</td>
+        <td style="text-align:left;white-space:nowrap;">${r._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(r._aw)}</span>` : ""}</td>
+      </tr>`;
+    };
 
-    const filterPopulated = (cols, rows) => cols.filter(c => c.always || rows.some(r => hasVal(r[c.key])));
+    let bRk = 1, batBodyHtml = "";
+    starters.forEach(r => { batBodyHtml += renderBatDataRow(r, bRk++); });
+    if (bench.length) {
+      if (starters.length) batBodyHtml += renderBatHdrRow(true);
+      bench.forEach(r => { batBodyHtml += renderBatDataRow(r, bRk++); });
+    }
+    if (batPitchers.length) {
+      if (starters.length || bench.length) batBodyHtml += renderBatHdrRow(true);
+      batPitchers.forEach(r => { batBodyHtml += renderBatDataRow(r, bRk++); });
+    }
 
-    // Dynamic Team Batting columns (all Leaders & Records stats)
-    const batCols = filterPopulated([
-      { key: "player", label: "Name", align: "left", always: true, render: r => `<a href="#/players/${slugify(r.player)}"><strong>${esc(r.player)}</strong></a>` },
-      { key: "Pos", label: "Pos", align: "center" },
-      { key: "G", label: "G", render: r => fmtInt(r.G) },
-      { key: "PA", label: "PA", render: r => fmtInt(r.PA) },
-      { key: "AB", label: "AB", render: r => fmtInt(r.AB) },
-      { key: "R", label: "R", render: r => fmtInt(r.R) },
-      { key: "H", label: "H", render: r => fmtInt(r.H) },
-      { key: "2B", label: "2B", render: r => fmtInt(r["2B"]) },
-      { key: "3B", label: "3B", render: r => fmtInt(r["3B"]) },
-      { key: "HR", label: "HR", render: r => fmtInt(r.HR) },
-      { key: "RBI", label: "RBI", render: r => fmtInt(r.RBI) },
-      { key: "SB", label: "SB", render: r => fmtInt(r.SB) },
-      { key: "CS", label: "CS", render: r => fmtInt(r.CS) },
-      { key: "BB", label: "BB", render: r => fmtInt(r.BB) },
-      { key: "SO", label: "SO", render: r => fmtInt(r.SO) },
-      { key: "TB", label: "TB", render: r => fmtInt(r.TB) },
-      { key: "AVG", label: "BA", render: r => fmtRate(r.AVG, 3) },
-      { key: "OBP", label: "OBP", render: r => fmtRate(r.OBP, 3) },
-      { key: "SLG", label: "SLG", render: r => fmtRate(r.SLG, 3) },
-      { key: "OPS", label: "OPS", render: r => fmtRate(r.OPS, 3), bold: true },
-      { key: "ISO", label: "ISO", render: r => fmtRate(r.ISO, 3) },
-      { key: "BB_PCT", label: "BB%", render: r => hasVal(r.BB_PCT) ? fmtDec(r.BB_PCT, 1) + "%" : "—" },
-      { key: "K_PCT", label: "K%", render: r => hasVal(r.K_PCT) ? fmtDec(r.K_PCT, 1) + "%" : "—" },
-      { key: "HBP", label: "HBP", render: r => fmtInt(r.HBP) },
-    ], bat);
-
+    // Team Batting Totals (recomputed from summed totals)
     const bSum = k => bat.some(r => hasVal(r[k])) ? bat.reduce((a, r) => a + num(r[k]), 0) : null;
     const bAb = bSum("AB") || 0, bH = bSum("H") || 0, b2 = bSum("2B") || 0, b3 = bSum("3B") || 0, bHr = bSum("HR") || 0;
-    const bBb = bSum("BB") || 0, bSo = bSum("SO") || 0, bHbp = bSum("HBP") || 0, bSf = bSum("SF") || 0;
-    const bPa = bSum("PA") || (bAb + bBb + bHbp + bSf);
-    const bTb = bSum("TB") || (bH + b2 + 2 * b3 + 3 * bHr);
+    const bBb = bSum("BB") || 0, bIbb = bSum("IBB") || 0, bSo = bSum("SO") || 0, bHbp = bSum("HBP") || 0, bSf = bSum("SF") || 0, bSh = bSum("SH") || 0;
+    const bPa = bat.reduce((a, r) => a + r._pa, 0);
+    const bTb = bH + b2 + 2 * b3 + 3 * bHr;
     const bAvg = bAb > 0 ? bH / bAb : null;
-    const bObp = (bAb + bBb + bHbp + bSf) > 0 ? (bH + bBb + bHbp) / (bAb + bBb + bHbp + bSf) : null;
+    const bObpDen = bAb + bBb + bHbp + bSf;
+    const bObp = bObpDen > 0 ? (bH + bBb + bHbp) / bObpDen : null;
     const bSlg = bAb > 0 ? bTb / bAb : null;
-    const batFoot = [{
-      _rowClass: "total-row", player: "Team Totals", Pos: "", G: "",
-      PA: fmtInt(bPa), AB: fmtInt(bAb), R: fmtInt(bSum("R")), H: fmtInt(bH),
-      "2B": fmtInt(b2), "3B": fmtInt(b3), HR: fmtInt(bHr), RBI: fmtInt(bSum("RBI")),
-      SB: fmtInt(bSum("SB")), CS: fmtInt(bSum("CS")), BB: fmtInt(bBb), SO: fmtInt(bSo),
-      TB: fmtInt(bTb), AVG: fmtRate(bAvg, 3), OBP: fmtRate(bObp, 3), SLG: fmtRate(bSlg, 3),
-      OPS: (bObp !== null && bSlg !== null) ? fmtRate(bObp + bSlg, 3) : "—",
-      ISO: (bSlg !== null && bAvg !== null) ? fmtRate(bSlg - bAvg, 3) : "—",
-      BB_PCT: bPa > 0 ? fmtDec((bBb / bPa) * 100, 1) + "%" : "—",
-      K_PCT: bPa > 0 ? fmtDec((bSo / bPa) * 100, 1) + "%" : "—",
-      HBP: fmtInt(bSum("HBP")),
-    }];
+    const bOps = (bObp !== null && bSlg !== null) ? (bObp + bSlg) : null;
+    const bOpsPlus = (bObp !== null && bSlg !== null && lgB.obp > 0 && lgB.slg > 0) ? Math.round(100 * ((bObp / lgB.obp) + (bSlg / lgB.slg) - 1)) : null;
+    const bRoba = calcWoba(bH, b2, b3, bHr, bBb, bIbb, bHbp, bAb, bSf);
+    const bRbatPlus = (bRoba !== null && lgWoba > 0) ? Math.round(100 * (bRoba / lgWoba)) : null;
+    const bWar = bat.reduce((a, r) => a + (r._war !== null ? r._war : 0), 0);
+    const batFootHtml = `<tr class="team-total-row">
+      <td></td><td style="text-align:left;">Team Totals</td><td></td><td></td>
+      <td style="text-align:right;">${bWar.toFixed(1)}</td>
+      <td style="text-align:right;">${fmtInt(tmG)}</td>
+      <td style="text-align:right;">${fmtInt(bPa)}</td>
+      <td style="text-align:right;">${fmtInt(bAb)}</td>
+      <td style="text-align:right;">${bSum("R") !== null ? fmtInt(bSum("R")) : ""}</td>
+      <td style="text-align:right;">${fmtInt(bH)}</td>
+      <td style="text-align:right;">${fmtInt(b2)}</td>
+      <td style="text-align:right;">${fmtInt(b3)}</td>
+      <td style="text-align:right;">${fmtInt(bHr)}</td>
+      <td style="text-align:right;">${bSum("RBI") !== null ? fmtInt(bSum("RBI")) : ""}</td>
+      <td style="text-align:right;">${bSum("SB") !== null ? fmtInt(bSum("SB")) : ""}</td>
+      <td style="text-align:right;">${bSum("CS") !== null ? fmtInt(bSum("CS")) : ""}</td>
+      <td style="text-align:right;">${fmtInt(bBb)}</td>
+      <td style="text-align:right;">${fmtInt(bSo)}</td>
+      <td style="text-align:right;">${bAvg !== null ? fmtRate(bAvg, 3) : ""}</td>
+      <td style="text-align:right;">${bObp !== null ? fmtRate(bObp, 3) : ""}</td>
+      <td style="text-align:right;">${bSlg !== null ? fmtRate(bSlg, 3) : ""}</td>
+      <td style="text-align:right;">${bOps !== null ? fmtRate(bOps, 3) : ""}</td>
+      <td style="text-align:right;">${bOpsPlus !== null ? bOpsPlus : ""}</td>
+      <td style="text-align:right;">${bRoba !== null ? fmtRate(bRoba, 3) : ""}</td>
+      <td style="text-align:right;">${bRbatPlus !== null ? bRbatPlus : ""}</td>
+      <td style="text-align:right;">${fmtInt(bTb)}</td>
+      <td style="text-align:right;">${bSum("GIDP") !== null ? fmtInt(bSum("GIDP")) : ""}</td>
+      <td style="text-align:right;">${bSum("HBP") !== null ? fmtInt(bSum("HBP")) : ""}</td>
+      <td style="text-align:right;">${bSum("SH") !== null ? fmtInt(bSum("SH")) : ""}</td>
+      <td style="text-align:right;">${bSum("SF") !== null ? fmtInt(bSum("SF")) : ""}</td>
+      <td style="text-align:right;">${bSum("IBB") !== null ? fmtInt(bSum("IBB")) : ""}</td>
+      <td></td><td></td>
+    </tr>`;
+    const batTableHtml = `<div class="bref-ts-bat-wrap"><table class="stats" id="tb-${fid}-${s}"><thead>${renderBatHdrRow(false)}</thead><tbody>${batBodyHtml}</tbody><tfoot>${batFootHtml}</tfoot></table></div>`;
 
-    // Dynamic Team Pitching columns (all Leaders & Records stats)
-    const pitCols = filterPopulated([
-      { key: "player", label: "Name", align: "left", always: true, render: r => `<a href="#/players/${slugify(r.player)}"><strong>${esc(r.player)}</strong></a>` },
-      { key: "W", label: "W", render: r => fmtInt(r.W) },
-      { key: "L", label: "L", render: r => fmtInt(r.L) },
-      { key: "WL_PCT", label: "W-L%", render: r => fmtRate(r.WL_PCT, 3) },
-      { key: "ERA", label: "ERA", render: r => fmtDec(r.ERA, 2), bold: true },
-      { key: "G", label: "G", render: r => fmtInt(r.G) },
-      { key: "GS", label: "GS", render: r => fmtInt(r.GS) },
-      { key: "CG", label: "CG", render: r => fmtInt(r.CG) },
-      { key: "SHO", label: "SHO", render: r => fmtInt(r.SHO) },
-      { key: "SV", label: "SV", render: r => fmtInt(r.SV) },
-      { key: "SVO", label: "SVO", render: r => fmtInt(r.SVO) },
-      { key: "BS", label: "BS", render: r => fmtInt(r.BS) },
-      { key: "HLD", label: "HLD", render: r => fmtInt(r.HLD) },
-      { key: "QS", label: "QS", render: r => fmtInt(r.QS) },
-      { key: "IP", label: "IP", sortVal: r => r.IP3, render: r => esc(r.IP_str || thirdsToIpStr(r.IP3)) },
-      { key: "H", label: "H", render: r => fmtInt(r.H) },
-      { key: "R", label: "R", render: r => fmtInt(r.R) },
-      { key: "ER", label: "ER", render: r => fmtInt(r.ER) },
-      { key: "HR", label: "HR", render: r => fmtInt(r.HR) },
-      { key: "BB", label: "BB", render: r => fmtInt(r.BB) },
-      { key: "SO", label: "SO", render: r => fmtInt(r.SO) },
-      { key: "WHIP", label: "WHIP", render: r => fmtDec(r.WHIP, 2) },
-      { key: "K9", label: "K/9", render: r => fmtDec(r.K9, 2) },
-      { key: "BB9", label: "BB/9", render: r => fmtDec(r.BB9, 2) },
-      { key: "KBB", label: "K/BB", render: r => fmtDec(r.KBB, 2) },
-    ], pit);
+    // Enrich Pitching rows & SP / RP grouping
+    const pit = rawPit.map(r => {
+      const sl = slugify(r.player);
+      const prof = getProf(r.player);
+      const w = num(r.W), l = num(r.L), g = num(r.G), gs = num(r.GS);
+      const ip3 = ipToThirds(r.IP, r.IP_str), ip = ip3 / 3;
+      const h = num(r.H), er = num(r.ER), hr = num(r.HR), bb = num(r.BB), so = num(r.SO), hbp = num(r.HBP);
+      const wlPct = (w + l) > 0 ? w / (w + l) : null;
+      const era = hasVal(r.ERA) ? num(r.ERA) : (ip > 0 ? (er * 9) / ip : null);
+      const whip = ip > 0 ? (bb + h) / ip : null;
+      const h9 = ip > 0 ? (h * 9) / ip : null;
+      const hr9 = ip > 0 ? (hr * 9) / ip : null;
+      const bb9 = ip > 0 ? (bb * 9) / ip : null;
+      const so9 = ip > 0 ? (so * 9) / ip : null;
+      const sobb = bb > 0 ? so / bb : null;
+      const fip = ip > 0 ? (((13 * hr) + (3 * (bb + hbp)) - (2 * so)) / ip) + lgP.cFIP : null;
+      const eraPlus = (era !== null && era > 0 && lgP.lgERA > 0) ? Math.round(100 * (lgP.lgERA / era)) : null;
+      const war = (fip !== null && ip > 0) ? (((lgP.lgFIP + 1.0 - fip) / 10.0) * (ip / 9.0)) : null;
+      const aw = getAwCodes(r.player, prof);
+      const isSP = gs >= Math.max(1, Math.ceil(g * 0.4));
+      return Object.assign({}, r, {
+        _sl: sl, _age: getAge(prof), _hand: getHandMark(prof, true), _posRole: isSP ? "SP" : "RP", _isSP: isSP,
+        _thirds: ip3, _ip: ip, _wlpct: wlPct, _era: era, _whip: whip, _h9: h9, _hr9: hr9,
+        _bb9: bb9, _so9: so9, _sobb: sobb, _fip: fip, _eraPlus: eraPlus, _war: war,
+        _aw: aw.codes, _isAS: aw.isAS,
+      });
+    });
+
+    const startersP = pit.filter(x => x._isSP).sort((a, b) => (num(b.GS) - num(a.GS)) || (b._thirds - a._thirds));
+    const relieversP = pit.filter(x => !x._isSP).sort((a, b) => (num(b.G) - num(a.G)) || (num(b.SV) - num(a.SV)));
+
+    const pitHeaders = [
+      { label: "Rk", align: "right" }, { label: "Player", align: "left" }, { label: "Age", align: "right" },
+      { label: "Pos", align: "center" }, { label: "WAR", align: "right" }, { label: "W", align: "right" },
+      { label: "L", align: "right" }, { label: "W-L%", align: "right" }, { label: "ERA", align: "right" },
+      { label: "G", align: "right" }, { label: "GS", align: "right" }, { label: "GF", align: "right" },
+      { label: "CG", align: "right" }, { label: "SHO", align: "right" }, { label: "SV", align: "right" },
+      { label: "IP", align: "right" }, { label: "H", align: "right" }, { label: "R", align: "right" },
+      { label: "ER", align: "right" }, { label: "HR", align: "right" }, { label: "BB", align: "right" },
+      { label: "IBB", align: "right" }, { label: "SO", align: "right" }, { label: "HBP", align: "right" },
+      { label: "BK", align: "right" }, { label: "WP", align: "right" }, { label: "BF", align: "right" },
+      { label: "ERA+", align: "right" }, { label: "FIP", align: "right" }, { label: "WHIP", align: "right" },
+      { label: "H9", align: "right" }, { label: "HR9", align: "right" }, { label: "BB9", align: "right" },
+      { label: "SO9", align: "right" }, { label: "SO/BB", align: "right" }, { label: "Awards", align: "left" },
+    ];
+    const renderPitHdrRow = (isRepeat) => `<tr${isRepeat ? ' class="bref-repeat-hdr"' : ''}>${pitHeaders.map(h => `<th style="text-align:${h.align};">${h.label}</th>`).join("")}</tr>`;
+    const renderPitDataRow = (r, rk) => `<tr>
+      <td style="text-align:right;">${rk}</td>
+      <td style="text-align:left;white-space:nowrap;"><a href="#/players/${r._sl}">${esc(r.player)}</a>${r._hand}${r._isAS ? '<span class="bref-as-star" title="All-Star">★</span>' : ''}</td>
+      <td style="text-align:right;">${r._age !== null ? r._age : ""}</td>
+      <td style="text-align:center;"><strong>${r._posRole}</strong></td>
+      <td style="text-align:right;">${r._war !== null ? r._war.toFixed(1) : ""}</td>
+      <td style="text-align:right;">${fmtInt(r.W)}</td>
+      <td style="text-align:right;">${fmtInt(r.L)}</td>
+      <td style="text-align:right;">${r._wlpct !== null ? fmtRate(r._wlpct, 3) : ""}</td>
+      <td style="text-align:right;"><strong>${r._era !== null ? fmtDec(r._era, 2) : ""}</strong></td>
+      <td style="text-align:right;">${fmtInt(r.G)}</td>
+      <td style="text-align:right;">${fmtInt(r.GS)}</td>
+      <td style="text-align:right;">${hasVal(r.GF) ? fmtInt(r.GF) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.CG) ? fmtInt(r.CG) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.SHO) ? fmtInt(r.SHO) : ""}</td>
+      <td style="text-align:right;">${fmtInt(r.SV)}</td>
+      <td style="text-align:right;">${thirdsToIpStr(r._thirds)}</td>
+      <td style="text-align:right;">${fmtInt(r.H)}</td>
+      <td style="text-align:right;">${hasVal(r.R) ? fmtInt(r.R) : ""}</td>
+      <td style="text-align:right;">${fmtInt(r.ER)}</td>
+      <td style="text-align:right;">${fmtInt(r.HR)}</td>
+      <td style="text-align:right;">${fmtInt(r.BB)}</td>
+      <td style="text-align:right;">${hasVal(r.IBB) ? fmtInt(r.IBB) : ""}</td>
+      <td style="text-align:right;">${fmtInt(r.SO)}</td>
+      <td style="text-align:right;">${hasVal(r.HBP) ? fmtInt(r.HBP) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.BK) ? fmtInt(r.BK) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.WP) ? fmtInt(r.WP) : ""}</td>
+      <td style="text-align:right;">${hasVal(r.BFP) ? fmtInt(r.BFP) : (hasVal(r.BF) ? fmtInt(r.BF) : "")}</td>
+      <td style="text-align:right;">${r._eraPlus !== null ? r._eraPlus : ""}</td>
+      <td style="text-align:right;">${r._fip !== null ? fmtDec(r._fip, 2) : ""}</td>
+      <td style="text-align:right;">${r._whip !== null ? fmtDec(r._whip, 3) : ""}</td>
+      <td style="text-align:right;">${r._h9 !== null ? fmtDec(r._h9, 1) : ""}</td>
+      <td style="text-align:right;">${r._hr9 !== null ? fmtDec(r._hr9, 1) : ""}</td>
+      <td style="text-align:right;">${r._bb9 !== null ? fmtDec(r._bb9, 1) : ""}</td>
+      <td style="text-align:right;">${r._so9 !== null ? fmtDec(r._so9, 1) : ""}</td>
+      <td style="text-align:right;">${r._sobb !== null ? fmtDec(r._sobb, 2) : ""}</td>
+      <td style="text-align:left;white-space:nowrap;">${r._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(r._aw)}</span>` : ""}</td>
+    </tr>`;
+
+    let pRk = 1, pitBodyHtml = "";
+    startersP.forEach(r => { pitBodyHtml += renderPitDataRow(r, pRk++); });
+    if (relieversP.length) {
+      if (startersP.length) pitBodyHtml += renderPitHdrRow(true);
+      relieversP.forEach(r => { pitBodyHtml += renderPitDataRow(r, pRk++); });
+    }
 
     const pSum = k => pit.some(r => hasVal(r[k])) ? pit.reduce((a, r) => a + num(r[k]), 0) : null;
-    const pW = pSum("W") || 0, pL = pSum("L") || 0, pIp3 = pit.reduce((a, r) => a + r.IP3, 0), pIp = pIp3 / 3;
-    const pH = pSum("H") || 0, pEr = pSum("ER") || 0, pBb = pSum("BB") || 0, pSo = pSum("SO") || 0;
-    const pitFoot = [{
-      _rowClass: "total-row", player: "Team Totals",
-      W: fmtInt(pW), L: fmtInt(pL), WL_PCT: (pW + pL) > 0 ? fmtRate(pW / (pW + pL), 3) : "—",
-      ERA: pIp > 0 ? fmtDec((pEr * 9) / pIp, 2) : "—",
-      G: fmtInt(pSum("G")), GS: fmtInt(pSum("GS")), CG: fmtInt(pSum("CG")), SHO: fmtInt(pSum("SHO")),
-      SV: fmtInt(pSum("SV")), SVO: fmtInt(pSum("SVO")), BS: fmtInt(pSum("BS")), HLD: fmtInt(pSum("HLD")),
-      QS: fmtInt(pSum("QS")), IP: thirdsToIpStr(pIp3), H: fmtInt(pH), R: fmtInt(pSum("R")),
-      ER: fmtInt(pEr), HR: fmtInt(pSum("HR")), BB: fmtInt(pBb), SO: fmtInt(pSo),
-      WHIP: pIp > 0 ? fmtDec((pBb + pH) / pIp, 2) : "—",
-      K9: pIp > 0 ? fmtDec((pSo * 9) / pIp, 2) : "—",
-      BB9: pIp > 0 ? fmtDec((pBb * 9) / pIp, 2) : "—",
-      KBB: pBb > 0 ? fmtDec(pSo / pBb, 2) : "—",
-    }];
+    const pW = pSum("W") || 0, pL = pSum("L") || 0, pIp3 = pit.reduce((a, r) => a + r._thirds, 0), pIp = pIp3 / 3;
+    const pH = pSum("H") || 0, pEr = pSum("ER") || 0, pHr = pSum("HR") || 0, pBb = pSum("BB") || 0, pSo = pSum("SO") || 0, pHbp = pSum("HBP") || 0;
+    const pEra = pIp > 0 ? (pEr * 9) / pIp : null;
+    const pFip = pIp > 0 ? (((13 * pHr) + (3 * (pBb + pHbp)) - (2 * pSo)) / pIp) + lgP.cFIP : null;
+    const pEraPlus = (pEra !== null && pEra > 0 && lgP.lgERA > 0) ? Math.round(100 * (lgP.lgERA / pEra)) : null;
+    const pWar = pit.reduce((a, r) => a + (r._war !== null ? r._war : 0), 0);
+    const pitFootHtml = `<tr class="team-total-row">
+      <td></td><td style="text-align:left;">Team Totals</td><td></td><td></td>
+      <td style="text-align:right;">${pWar.toFixed(1)}</td>
+      <td style="text-align:right;">${fmtInt(pW)}</td>
+      <td style="text-align:right;">${fmtInt(pL)}</td>
+      <td style="text-align:right;">${(pW + pL) > 0 ? fmtRate(pW / (pW + pL), 3) : ""}</td>
+      <td style="text-align:right;">${pEra !== null ? fmtDec(pEra, 2) : ""}</td>
+      <td style="text-align:right;">${fmtInt(pSum("G"))}</td>
+      <td style="text-align:right;">${fmtInt(pSum("GS"))}</td>
+      <td style="text-align:right;">${pSum("GF") !== null ? fmtInt(pSum("GF")) : ""}</td>
+      <td style="text-align:right;">${pSum("CG") !== null ? fmtInt(pSum("CG")) : ""}</td>
+      <td style="text-align:right;">${pSum("SHO") !== null ? fmtInt(pSum("SHO")) : ""}</td>
+      <td style="text-align:right;">${fmtInt(pSum("SV"))}</td>
+      <td style="text-align:right;">${thirdsToIpStr(pIp3)}</td>
+      <td style="text-align:right;">${fmtInt(pH)}</td>
+      <td style="text-align:right;">${pSum("R") !== null ? fmtInt(pSum("R")) : ""}</td>
+      <td style="text-align:right;">${fmtInt(pEr)}</td>
+      <td style="text-align:right;">${fmtInt(pHr)}</td>
+      <td style="text-align:right;">${fmtInt(pBb)}</td>
+      <td style="text-align:right;">${pSum("IBB") !== null ? fmtInt(pSum("IBB")) : ""}</td>
+      <td style="text-align:right;">${fmtInt(pSo)}</td>
+      <td style="text-align:right;">${pSum("HBP") !== null ? fmtInt(pSum("HBP")) : ""}</td>
+      <td style="text-align:right;">${pSum("BK") !== null ? fmtInt(pSum("BK")) : ""}</td>
+      <td style="text-align:right;">${pSum("WP") !== null ? fmtInt(pSum("WP")) : ""}</td>
+      <td style="text-align:right;">${pSum("BFP") !== null ? fmtInt(pSum("BFP")) : (pSum("BF") !== null ? fmtInt(pSum("BF")) : "")}</td>
+      <td style="text-align:right;">${pEraPlus !== null ? pEraPlus : ""}</td>
+      <td style="text-align:right;">${pFip !== null ? fmtDec(pFip, 2) : ""}</td>
+      <td style="text-align:right;">${pIp > 0 ? fmtDec((pBb + pH) / pIp, 3) : ""}</td>
+      <td style="text-align:right;">${pIp > 0 ? fmtDec((pH * 9) / pIp, 1) : ""}</td>
+      <td style="text-align:right;">${pIp > 0 ? fmtDec((pHr * 9) / pIp, 1) : ""}</td>
+      <td style="text-align:right;">${pIp > 0 ? fmtDec((pBb * 9) / pIp, 1) : ""}</td>
+      <td style="text-align:right;">${pIp > 0 ? fmtDec((pSo * 9) / pIp, 1) : ""}</td>
+      <td style="text-align:right;">${pBb > 0 ? fmtDec(pSo / pBb, 2) : ""}</td>
+      <td></td>
+    </tr>`;
+    const pitTableHtml = `<div class="bref-ts-bat-wrap"><table class="stats" id="tp-${fid}-${s}"><thead>${renderPitHdrRow(false)}</thead><tbody>${pitBodyHtml}</tbody><tfoot>${pitFootHtml}</tfoot></table></div>`;
 
-    // Dynamic Team Fielding columns (including Catcher CS & CS% when present)
-    const fldCols = filterPopulated([
-      { key: "player", label: "Name", align: "left", always: true, render: r => `<a href="#/players/${slugify(r.player)}"><strong>${esc(r.player)}</strong></a>` },
-      { key: "pos", label: "Pos", align: "center" },
-      { key: "GP", label: "G", render: r => fmtInt(r.GP) },
-      { key: "GS", label: "GS", render: r => fmtInt(r.GS) },
-      { key: "Inn", label: "Inn", sortVal: r => ipToThirds(null, r.Inn), render: r => esc(r.Inn || "—") },
-      { key: "PO", label: "PO", render: r => fmtInt(r.PO) },
-      { key: "A", label: "A", render: r => fmtInt(r.A) },
-      { key: "E", label: "E", render: r => fmtInt(r.E) },
-      { key: "DP", label: "DP", render: r => fmtInt(r.DP) },
-      { key: "Fld%", label: "Fld%", render: r => fmtRate(r["Fld%"], 3) },
-      { key: "RF", label: "RF/9", render: r => fmtDec(r.RF, 2) },
-      { key: "CS", label: "CS", render: r => fmtInt(r.CS) },
-      { key: "CS_PCT", label: "CS%", render: r => fmtRate(r.CS_PCT, 3) },
-    ], fld);
+    // Standard Fielding (reads both pos and Pos seamlessly)
+    const fld = rawFld.map(r => {
+      const sl = slugify(r.player);
+      const prof = getProf(r.player);
+      const posVal = String(r.pos || r.Pos || r.POS || r.position || r.Position || "").trim();
+      const gVal = hasVal(r.GP) ? num(r.GP) : num(r.G);
+      const gsVal = hasVal(r.GS) ? num(r.GS) : null;
+      const inn3 = ipToThirds(r.Inn !== undefined ? r.Inn : r.INN, String(r.Inn !== undefined ? r.Inn : (r.INN || "")));
+      const innF = inn3 / 3;
+      const poVal = num(r.PO), aVal = num(r.A), eVal = num(r.E), dpVal = num(r.DP);
+      const chVal = poVal + aVal + eVal;
+      const aw = getAwCodes(r.player, prof);
+      return Object.assign({}, r, {
+        _sl: sl, _age: getAge(prof), _pos: posVal, _g: gVal, _gs: gsVal,
+        _inn3: inn3, _innStr: thirdsToIpStr(inn3), _ch: chVal, _po: poVal, _a: aVal, _e: eVal, _dp: dpVal,
+        _fldPct: chVal > 0 ? (poVal + aVal) / chVal : null,
+        _rf9: innF > 0 ? (9 * (poVal + aVal)) / innF : null,
+        _rfg: gVal > 0 ? (poVal + aVal) / gVal : null,
+        _aw: aw.codes, _isAS: aw.isAS,
+      });
+    }).sort((a, b) => (b._inn3 - a._inn3) || (b._g - a._g));
 
-    const fSum = k => fld.some(r => hasVal(r[k])) ? fld.reduce((a, r) => a + num(r[k]), 0) : null;
-    const fPo = fSum("PO") || 0, fA = fSum("A") || 0, fE = fSum("E") || 0;
-    const fCs = fSum("CS"), fSba = fSum("SBA");
-    const fldFoot = [{
-      _rowClass: "total-row", player: "Team Totals", pos: "", GP: "", GS: "", Inn: "",
-      PO: fmtInt(fPo), A: fmtInt(fA), E: fmtInt(fE), DP: fmtInt(fSum("DP")),
-      "Fld%": (fPo + fA + fE) > 0 ? fmtRate((fPo + fA) / (fPo + fA + fE), 3) : "—",
-      RF: "", CS: fmtInt(fCs),
-      CS_PCT: (fSba && fSba > 0) ? fmtRate((fCs || 0) / fSba, 3) : "—",
-    }];
+    const fHeaders = [
+      { label: "Player", align: "left" }, { label: "Age", align: "right" }, { label: "Pos", align: "center" },
+      { label: "G", align: "right" }, { label: "GS", align: "right" }, { label: "Inn", align: "right" },
+      { label: "Ch", align: "right" }, { label: "PO", align: "right" }, { label: "A", align: "right" },
+      { label: "E", align: "right" }, { label: "DP", align: "right" }, { label: "Fld%", align: "right" },
+      { label: "RF/9", align: "right" }, { label: "RF/G", align: "right" }, { label: "Awards", align: "left" },
+    ];
+    const fPo = fld.reduce((a, r) => a + r._po, 0), fA = fld.reduce((a, r) => a + r._a, 0), fE = fld.reduce((a, r) => a + r._e, 0);
+    const fDp = fld.reduce((a, r) => a + r._dp, 0), fCh = fPo + fA + fE;
+    const fInn3 = fld.reduce((a, r) => a + r._inn3, 0), fInn = fInn3 / 3;
+    const fldTableHtml = fld.length ? `<div class="bref-ts-bat-wrap"><table class="stats" id="tf-${fid}-${s}"><thead><tr>${fHeaders.map(h => `<th style="text-align:${h.align};">${h.label}</th>`).join("")}</tr></thead><tbody>${fld.map(r => `<tr>
+      <td style="text-align:left;white-space:nowrap;"><a href="#/players/${r._sl}">${esc(r.player)}</a>${r._isAS ? '<span class="bref-as-star">★</span>' : ''}</td>
+      <td style="text-align:right;">${r._age !== null ? r._age : ""}</td>
+      <td style="text-align:center;">${esc(r._pos || "—")}</td>
+      <td style="text-align:right;">${fmtInt(r._g)}</td>
+      <td style="text-align:right;">${r._gs !== null ? fmtInt(r._gs) : ""}</td>
+      <td style="text-align:right;">${r._innStr}</td>
+      <td style="text-align:right;">${fmtInt(r._ch)}</td>
+      <td style="text-align:right;">${fmtInt(r._po)}</td>
+      <td style="text-align:right;">${fmtInt(r._a)}</td>
+      <td style="text-align:right;">${fmtInt(r._e)}</td>
+      <td style="text-align:right;">${fmtInt(r._dp)}</td>
+      <td style="text-align:right;">${r._fldPct !== null ? fmtRate(r._fldPct, 3) : ""}</td>
+      <td style="text-align:right;">${r._rf9 !== null ? fmtDec(r._rf9, 2) : ""}</td>
+      <td style="text-align:right;">${r._rfg !== null ? fmtDec(r._rfg, 2) : ""}</td>
+      <td style="text-align:left;white-space:nowrap;">${r._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(r._aw)}</span>` : ""}</td>
+    </tr>`).join("")}</tbody><tfoot><tr class="team-total-row">
+      <td style="text-align:left;">Team Totals</td><td></td><td></td>
+      <td style="text-align:right;">${fmtInt(tmG)}</td><td></td>
+      <td style="text-align:right;">${thirdsToIpStr(fInn3)}</td>
+      <td style="text-align:right;">${fmtInt(fCh)}</td>
+      <td style="text-align:right;">${fmtInt(fPo)}</td>
+      <td style="text-align:right;">${fmtInt(fA)}</td>
+      <td style="text-align:right;">${fmtInt(fE)}</td>
+      <td style="text-align:right;">${fmtInt(fDp)}</td>
+      <td style="text-align:right;">${fCh > 0 ? fmtRate((fPo + fA) / fCh, 3) : ""}</td>
+      <td style="text-align:right;">${fInn > 0 ? fmtDec((9 * (fPo + fA)) / fInn, 2) : ""}</td>
+      <td style="text-align:right;">${tmG > 0 ? fmtDec((fPo + fA) / tmG, 2) : ""}</td>
+      <td></td>
+    </tr></tfoot></table></div>` : `<div class="empty-note">Fielding totals not yet loaded for Season ${s}.</div>`;
 
-    const hasBatAdv = rawBat.some(r => hasVal(r.IBB) || hasVal(r.GIDP) || hasVal(r.RC));
-    const hasPitAdv = rawPit.some(r => hasVal(r.BFP) || hasVal(r.IR) || hasVal(r.WP));
+    // Catching / Extended Fielding subsection (if any rows exist)
+    const fex = rawFex.map(r => {
+      const sl = slugify(r.player);
+      const prof = getProf(r.player);
+      const posVal = String(r.pos || r.Pos || r.POS || r.position || r.Position || "").trim();
+      const gVal = hasVal(r.GP) ? num(r.GP) : num(r.G);
+      const gsVal = hasVal(r.GS) ? num(r.GS) : null;
+      const inn3 = ipToThirds(r.Inn !== undefined ? r.Inn : r.INN, String(r.Inn !== undefined ? r.Inn : (r.INN || "")));
+      const pbVal = num(r.PB), csVal = num(r.CS), sbaVal = num(r.SBA), pkVal = num(r.PK);
+      const csPct = sbaVal > 0 ? csVal / sbaVal : (hasVal(r["CS%"]) ? num(r["CS%"]) : null);
+      const cEra = hasVal(r.C_ERA) ? num(r.C_ERA) : (hasVal(r["C ERA"]) ? num(r["C ERA"]) : null);
+      return Object.assign({}, r, { _sl: sl, _age: getAge(prof), _pos: posVal, _g: gVal, _gs: gsVal, _inn3: inn3, _innStr: thirdsToIpStr(inn3), _pb: pbVal, _cs: csVal, _sba: sbaVal, _csPct: csPct, _pk: pkVal, _cEra: cEra });
+    }).sort((a, b) => (b._inn3 - a._inn3));
+    const fexTableHtml = fex.length ? `<div class="bref-ts-bat-wrap"><table class="stats" id="tfe-${fid}-${s}"><thead><tr>
+      <th style="text-align:left;">Player</th><th style="text-align:right;">Age</th><th style="text-align:center;">Pos</th>
+      <th style="text-align:right;">G</th><th style="text-align:right;">GS</th><th style="text-align:right;">Inn</th>
+      <th style="text-align:right;">PB</th><th style="text-align:right;">CS</th><th style="text-align:right;">SBA</th>
+      <th style="text-align:right;">CS%</th><th style="text-align:right;">PK</th><th style="text-align:right;">C ERA</th>
+    </tr></thead><tbody>${fex.map(r => `<tr>
+      <td style="text-align:left;white-space:nowrap;"><a href="#/players/${r._sl}">${esc(r.player)}</a></td>
+      <td style="text-align:right;">${r._age !== null ? r._age : ""}</td>
+      <td style="text-align:center;">${esc(r._pos || "—")}</td>
+      <td style="text-align:right;">${fmtInt(r._g)}</td>
+      <td style="text-align:right;">${r._gs !== null ? fmtInt(r._gs) : ""}</td>
+      <td style="text-align:right;">${r._innStr}</td>
+      <td style="text-align:right;">${fmtInt(r._pb)}</td>
+      <td style="text-align:right;">${fmtInt(r._cs)}</td>
+      <td style="text-align:right;">${fmtInt(r._sba)}</td>
+      <td style="text-align:right;">${r._csPct !== null ? fmtRate(r._csPct, 3) : ""}</td>
+      <td style="text-align:right;">${fmtInt(r._pk)}</td>
+      <td style="text-align:right;">${r._cEra !== null && r._cEra > 0 ? fmtDec(r._cEra, 2) : "—"}</td>
+    </tr>`).join("")}</tbody></table></div>` : "";
 
     // Prev / Next season links
     const availSeasons = getLoadedSeasonsDesc().filter(y => STATE.seasonsCache[y] && STATE.seasonsCache[y].teams && STATE.seasonsCache[y].teams[fStr]);
@@ -2105,57 +2467,63 @@
     if (hasVal(t.r) && hasVal(t.ra) && (num(t.r) > 0 || num(t.ra) > 0)) {
       const r2 = Math.pow(num(t.r), 1.83), ra2 = Math.pow(num(t.ra), 1.83);
       const ppct = r2 / (r2 + ra2);
-      const pw = Math.round(ppct * num(t.g));
-      pyth = `${pw}-${num(t.g) - pw} (${fmtRate(ppct, 3)})`;
+      const pw = Math.round(ppct * tmG);
+      pyth = `${pw}-${tmG - pw} (${fmtRate(ppct, 3)})`;
     }
 
-    const tabs = ["overview", "batting", "pitching", "fielding", "catching"];
-    const tabLabels = { overview: "Overview", batting: "Batting", pitching: "Pitching", fielding: "Fielding", catching: "Catching" };
-    const pillHtml = `<div class="pill-nav">${tabs.map(k => `<button type="button" class="pill-btn${STATE.teamTab === k ? " active" : ""}" data-team-tab="${k}">${tabLabels[k]}</button>`).join("")}</div>`;
-
-    let bodyHtml = "";
-    if (STATE.teamTab === "overview" || STATE.teamTab === "batting") {
-      bodyHtml += `<h2 class="section-title">Team Batting</h2>${buildSortableTable(`tb-${fid}-${s}`, batCols, bat, { footerRows: batFoot })}`;
-      if (hasBatAdv) {
-        bodyHtml += `<h2 class="section-title">Advanced Batting</h2>${buildSortableTable(`tba-${fid}-${s}`, batAdvCols(), bat)}`;
-      }
-    }
-    if (STATE.teamTab === "overview" || STATE.teamTab === "pitching") {
-      bodyHtml += `<h2 class="section-title">Team Pitching</h2>${buildSortableTable(`tp-${fid}-${s}`, pitCols, pit, { footerRows: pitFoot })}`;
-      if (hasPitAdv) {
-        bodyHtml += `<h2 class="section-title">Advanced Pitching</h2>${buildSortableTable(`tpa-${fid}-${s}`, pitAdvCols(), pit)}`;
-      }
-    }
-    if (STATE.teamTab === "overview" || STATE.teamTab === "fielding") {
-      bodyHtml += `<h2 class="section-title">Team Fielding</h2>`;
-      bodyHtml += fld.length
-        ? buildSortableTable(`tf-${fid}-${s}`, fldCols, fld, { footerRows: fldFoot })
-        : `<div class="empty-note">Fielding totals not yet loaded for Season ${s}.</div>`;
-    }
-    if (STATE.teamTab === "overview" || STATE.teamTab === "catching") {
-      bodyHtml += `<h2 class="section-title">Catching / Extended Fielding</h2>`;
-      bodyHtml += rawFex.length
-        ? buildSortableTable(`tfe-${fid}-${s}`, fldExtCols(false), rawFex)
-        : `<div class="empty-note">Extended fielding data not yet loaded for Season ${s}.</div>`;
-    }
-
-    return `
-      <div id="meta">
-        <div class="meta-main">
-          <h1 class="page-title">${s} ${esc(t.name)}</h1>
-          <p><strong>Record:</strong> ${t.w}-${t.l} (${fmtRate(t.pct, 3)}) &nbsp;|&nbsp; <strong>League:</strong> ${esc(t.lg)} (${esc(t.div)})</p>
-          <p><strong>Owner:</strong> ${esc(t.owner || f.owner || "—")} &nbsp;|&nbsp; <strong>Runs:</strong> ${hasVal(t.r) ? t.r : "—"} &nbsp;|&nbsp; <strong>RA:</strong> ${hasVal(t.ra) ? t.ra : "—"} &nbsp;|&nbsp; <strong>Pyth W-L:</strong> ${pyth}</p>
-          <div class="meta-nav-links">
-            ${prevS ? `<a href="#/teams/${fid}/${prevS}">&larr; Season ${prevS}</a>` : ""}
-            <a href="#/teams/${fid}">Franchise History</a>
-            <a href="#/records/franchise/${fid}">Franchise Records</a>
-            ${nextS ? `<a href="#/teams/${fid}/${nextS}">Season ${nextS} &rarr;</a>` : ""}
-          </div>
+    const metaHtml = `
+      <div class="bref-ts-meta-box">
+        <h1 class="page-title">${s} ${esc(fullTmName)} Statistics</h1>
+        <p><strong>Record:</strong> ${tmW}-${tmL} (${tmPct !== null ? fmtRate(tmPct, 3) : "—"})${tmFinish ? `, Finished ${esc(tmFinish)}` : ""}${lgDivStr ? ` in ${esc(lgDivStr)}` : ""}${tmGB !== "" && tmGB !== "--" ? ` (${esc(String(tmGB))} GB)` : ""}${tmPlayoffs ? ` &nbsp;|&nbsp; <strong>Playoffs:</strong> ${esc(tmPlayoffs)}` : ""}</p>
+        <p><strong>Owner:</strong> ${esc(tmOwner)}${bpName ? ` &nbsp;|&nbsp; <strong>Ballpark:</strong> ${esc(bpName)}${bpLoc ? ` (${esc(bpLoc)})` : ""}` : ""}</p>
+        <p><strong>Runs Scored:</strong> ${hasVal(t.r) ? fmtInt(t.r) : "—"} &nbsp;|&nbsp; <strong>Runs Allowed:</strong> ${hasVal(t.ra) ? fmtInt(t.ra) : "—"} &nbsp;|&nbsp; <strong>Pyth W-L%:</strong> ${pyth}</p>
+        <div class="meta-nav-links" style="margin-top:6px;">
+          ${prevS ? `<a href="#/teams/${fid}/${prevS}">&larr; Season ${prevS}</a>` : ""}
+          <a href="#/teams/${fid}">${esc(f.abbr)} History</a>
+          <a href="#/records/franchise/${fid}">Franchise Records</a>
+          ${nextS ? `<a href="#/teams/${fid}/${nextS}">Season ${nextS} &rarr;</a>` : ""}
         </div>
       </div>
-      ${pillHtml}
-      ${bodyHtml}
     `;
+
+    const sidebarHtml = `
+      <aside class="bref-ts-sidebar">
+        <div class="ts-sb-title">${s} ${esc(f.abbr)} Menu</div>
+        <a href="#/teams/${fid}/${s}" class="ts-sb-active">${s} ${esc(f.abbr)} Stats</a>
+        <a href="#/teams/${fid}">${esc(f.abbr)} History</a>
+        <a href="#/records/franchise/${fid}">Franchise Records</a>
+        <div class="ts-sb-hdr">On this page</div>
+        <a href="javascript:void(0)" onclick="document.getElementById('sec-bat-${fid}-${s}')?.scrollIntoView({behavior:'smooth'})">Standard Batting</a>
+        <a href="javascript:void(0)" onclick="document.getElementById('sec-pit-${fid}-${s}')?.scrollIntoView({behavior:'smooth'})">Standard Pitching</a>
+        <a href="javascript:void(0)" onclick="document.getElementById('sec-fld-${fid}-${s}')?.scrollIntoView({behavior:'smooth'})">Standard Fielding</a>
+        ${fex.length ? `<a href="javascript:void(0)" onclick="document.getElementById('sec-fex-${fid}-${s}')?.scrollIntoView({behavior:'smooth'})">Catching / Extended</a>` : ""}
+      </aside>
+    `;
+
+    const pMode = STATE.playerMode || "reg";
+    const regNote = `<div class="bref-ink-legend"><strong>*</strong> Left-handed &nbsp;&middot;&nbsp; <strong>#</strong> Switch-hitter (when player profile loaded). Derived metrics: <strong>rOBA</strong> = linear-weight wOBA, <strong>Rbat+</strong> = 100 &times; (rOBA / lg rOBA), <strong>OPS+</strong> = 100 &times; (OBP/lgOBP + SLG/lgSLG &minus; 1), <strong>ERA+</strong>, <strong>FIP</strong>, <strong>WAR</strong>.</div>`;
+
+    let bodyHtml = "";
+    bodyHtml += `<h2 class="section-title" id="sec-bat-${fid}-${s}">Team Batting</h2>${renderModeTabs(pMode)}`;
+    bodyHtml += pMode === "po"
+      ? `<div class="empty-note" style="margin-bottom:12px;">Per-player postseason batting game logs are not exported yet.</div>`
+      : (batTableHtml + regNote);
+
+    bodyHtml += `<h2 class="section-title" id="sec-pit-${fid}-${s}">Team Pitching</h2>${renderModeTabs(pMode)}`;
+    bodyHtml += pMode === "po"
+      ? `<div class="empty-note" style="margin-bottom:12px;">Per-player postseason pitching game logs are not exported yet.</div>`
+      : pitTableHtml;
+
+    bodyHtml += `<h2 class="section-title" id="sec-fld-${fid}-${s}">Standard Fielding</h2>${renderModeTabs(pMode)}`;
+    bodyHtml += pMode === "po"
+      ? `<div class="empty-note" style="margin-bottom:12px;">Per-player postseason fielding game logs are not exported yet.</div>`
+      : fldTableHtml;
+
+    if (fex.length && pMode === "reg") {
+      bodyHtml += `<h2 class="section-title" id="sec-fex-${fid}-${s}">Catching / Extended Fielding</h2>${fexTableHtml}`;
+    }
+
+    return `<div class="bref-ts-wrap">${sidebarHtml}<div class="bref-ts-main">${metaHtml}${bodyHtml}</div></div>`;
   }
 
   async function renderPlayers() {
