@@ -339,9 +339,54 @@
         const resp = await fetch(url);
         if (!resp.ok) continue;
         const raw = await resp.json();
-        const norm = (raw && (raw.batting || raw.pitching || raw.fielding) && !Array.isArray(raw.teams))
+        const hasNestedTeams = raw && raw.teams && typeof raw.teams === "object" && !Array.isArray(raw.teams)
+          && Object.values(raw.teams).some(t => t && ((t.merged && ((t.merged.batting && t.merged.batting.length) || (t.merged.pitching && t.merged.pitching.length) || (t.merged.fielding && t.merged.fielding.length))) || (t.tables && Object.keys(t.tables).length > 0)));
+        const norm = (!hasNestedTeams && raw && (raw.batting || raw.pitching || raw.fielding) && !Array.isArray(raw.teams))
           ? raw
           : normalizeExternalSeason(raw, s);
+        if (norm && norm.teams) {
+          const needsBackfill = Object.values(norm.teams).some(t => t && (!t.lg || !t.div || (num(t.w) + num(t.l)) === 0));
+          if (needsBackfill) {
+            try {
+              const fh = await ensureHistoryLoaded("franchises_history");
+              const fhMap = {};
+              if (fh && fh.franchises) {
+                if (Array.isArray(fh.franchises)) fh.franchises.forEach(x => { if (x && x.fid !== undefined) fhMap[String(x.fid)] = x; });
+                else if (typeof fh.franchises === "object") Object.keys(fh.franchises).forEach(k => { fhMap[String(k)] = fh.franchises[k]; });
+              }
+              Object.keys(norm.teams).forEach(fid => {
+                const t = norm.teams[fid];
+                if (!t) return;
+                const fr = getFranchise(fid) || {};
+                const h = (fhMap[fid] && fhMap[fid].history_by_season && fhMap[fid].history_by_season[String(s)]) || {};
+                if (!t.name || t.name === fid) t.name = h.team_name || fr.name || t.name;
+                const hDiv = (typeof h.division === "string" && h.division) ? h.division : ((typeof h.div === "string" && h.div) ? h.div : "");
+                const fDiv = (fhMap[fid] && typeof fhMap[fid].div === "string") ? fhMap[fid].div : "";
+                if (!t.lg) t.lg = h.lg || (fhMap[fid] && fhMap[fid].lg) || fr.lg || "";
+                if (!t.div || typeof t.div !== "string") t.div = hDiv || fDiv || fr.div || "";
+                if (!t.lg && t.div) t.lg = /^AL/i.test(t.div) ? "AL" : (/^NL/i.test(t.div) ? "NL" : "");
+                if (t.lg && t.div && !/^(AL|NL)\s/i.test(t.div)) t.div = `${t.lg} ${t.div}`;
+                if (!t.owner) t.owner = h.owner || fr.owner || "";
+                if ((num(t.w) + num(t.l)) === 0 && (hasVal(h.w) || hasVal(h.l))) {
+                  t.w = num(h.w, 0); t.l = num(h.l, 0);
+                  t.g = hasVal(h.g) ? num(h.g) : (t.w + t.l);
+                  t.pct = t.g > 0 ? t.w / t.g : 0;
+                }
+                if (!hasVal(t.r) && hasVal(h.r)) t.r = num(h.r);
+                if (!hasVal(t.ra) && hasVal(h.ra)) t.ra = num(h.ra);
+              });
+              const fillLg = (rows) => {
+                if (!Array.isArray(rows)) return;
+                rows.forEach(r => {
+                  if (r && !r.lg && r.fid !== undefined && norm.teams[String(r.fid)]) {
+                    r.lg = norm.teams[String(r.fid)].lg || "";
+                  }
+                });
+              };
+              fillLg(norm.batting); fillLg(norm.pitching); fillLg(norm.fielding); fillLg(norm.fielding_ext);
+            } catch (_) {}
+          }
+        }
         STATE.seasonsCache[s] = norm;
         STATE.playerIndex = null;
         STATE.recordsCache = {};
@@ -520,8 +565,10 @@
     let fielding = Array.isArray(raw.fielding) ? raw.fielding : (Array.isArray(raw.fld_tot) ? raw.fld_tot : []);
     let fielding_ext = Array.isArray(raw.fielding_ext) ? raw.fielding_ext : (Array.isArray(raw.fld_ext) ? raw.fld_ext : []);
 
-    // Extract nested per-team tables from hbd_bref_scraper.py format
-    if ((!batting.length && !pitching.length && !fielding.length) && raw.teams && typeof raw.teams === "object" && !Array.isArray(raw.teams)) {
+    // Extract nested per-team tables from hbd_bref_scraper.py v2.0 format (preferred over stale flat arrays)
+    const hasNestedV2 = raw.teams && typeof raw.teams === "object" && !Array.isArray(raw.teams)
+      && Object.values(raw.teams).some(t => t && ((t.merged && ((t.merged.batting && t.merged.batting.length) || (t.merged.pitching && t.merged.pitching.length) || (t.merged.fielding && t.merged.fielding.length))) || (t.tables && Object.keys(t.tables).length > 0)));
+    if ((hasNestedV2 || (!batting.length && !pitching.length && !fielding.length)) && raw.teams && typeof raw.teams === "object" && !Array.isArray(raw.teams)) {
       const flatBat = [], flatPit = [], flatFld = [], flatFex = [];
       Object.keys(raw.teams).forEach(k => {
         const t = raw.teams[k];
