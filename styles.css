@@ -1557,3 +1557,135 @@ tr.season-sep td {
   color: #900 !important;
   text-decoration: none;
 }
+
+/* Baseball-Reference Schedule & Results */
+.bref-sched-summary {
+  width: auto;
+  min-width: 340px;
+  max-width: 680px;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 6px 0 16px;
+  background: #fff;
+}
+.bref-sched-summary td {
+  border-bottom: 1px solid #e0e0d8;
+  padding: 3px 10px 3px 4px;
+  vertical-align: top;
+}
+.bref-sched-summary td.lbl {
+  color: #333;
+  white-space: nowrap;
+  padding-right: 16px;
+}
+.bref-sched-summary td.val {
+  text-align: right;
+  font-weight: 700;
+  white-space: nowrap;
+  padding-right: 12px;
+}
+.bref-sched-summary td.note {
+  color: #444;
+  font-size: 11.5px;
+}
+.bref-splits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 6px 0 18px;
+  align-items: start;
+}
+.bref-split-card {
+  background: #fff;
+}
+.bref-split-card h4 {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 3px;
+  color: #222;
+}
+.bref-split-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  margin-bottom: 10px;
+}
+.bref-split-card th {
+  font-weight: 700;
+  border-bottom: 1px solid #999;
+  padding: 2px 4px;
+  text-align: right;
+  background: #f5f5f0;
+}
+.bref-split-card th:first-child,
+.bref-split-card td:first-child {
+  text-align: left;
+}
+.bref-split-card td {
+  padding: 2px 4px;
+  border-bottom: 1px solid #eee;
+  text-align: right;
+  white-space: nowrap;
+}
+.bref-sched-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  background: #fff;
+}
+.bref-sched-tbl th {
+  background: #e6e6de;
+  border: 1px solid #ccc;
+  padding: 3px 5px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+.bref-sched-tbl td {
+  border: 1px solid #e2e2d8;
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+.bref-sched-tbl tbody tr:nth-child(even) { background: #fafaf6; }
+.bref-sched-tbl tbody tr:hover { background: #ffffe0; }
+.bref-date-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 12px;
+}
+.bref-sb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin: 6px 0 14px;
+}
+.bref-sb-card {
+  border: 1px solid #c8c8b8;
+  background: #fff;
+  padding: 6px 8px;
+  font-size: 11.5px;
+}
+.bref-sb-card table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.bref-sb-card td {
+  padding: 1px 3px;
+}
+.bref-sb-card .sb-r {
+  text-align: right;
+  font-weight: 700;
+  width: 24px;
+}
+.bref-sb-card .sb-meta {
+  border-top: 1px solid #eee;
+  margin-top: 4px;
+  padding-top: 3px;
+  font-size: 11px;
+  color: #444;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}

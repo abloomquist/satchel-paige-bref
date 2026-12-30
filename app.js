@@ -3228,6 +3228,7 @@
         <div class="ts-sb-title">${s} ${esc(f.abbr)} Menu</div>
         <a href="#/teams/${fid}/${s}" class="ts-sb-active">${s} ${esc(f.abbr)} Stats</a>
         <a href="#/teams/${fid}">${esc(f.abbr)} History</a>
+        ${bsTs ? `<a href="#/teams/${fid}/${s}/schedule">Schedule &amp; Results</a>` : ""}
         <a href="#/records/franchise/${fid}">Franchise Records</a>
         <div class="ts-sb-hdr">On this page</div>
         <a href="javascript:void(0)" onclick="document.getElementById('sec-bat-${fid}-${s}')?.scrollIntoView({behavior:'smooth'})">Standard Batting</a>
@@ -5333,7 +5334,7 @@
             { key: "one_run", label: "1-Run", align: "center" },
             { key: "extra_inn", label: "Extra-Inn", align: "center" },
           ];
-          bodyHtml += `<h2 class="section-title">Box-Score Team Splits &amp; Run Differential <span class="bs-era-badge">S${s}+</span></h2>${buildSortableTable(`bs-sd-tm-${s}`, bsTmCols, normTmRows)}`;
+          bodyHtml += `<h2 class="section-title">Team Splits &amp; Run Differential</h2>${buildSortableTable(`bs-sd-tm-${s}`, bsTmCols, normTmRows)}`;
         }
         const sdPf = bsGetParkFactors(bsSd);
         if (sdPf.length) {
@@ -5346,7 +5347,7 @@
             { key: "B2", label: "PF 2B", render: r => hasVal(r.B2) ? fmtInt(r.B2) : "—" },
             { key: "B3", label: "PF 3B", render: r => hasVal(r.B3) ? fmtInt(r.B3) : "—" },
           ];
-          bodyHtml += `<h2 class="section-title">Empirical Park Factors (100 = Lg Avg) <span class="bs-era-badge">S${s}+</span></h2>${buildSortableTable(`bs-sd-pf-${s}`, pfCols, sdPf)}`;
+          bodyHtml += `<h2 class="section-title">Park Factors</h2>${buildSortableTable(`bs-sd-pf-${s}`, pfCols, sdPf)}`;
         }
       }
     } else if (STATE.seasonTab === "teams") {
@@ -6818,7 +6819,7 @@
       if (oneRun !== "—") parts.push(`<strong>1-Run:</strong> ${esc(oneRun)}`);
       if (extraInn !== "—") parts.push(`<strong>Extra-Inn:</strong> ${esc(extraInn)}`);
       if (streak) parts.push(`<strong>Longest W/L:</strong> ${esc(streak)}`);
-      if (parts.length) headerLines.push(`<p>${parts.join(" &nbsp;|&nbsp; ")} <span class="bs-era-badge">S68+</span></p>`);
+      if (parts.length) headerLines.push(`<p>${parts.join(" &nbsp;|&nbsp; ")}</p>`);
 
       const stripItems = [];
       if (hasVal(tm.pc || tm.PC)) stripItems.push(["Team PC", fmtInt(tm.pc || tm.PC)]);
@@ -6831,7 +6832,7 @@
         stripItems.push(["POG Leaders", pogTxt]);
       }
       if (stripItems.length) {
-        bodyHtml += `<h2 class="section-title" id="sec-bs-${fid}-${s}">Box-Score Pitching / Fielding / POG <span class="bs-era-badge">S${s}</span></h2>
+        bodyHtml += `<h2 class="section-title" id="sec-bs-${fid}-${s}">Pitching &amp; Fielding Summary</h2>
           <div class="bs-strip">${stripItems.map(([k, v]) => `<div class="bs-strip-item"><span class="bs-strip-k">${esc(k)}</span><span class="bs-strip-v">${v}</span></div>`).join("")}</div>`;
       }
     }
@@ -6868,9 +6869,9 @@
         if (g && g.lp) decParts.push(`L: ${bsPlayerLink(g.lp, pidMapTs)}`);
         if (g && g.sv) decParts.push(`SV: ${bsPlayerLink(g.sv, pidMapTs)}`);
         const decHtml = decParts.length ? decParts.join(" / ") : esc((g && g.decision) || "—");
-        const pogTxt = (g && (g.pog || g.player_of_game)) || "";
+        const pogTxt = bsCleanPog(g && (g.pog || g.player_of_game));
         const pogPid = (g && g.pog_pid) || "";
-        let pogCell = "—";
+        let pogCell = "";
         if (pogTxt && pogPid && pidMapTs[String(pogPid)]) {
           pogCell = `<a href="#/players/${esc(pidMapTs[String(pogPid)].slug)}">${esc(pogTxt)}</a>`;
         } else if (pogTxt) {
@@ -6889,9 +6890,9 @@
       }).join("");
       const pastBsSeasons = getBoxscoreSeasonsDesc().filter(y => Number(y) !== Number(s));
       const pastBsHtml = pastBsSeasons.length
-        ? `<div class="bs-past-seasons" style="margin:6px 0 0;font-size:11.5px;color:#444;">Past seasons with box scores: ${pastBsSeasons.map(y => `<a href="#/boxes/${y}?team=${esc(fid)}">S${y}</a>`).join(", ")}</div>`
+        ? `<div class="bs-past-seasons" style="margin:6px 0 0;font-size:11.5px;color:#444;">Past seasons with box scores: ${pastBsSeasons.map(y => `<a href="#/teams/${esc(fid)}/${y}/schedule">S${y}</a>`).join(", ")}</div>`
         : "";
-      bodyHtml += `<h2 class="section-title">Recent Games (Last 10) <span class="sub"><a href="#/boxes/${s}?team=${esc(fid)}">Full S${s} Box Scores &raquo;</a> (${games.length} game${games.length === 1 ? "" : "s"})</span></h2>
+      bodyHtml += `<h2 class="section-title">Recent Games (Last 10) <span class="sub"><a href="#/teams/${esc(fid)}/${s}/schedule">Schedule &amp; Results &raquo;</a></span></h2>
         <div class="table-wrap"><table class="stats"><thead><tr><th class="center">Date</th><th class="left">Opponent</th><th class="center">Score</th><th class="left">Park</th><th class="left">W/L Pitcher</th><th class="left">POG</th></tr></thead><tbody>${trs}</tbody></table></div>${pastBsHtml}`;
     }
 
@@ -6958,7 +6959,7 @@
     addCard("POG", pogRows, "pog", fmtInt);
 
     if (!cards.length) return "";
-    return `<h2 class="section-title">S68+ Box-Score Leaders <span class="bs-era-badge">S68+ Box-Score Era</span></h2><div class="rec-grid">${cards.join("")}</div>`;
+    return `<h2 class="section-title">Season Leaders</h2><div class="rec-grid">${cards.join("")}</div>`;
   }
 
   async function fetchGzipJsonQuiet(url) {
@@ -7095,20 +7096,35 @@
     return null;
   }
 
+  function bsCleanPlayerName(nm) {
+    if (nm === null || nm === undefined) return "";
+    const s = String(nm).trim();
+    if (!s || /^(null|undefined|none|n\/a)$/i.test(s)) return "";
+    return s.replace(/,\s*[WLSBH](?:,\s*[WLSBH])?\s*\([^)]*\)\s*$/i, "").replace(/\s*\(\d+-\d+\)\s*$/, "").trim();
+  }
+
+  function bsCleanPog(val) {
+    if (val === null || val === undefined) return "";
+    const s = String(val).trim();
+    if (!s || /^(null|undefined|none|n\/a)$/i.test(s)) return "";
+    return s;
+  }
+
   function bsBuildPidMap(bsEntry) {
     const map = {};
     const addObj = (o) => {
       if (!o || typeof o !== "object") return;
       const pid = o.pid !== undefined && o.pid !== null ? String(o.pid) : "";
-      const name = o.player || o.name || "";
-      if (pid && name) map[pid] = { name, slug: o.slug || slugify(name) };
+      const rawName = o.player || o.name || "";
+      const name = bsCleanPlayerName(rawName);
+      if (pid && name) map[pid] = { name, slug: slugify(name) };
     };
     if (bsEntry && bsEntry.players) {
       ["batting", "pitching", "fielding"].forEach(cat => {
         bsNormalizeBucketList(bsEntry.players, cat).forEach(r => {
           const p = r.pid !== undefined ? String(r.pid) : (r._key && /^\d+$/.test(r._key) ? r._key : "");
-          const n = r.player || r.name || "";
-          if (p && n) map[p] = { name: n, slug: r.slug || slugify(n) };
+          const name = bsCleanPlayerName(r.player || r.name || "");
+          if (p && name) map[p] = { name, slug: slugify(name) };
         });
       });
     }
@@ -7121,20 +7137,24 @@
   function bsPlayerLink(val, pidMap, fallbackName) {
     if (val && typeof val === "object") {
       const pid = val.pid !== undefined && val.pid !== null ? String(val.pid) : "";
-      const name = val.name || val.player || (pid && pidMap[pid] ? pidMap[pid].name : "") || fallbackName || "";
-      const sl = val.slug || (pid && pidMap[pid] ? pidMap[pid].slug : "") || slugify(name);
-      if (!name) return "—";
+      const name = bsCleanPlayerName(val.name || val.player || (pid && pidMap[pid] ? pidMap[pid].name : "") || fallbackName || "");
+      if (!name) return "";
+      const sl = slugify(name);
       return `<a href="#/players/${esc(sl)}">${esc(name)}</a>`;
     }
-    if (val === undefined || val === null || val === "") return fallbackName ? `<a href="#/players/${esc(slugify(fallbackName))}">${esc(fallbackName)}</a>` : "—";
-    const s = String(val);
+    const cleanFb = bsCleanPlayerName(fallbackName);
+    if (val === undefined || val === null || val === "") return cleanFb ? `<a href="#/players/${esc(slugify(cleanFb))}">${esc(cleanFb)}</a>` : "";
+    const s = String(val).trim();
+    if (!s || /^(null|undefined|none)$/i.test(s)) return "";
     if (/^\d+$/.test(s) && pidMap[s]) {
       return `<a href="#/players/${esc(pidMap[s].slug)}">${esc(pidMap[s].name)}</a>`;
     }
-    if (/^\d+$/.test(s) && fallbackName) {
-      return `<a href="#/players/${esc(slugify(fallbackName))}">${esc(fallbackName)}</a>`;
+    if (/^\d+$/.test(s) && cleanFb) {
+      return `<a href="#/players/${esc(slugify(cleanFb))}">${esc(cleanFb)}</a>`;
     }
-    return `<a href="#/players/${esc(slugify(s))}">${esc(s)}</a>`;
+    const cleaned = bsCleanPlayerName(s);
+    if (!cleaned) return "";
+    return `<a href="#/players/${esc(slugify(cleaned))}">${esc(cleaned)}</a>`;
   }
 
   function bsBuildBoxRows(rawList, pidMap) {
@@ -7325,7 +7345,230 @@
     `;
   }
 
-  async function renderBoxScoresIndex(seasonArg, teamFidArg) {
+  async function renderTeamSchedule(fid, seasonNum) {
+    const s = Number(seasonNum);
+    const fStr = String(fid);
+    const [sd, fhAll, bsEntry] = await Promise.all([
+      ensureSeasonLoaded(s),
+      ensureHistoryLoaded("franchises_history"),
+      ensureBoxscoresLoaded(s),
+    ]);
+    const f = getFranchise(fid);
+    const fhMap = {};
+    if (fhAll && Array.isArray(fhAll.franchises)) {
+      fhAll.franchises.forEach(rec => { if (rec && rec.fid !== undefined) fhMap[String(rec.fid)] = rec; });
+    } else if (fhAll && fhAll.franchises && typeof fhAll.franchises === "object") {
+      Object.assign(fhMap, fhAll.franchises);
+    }
+    const resolveTm = (targetFid, fallback) => {
+      const k = targetFid !== undefined && targetFid !== null ? String(targetFid) : "";
+      const fo = k ? fhMap[k] : null;
+      const hr = fo && fo.history_by_season && (fo.history_by_season[String(s)] || fo.history_by_season[s]);
+      const name = (hr && hr.team_name) || (k ? getCanonicalTeamName(k, fallback || k) : (fallback || ""));
+      const abbr = (k ? getCanonicalAbbr(k, (fo && fo.current_abbr) || "") : "") || fallback || k;
+      return { fid: k, name, abbr };
+    };
+    const tmInfo = resolveTm(fStr, f.name);
+
+    const sidebarHtml = `
+      <aside class="bref-ts-sidebar">
+        <div class="ts-sb-title">${s} ${esc(tmInfo.abbr)} Menu</div>
+        <a href="#/teams/${esc(fStr)}/${s}">${s} ${esc(tmInfo.abbr)} Stats</a>
+        <a href="#/teams/${esc(fStr)}">${esc(tmInfo.abbr)} History</a>
+        <a href="#/teams/${esc(fStr)}/${s}/schedule" class="ts-sb-active">Schedule &amp; Results</a>
+        <a href="#/records/franchise/${esc(fStr)}">Franchise Records</a>
+        <div class="ts-sb-hdr">On this page</div>
+        <a href="javascript:void(0)" onclick="document.getElementById('sec-sched-sum-${esc(fStr)}-${s}')?.scrollIntoView({behavior:'smooth'})">Season Summary</a>
+        <a href="javascript:void(0)" onclick="document.getElementById('sec-sched-spl-${esc(fStr)}-${s}')?.scrollIntoView({behavior:'smooth'})">Team Win/Loss Splits</a>
+        <a href="javascript:void(0)" onclick="document.getElementById('sec-sched-gbg-${esc(fStr)}-${s}')?.scrollIntoView({behavior:'smooth'})">Team Game-by-Game Schedule</a>
+      </aside>
+    `;
+
+    if (!bsEntry || !bsEntry.summary) {
+      return `<div class="bref-ts-wrap">${sidebarHtml}<div class="bref-ts-main">
+        <h1 class="page-title">${s} ${esc(tmInfo.name)} Schedule and Results</h1>
+        <div class="empty-note">No game-by-game schedule available for Season ${s}.</div>
+      </div></div>`;
+    }
+
+    const pidMap = bsBuildPidMap(bsEntry);
+    const srcGames = bsEntry.summary._games || bsEntry.summary.games || [];
+    const teamGames = (Array.isArray(srcGames) ? srcGames : Object.values(srcGames))
+      .map(g => bsNormalizeSummaryGameRow(g))
+      .filter(g => g && g.gid && (String(g.af) === fStr || String(g.hf) === fStr));
+
+    // Sort chronologically oldest -> newest for Gm# 1..N
+    const parseDateRank = (dt) => {
+      const m = String(dt || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s*(AM|PM2|PM)?/i);
+      if (!m) return 0;
+      const yr = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]);
+      const mo = Number(m[1]), dy = Number(m[2]);
+      const slot = (m[4] || "").toUpperCase();
+      const sRank = slot === "AM" ? 1 : (slot === "PM" ? 2 : (slot === "PM2" ? 3 : 0));
+      return yr * 100000 + mo * 1000 + dy * 10 + sRank;
+    };
+    teamGames.sort((a, b) => (parseDateRank(a.date) - parseDateRank(b.date)) || (String(a.gid).localeCompare(String(b.gid))));
+
+    if (!teamGames.length) {
+      return `<div class="bref-ts-wrap">${sidebarHtml}<div class="bref-ts-main">
+        <h1 class="page-title">${s} ${esc(tmInfo.name)} Schedule and Results</h1>
+        <div class="empty-note">No games found for ${esc(tmInfo.name)} in Season ${s}.</div>
+      </div></div>`;
+    }
+
+    // Compute season summary & splits chronologically
+    let cumW = 0, cumL = 0, rs = 0, ra = 0;
+    let homeW = 0, homeL = 0, homeRS = 0, homeRA = 0;
+    let roadW = 0, roadL = 0, roadRS = 0, roadRA = 0;
+    let oneW = 0, oneL = 0, oneRS = 0, oneRA = 0;
+    let extW = 0, extL = 0, extRS = 0, extRA = 0;
+    let blowW = 0, blowL = 0, blowRS = 0, blowRA = 0;
+    let shutoutBy = 0, shutoutOpp = 0;
+    let curStreakType = "", curStreakLen = 0;
+    let maxWinStreak = 0, maxWinEnd = null, maxLossStreak = 0, maxLossEnd = null;
+    let mostRS = -1, mostRSGame = null, mostRA = -1, mostRAGame = null;
+    const oppMap = {};
+
+    const rows = teamGames.map((g, idx) => {
+      const isHome = String(g.hf) === fStr;
+      const myR = num(isHome ? g.hr : g.ar);
+      const opR = num(isHome ? g.ar : g.hr);
+      const oppFid = String(isHome ? g.af : g.hf);
+      const oppInfo = resolveTm(oppFid, "");
+      const won = myR > opR;
+      const innCount = (g.aline && String(g.aline).length > 9) ? String(g.aline).length : ((g.hline && String(g.hline).length > 9) ? String(g.hline).length : 9);
+      const isExtra = innCount > 9;
+      const diff = Math.abs(myR - opR);
+
+      if (won) { cumW++; } else { cumL++; }
+      rs += myR; ra += opR;
+      if (isHome) { if (won) homeW++; else homeL++; homeRS += myR; homeRA += opR; }
+      else { if (won) roadW++; else roadL++; roadRS += myR; roadRA += opR; }
+      if (diff === 1) { if (won) oneW++; else oneL++; oneRS += myR; oneRA += opR; }
+      if (isExtra) { if (won) extW++; else extL++; extRS += myR; extRA += opR; }
+      if (diff >= 5) { if (won) blowW++; else blowL++; blowRS += myR; blowRA += opR; }
+      if (myR === 0) shutoutBy++;
+      if (opR === 0) shutoutOpp++;
+      if (myR > mostRS) { mostRS = myR; mostRSGame = g; }
+      if (opR > mostRA) { mostRA = opR; mostRAGame = g; }
+
+      if (!oppMap[oppFid]) oppMap[oppFid] = { fid: oppFid, abbr: oppInfo.abbr, w: 0, l: 0, rs: 0, ra: 0 };
+      if (won) oppMap[oppFid].w++; else oppMap[oppFid].l++;
+      oppMap[oppFid].rs += myR; oppMap[oppFid].ra += opR;
+
+      const sType = won ? "+" : "-";
+      if (curStreakType === sType) curStreakLen++;
+      else { curStreakType = sType; curStreakLen = 1; }
+      if (won && curStreakLen > maxWinStreak) { maxWinStreak = curStreakLen; maxWinEnd = g; }
+      if (!won && curStreakLen > maxLossStreak) { maxLossStreak = curStreakLen; maxLossEnd = g; }
+
+      const boxHref = `#/boxes/${s}/${esc(g.gid)}`;
+      const winCell = g.wp ? bsPlayerLink(g.wp, pidMap) : "";
+      const lossCell = g.lp ? bsPlayerLink(g.lp, pidMap) : "";
+      const saveCell = g.sv ? bsPlayerLink(g.sv, pidMap) : "";
+      return {
+        gm: idx + 1,
+        date: g.date || "",
+        boxHref,
+        tmAbbr: tmInfo.abbr,
+        at: isHome ? "" : "@",
+        oppFid,
+        oppAbbr: oppInfo.abbr,
+        wl: won ? "W" : "L",
+        myR, opR,
+        inn: isExtra ? String(innCount) : "",
+        rec: `${cumW}-${cumL}`,
+        winCell, lossCell, saveCell,
+        streak: sType.repeat(Math.min(curStreakLen, 12)),
+      };
+    });
+
+    const pct = (w, l) => (w + l) > 0 ? fmtRate(w / (w + l), 3) : "";
+    const totG = cumW + cumL;
+    const pythPct = (rs > 0 || ra > 0) ? Math.pow(rs, 1.83) / (Math.pow(rs, 1.83) + Math.pow(ra, 1.83)) : null;
+    const pythW = pythPct !== null ? Math.round(pythPct * totG) : 0;
+
+    const sumRowsHtml = [
+      ["Record", `${cumW}-${cumL}`, pct(cumW, cumL)],
+      ["Pyth W-L%", pythPct !== null ? `${pythW}-${totG - pythW}` : "", pythPct !== null ? fmtRate(pythPct, 3) : ""],
+      ["Home / Away", `${homeW}-${homeL} / ${roadW}-${roadL}`, `Home ${pct(homeW, homeL)}, Road ${pct(roadW, roadL)}`],
+      ["Longest Winning Streak", String(maxWinStreak), maxWinEnd ? `last on <a href="#/boxes/${s}/${esc(maxWinEnd.gid)}">${esc(maxWinEnd.date)}</a>` : ""],
+      ["Longest Losing Streak", String(maxLossStreak), maxLossEnd ? `last on <a href="#/boxes/${s}/${esc(maxLossEnd.gid)}">${esc(maxLossEnd.date)}</a>` : ""],
+      ["Most Runs Scored", String(mostRS), mostRSGame ? `<a href="#/boxes/${s}/${esc(mostRSGame.gid)}">${esc(mostRSGame.date)}</a>` : ""],
+      ["Most Runs Allowed", String(mostRA), mostRAGame ? `<a href="#/boxes/${s}/${esc(mostRAGame.gid)}">${esc(mostRAGame.date)}</a>` : ""],
+      ["Times Shutout by Opponent", String(shutoutBy), ""],
+      ["Times Opponent Shutout", String(shutoutOpp), ""],
+      ["1-Run Games", `${oneW}-${oneL}`, pct(oneW, oneL)],
+      ["Extra-Innings", `${extW}-${extL}`, pct(extW, extL)],
+      ["Blowouts (5+ Runs)", `${blowW}-${blowL}`, pct(blowW, blowL)],
+    ].map(([k, v, n]) => `<tr><td class="lbl">${esc(k)}</td><td class="val">${esc(v)}</td><td class="note">${n}</td></tr>`).join("");
+
+    const splitTbl = (title, items) => `<h4>${esc(title)}</h4><table><thead><tr><th>Split</th><th>W</th><th>L</th><th>RS</th><th>RA</th><th>W-L%</th></tr></thead><tbody>${
+      items.map(([lbl, w, l, r1, r2]) => `<tr><td>${lbl}</td><td>${w}</td><td>${l}</td><td>${r1}</td><td>${r2}</td><td>${pct(w, l)}</td></tr>`).join("")
+    }</tbody></table>`;
+
+    const oppItems = Object.values(oppMap)
+      .sort((a, b) => a.abbr.localeCompare(b.abbr))
+      .map(o => [`<a href="#/teams/${esc(o.fid)}/${s}">${esc(o.abbr)}</a>`, o.w, o.l, o.rs, o.ra]);
+
+    const splitsHtml = `
+      <div class="bref-splits-grid">
+        <div class="bref-split-card">
+          ${splitTbl("Overall", [["Overall", cumW, cumL, rs, ra]])}
+          ${splitTbl("Home/Road", [["Home", homeW, homeL, homeRS, homeRA], ["Road", roadW, roadL, roadRS, roadRA]])}
+        </div>
+        <div class="bref-split-card">
+          ${splitTbl("Extra-Innings", [["9-Inning Games", totG - (extW + extL), 0, rs - extRS, ra - extRA].slice(0,5)])}
+          ${splitTbl("One-Run Games", [["One Run", oneW, oneL, oneRS, oneRA]])}
+          ${splitTbl("Blowouts (5+ Runs)", [["Blowout", blowW, blowL, blowRS, blowRA]])}
+        </div>
+        <div class="bref-split-card">
+          ${splitTbl("Opponent", oppItems)}
+        </div>
+      </div>
+    `.replace(
+      splitTbl("Extra-Innings", [["9-Inning Games", totG - (extW + extL), 0, rs - extRS, ra - extRA].slice(0,5)]),
+      splitTbl("Extra-Innings", [
+        ["9-Inning Games", cumW - extW, cumL - extL, rs - extRS, ra - extRA],
+        ["ExtraInning", extW, extL, extRS, extRA],
+      ])
+    );
+
+    const gbgRowsHtml = rows.map(r => `<tr>
+      <td class="center">${r.gm}</td>
+      <td class="left"><a href="${r.boxHref}">${esc(r.date)}</a></td>
+      <td class="center"><a href="${r.boxHref}">boxscore</a></td>
+      <td class="center">${esc(r.tmAbbr)}</td>
+      <td class="center">${r.at}</td>
+      <td class="center"><a href="#/teams/${esc(r.oppFid)}/${s}">${esc(r.oppAbbr)}</a></td>
+      <td class="center">${r.wl}</td>
+      <td class="center">${r.myR}</td>
+      <td class="center">${r.opR}</td>
+      <td class="center">${r.inn}</td>
+      <td class="center">${r.rec}</td>
+      <td class="left">${r.winCell}</td>
+      <td class="left">${r.lossCell}</td>
+      <td class="left">${r.saveCell}</td>
+      <td class="left">${r.streak}</td>
+    </tr>`).join("");
+
+    return `<div class="bref-ts-wrap">${sidebarHtml}<div class="bref-ts-main">
+      <h1 class="page-title">${s} ${esc(tmInfo.name)} Schedule and Results</h1>
+      <h2 class="section-title" id="sec-sched-sum-${esc(fStr)}-${s}">Season Summary</h2>
+      <table class="bref-sched-summary"><tbody>${sumRowsHtml}</tbody></table>
+      <h2 class="section-title" id="sec-sched-spl-${esc(fStr)}-${s}">Team Win/Loss Splits</h2>
+      ${splitsHtml}
+      <h2 class="section-title" id="sec-sched-gbg-${esc(fStr)}-${s}">Team Game-by-Game Schedule</h2>
+      <div class="table-wrap">
+        <table class="bref-sched-tbl">
+          <thead><tr><th>Gm#</th><th>Date</th><th></th><th>Tm</th><th></th><th>Opp</th><th>W/L</th><th>R</th><th>RA</th><th>Inn</th><th>W-L</th><th>Win</th><th>Loss</th><th>Save</th><th>Streak</th></tr></thead>
+          <tbody>${gbgRowsHtml}</tbody>
+        </table>
+      </div>
+    </div></div>`;
+  }
+
+  async function renderBoxScoresIndex(seasonArg, teamFidArg, dateArg) {
     const [bsIdx, fhAll] = await Promise.all([
       ensureBoxscoresIndexLoaded(),
       ensureHistoryLoaded("franchises_history"),
@@ -7334,13 +7577,13 @@
     const targetSeason = seasonArg
       ? Number(seasonArg)
       : (availSeasons.length ? availSeasons[0] : 68);
+    if (teamFidArg) {
+      return renderTeamSchedule(teamFidArg, targetSeason);
+    }
     const bsEntry = await ensureBoxscoresLoaded(targetSeason);
 
     if (!bsEntry || !bsEntry.summary) {
-      return `
-        <h1 class="page-title">Satchel Paige Box Scores (Season ${targetSeason})</h1>
-        <div class="empty-note">No box-score summary loaded for Season ${targetSeason} yet. Upload <code>data/boxscores/index.json</code> and <code>data/boxscores/s${padSeason2(targetSeason)}_summary.json</code> (plus optional <code>data/boxscores/games/s${padSeason2(targetSeason)}_games.json.gz</code> for full game tables) to browse all box scores here.</div>
-      `;
+      return `<h1 class="page-title">Season ${targetSeason} Scores</h1><div class="empty-note">No scores available for Season ${targetSeason}.</div>`;
     }
 
     const fhMap = {};
@@ -7353,82 +7596,58 @@
       const fStr = fidVal !== undefined && fidVal !== null && fidVal !== "" ? String(fidVal) : "";
       const fo = fStr ? fhMap[fStr] : null;
       const hr = fo && fo.history_by_season && (fo.history_by_season[String(targetSeason)] || fo.history_by_season[targetSeason]);
-      const name = (hr && hr.team_name) || (fStr ? getCanonicalTeamName(fStr, fallbackName || fStr) : (fallbackName || "—"));
+      const name = (hr && hr.team_name) || (fStr ? getCanonicalTeamName(fStr, fallbackName || fStr) : (fallbackName || ""));
       const abbr = fStr ? getCanonicalAbbr(fStr, (fo && fo.current_abbr) || "") : "";
       return { fid: fStr, name, abbr: abbr || name };
     };
 
     const pidMap = bsBuildPidMap(bsEntry);
-    const rawList = [];
-    const srcGames = bsEntry.summary._games || bsEntry.summary.games || bsEntry.summary.box_scores || bsEntry.summary.recent_games;
-    if (Array.isArray(srcGames)) {
-      srcGames.forEach(g => { const n = bsNormalizeSummaryGameRow(g); if (n && n.gid) rawList.push(n); });
-    } else if (srcGames && typeof srcGames === "object") {
-      Object.values(srcGames).forEach(g => { const n = bsNormalizeSummaryGameRow(g); if (n && n.gid) rawList.push(n); });
-    }
-    // Sort newest date first, then gid descending
-    const seenGids = new Set();
-    const filterTeamFid = teamFidArg ? String(teamFidArg).trim() : "";
-    const games = rawList.filter(g => {
-      if (seenGids.has(g.gid)) return false;
-      seenGids.add(g.gid);
-      if (filterTeamFid && String(g.af) !== filterTeamFid && String(g.hf) !== filterTeamFid) return false;
-      return true;
-    }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.gid).localeCompare(String(a.gid)));
+    const srcGames = bsEntry.summary._games || bsEntry.summary.games || [];
+    const rawList = (Array.isArray(srcGames) ? srcGames : Object.values(srcGames))
+      .map(g => bsNormalizeSummaryGameRow(g))
+      .filter(g => g && g.gid);
 
-    const filterTmInfo = filterTeamFid ? resolveTm(filterTeamFid, filterTeamFid) : null;
-    const filterChip = filterTmInfo
-      ? `<span class="bs-filter-chip">Filtered by: <strong><a href="#/teams/${esc(filterTeamFid)}/${targetSeason}">${esc(filterTmInfo.name)}</a></strong> <a href="#/boxes/${targetSeason}" class="bs-filter-clear" title="Clear team filter">&times;</a></span>`
-      : "";
+    const dayKey = (dt) => String(dt || "").split(" ")[0] || String(dt || "");
+    const dateSet = Array.from(new Set(rawList.map(g => dayKey(g.date)))).filter(Boolean);
+    const parseDay = (d) => {
+      const m = String(d || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+      if (!m) return 0;
+      const yr = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]);
+      return yr * 10000 + Number(m[1]) * 100 + Number(m[2]);
+    };
+    dateSet.sort((a, b) => parseDay(b) - parseDay(a));
+    const activeDate = (dateArg && dateSet.includes(dateArg)) ? dateArg : (dateSet[0] || "");
+    const games = rawList.filter(g => dayKey(g.date) === activeDate);
+
     const seasonPills = availSeasons.length > 1
-      ? `<div class="pill-nav" style="margin:0 0 10px;">${availSeasons.map(y => `<a href="#/boxes/${y}${filterTeamFid ? `?team=${esc(filterTeamFid)}` : ""}" class="pill-btn${y === targetSeason ? " active" : ""}">S${y}</a>`).join("")}</div>`
+      ? `<div class="pill-nav" style="margin:0 0 8px;">${availSeasons.map(y => `<a href="#/boxes/${y}" class="pill-btn${y === targetSeason ? " active" : ""}">S${y}</a>`).join("")}</div>`
+      : "";
+    const datePills = dateSet.length > 1
+      ? `<div class="bref-date-pills">${dateSet.map(d => `<a href="#/boxes/${targetSeason}?date=${encodeURIComponent(d)}" class="pill-btn${d === activeDate ? " active" : ""}">${esc(d)}</a>`).join("")}</div>`
       : "";
 
-    if (!games.length) {
-      return `
-        <h1 class="page-title">Satchel Paige Box Scores (Season ${targetSeason})</h1>
-        ${seasonPills}
-        <div class="empty-note">Season ${targetSeason} box-score summary loaded, but no game rows were found in <code>games</code>.</div>
-      `;
-    }
-
-    const trs = games.map(g => {
-      const awayTm = resolveTm(g.af, g.away_name || "Away");
-      const homeTm = resolveTm(g.hf, g.home_name || "Home");
-      const awayLink = awayTm.fid ? `<a href="#/teams/${esc(awayTm.fid)}/${targetSeason}">${esc(awayTm.name)}</a>` : esc(awayTm.name);
-      const homeLink = homeTm.fid ? `<a href="#/teams/${esc(homeTm.fid)}/${targetSeason}">${esc(homeTm.name)}</a>` : esc(homeTm.name);
-      const scoreTxt = (hasVal(g.ar) && hasVal(g.hr)) ? `${g.ar}-${g.hr}` : "—";
+    const cards = games.map(g => {
+      const away = resolveTm(g.af, "Away");
+      const home = resolveTm(g.hf, "Home");
       const boxHref = `#/boxes/${targetSeason}/${esc(g.gid)}`;
-      const wpCell = g.wp ? bsPlayerLink(g.wp, pidMap) : "—";
-      const lpCell = g.lp ? bsPlayerLink(g.lp, pidMap) : "—";
-      const svCell = g.sv ? bsPlayerLink(g.sv, pidMap) : "—";
-      const pogCell = (g.pog && g.pog_pid && pidMap[String(g.pog_pid)])
-        ? `<a href="#/players/${esc(pidMap[String(g.pog_pid)].slug)}">${esc(g.pog)}</a>`
-        : ((g.pog || g.pog_pid) ? bsPlayerLink(g.pog_pid || g.pog, pidMap, g.pog) : "—");
-      return `<tr>
-        <td class="center"><a href="${boxHref}">${esc(g.date || "—")}</a>${g.po ? ` <span class="bref-pos-tag">PO</span>` : ""}</td>
-        <td class="left">${awayLink}</td>
-        <td class="center"><a href="${boxHref}"><strong>${esc(scoreTxt)}</strong></a></td>
-        <td class="left">${homeLink}</td>
-        <td class="left">${esc(g.park || "—")}</td>
-        <td class="left">${wpCell}</td>
-        <td class="left">${lpCell}</td>
-        <td class="left">${svCell}</td>
-        <td class="left">${pogCell}</td>
-        <td class="center"><a href="${boxHref}"><strong>Box Score</strong></a></td>
-      </tr>`;
+      const wpCell = g.wp ? `W: ${bsPlayerLink(g.wp, pidMap)}` : "";
+      const lpCell = g.lp ? `L: ${bsPlayerLink(g.lp, pidMap)}` : "";
+      const svCell = g.sv ? `S: ${bsPlayerLink(g.sv, pidMap)}` : "";
+      const dec = [wpCell, lpCell, svCell].filter(Boolean).join(" &nbsp;");
+      return `<div class="bref-sb-card">
+        <table>
+          <tr><td><a href="#/teams/${esc(away.fid)}/${targetSeason}/schedule">${esc(away.name)}</a></td><td class="sb-r">${esc(String(g.ar))}</td></tr>
+          <tr><td><a href="#/teams/${esc(home.fid)}/${targetSeason}/schedule">${esc(home.name)}</a></td><td class="sb-r">${esc(String(g.hr))}</td></tr>
+        </table>
+        <div class="sb-meta"><span>${dec}</span><a href="${boxHref}">boxscore</a></div>
+      </div>`;
     }).join("");
 
     return `
-      <h1 class="page-title">Satchel Paige Box Scores (Season ${targetSeason}) <span class="bs-era-badge">S${targetSeason}+</span></h1>
-      <p style="margin:0 0 8px;color:#555;font-size:12px;">${fmtInt(games.length)} game${games.length === 1 ? "" : "s"}${filterTmInfo ? ` for ${esc(filterTmInfo.name)}` : ""}. Click any date, score, or <strong>Box Score</strong> link to open the full Baseball-Reference box score. ${filterChip}</p>
+      <h1 class="page-title">Season ${targetSeason} Scores — ${esc(activeDate)}</h1>
       ${seasonPills}
-      <div class="table-wrap">
-        <table class="bref-box-tbl">
-          <thead><tr><th class="center">Date</th><th class="left">Away</th><th class="center">Score</th><th class="left">Home</th><th class="left">Park</th><th class="left">WP</th><th class="left">LP</th><th class="left">SV</th><th class="left">POG</th><th class="center">Box</th></tr></thead>
-          <tbody>${trs}</tbody>
-        </table>
-      </div>
+      ${datePills}
+      <div class="bref-sb-grid">${cards}</div>
     `;
   }
 
@@ -7612,7 +7831,7 @@
         `;
       }
     } else {
-      tablesHtml = `<div class="empty-note">Full batting, pitching, and fielding box-score tables will appear here once <code>data/boxscores/games/s${padSeason2(foundSeason)}_games.json.gz</code> is uploaded.</div>`;
+      tablesHtml = `<div class="empty-note">Detailed game stats unavailable.</div>`;
     }
 
     return `
@@ -8685,6 +8904,7 @@
       setActiveNav("teams");
       if (parts.length === 1) html = await renderTeams();
       else if (parts.length === 2) html = await renderFranchise(parts[1]);
+      else if (parts.length >= 4 && parts[3].toLowerCase() === "schedule") html = await renderTeamSchedule(parts[1], parts[2]);
       else html = await renderTeamSeason(parts[1], parts[2]);
     } else if (routeKey === "players") {
       setActiveNav("players");
@@ -8718,10 +8938,11 @@
       setActiveNav("awards");
       html = await renderAwards();
     } else if (routeKey === "boxes") {
-      setActiveNav("boxes");
+      setActiveNav("teams");
       const teamParam = hashQuery.get("team") || null;
-      if (parts.length === 1) html = await renderBoxScoresIndex(null, teamParam);
-      else if (parts.length === 2 && /^\d+$/.test(parts[1]) && Number(parts[1]) < 1000) html = await renderBoxScoresIndex(Number(parts[1]), teamParam);
+      const dateParam = hashQuery.get("date") || null;
+      if (parts.length === 1) html = await renderBoxScoresIndex(null, teamParam, dateParam);
+      else if (parts.length === 2 && /^\d+$/.test(parts[1]) && Number(parts[1]) < 1000) html = await renderBoxScoresIndex(Number(parts[1]), teamParam, dateParam);
       else if (parts.length >= 3) html = await renderBoxScore(parts[2], parts[1]);
       else html = await renderBoxScore(parts[1], null);
     } else if (routeKey === "feats") {
