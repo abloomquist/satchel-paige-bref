@@ -1525,6 +1525,7 @@
 
   async function renderFranchise(fid) {
     await ensureAllSeasonsLoaded();
+    await ensureRatingsLoaded();
     const fhAll = await ensureHistoryLoaded("franchises_history");
     const fhList = (fhAll && Array.isArray(fhAll.franchises)) ? fhAll.franchises : [];
     const fhRec = fhList.find(x => String(x.fid) === String(fid)) || null;
@@ -1589,8 +1590,8 @@
         playoffs: t.playoffs || "",
         r: rVal, ra: raVal,
         attendance: hasVal(t.attendance) ? num(t.attendance) : null,
-        batAge: hasVal(t.bat_age) ? num(t.bat_age) : null,
-        pAge: hasVal(t.p_age) ? num(t.p_age) : null,
+        batAge: hasVal(t.bat_age) ? num(t.bat_age) : (computeTeamWeightedAges(sd, fid, s).batAge),
+        pAge: hasVal(t.p_age) ? num(t.p_age) : (computeTeamWeightedAges(sd, fid, s).pAge),
         nBat, nPit,
         topPlayer: topP,
       };
@@ -2129,6 +2130,7 @@
     const s = Number(seasonNum);
     const sd = await ensureSeasonLoaded(s);
     if (!sd) return `<div class="empty-note">Season ${s} is not loaded.</div>`;
+    await ensureRatingsLoaded();
     const f = getFranchise(fid);
     const fStr = String(fid);
     const t = (sd.teams || {})[fStr];
@@ -2176,9 +2178,11 @@
       const sl = slugify(name);
       return (typeof lookupPlayerProfile === "function") ? lookupPlayerProfile(ppData, { name, slug: sl }, sl) : null;
     };
-    const getAge = (prof) => {
+    await ensureRatingsLoaded();
+    const getAge = (prof, row) => {
       const bio = (prof && (prof.bio || prof)) || {};
-      return hasVal(bio.age) ? (num(bio.age) - (curSeasonForAge - s)) : null;
+      const ref = row ? { pid: row.pid || row._player_id, name: row.player || row.name } : null;
+      return getPlayerAgeForSeason(ref, s, bio);
     };
     const getHandMark = (prof, isPitcher) => {
       if (!prof) return "";
@@ -2295,7 +2299,7 @@
       const aw = getAwCodes(r.player, prof);
       const priPos = getPrimaryPos(sl, r.pos || r.Pos);
       return Object.assign({}, r, {
-        _sl: sl, _age: getAge(prof), _hand: getHandMark(prof, false), _priPos: priPos, _posSum: getPosSummary(sl),
+        _sl: sl, _age: getAge(prof, r), _hand: getHandMark(prof, false), _priPos: priPos, _posSum: getPosSummary(sl),
         _isP: pitcherSlugs.has(sl) && priPos === "P",
         _pa: pa, _tb: tb, _avg: avg, _obp: obp, _slg: slg, _ops: ops,
         _opsPlus: opsPlus, _roba: roba, _rbatPlus: rbatPlus, _war: war,
@@ -2466,7 +2470,7 @@
       const aw = getAwCodes(r.player, prof);
       const isSP = gs >= Math.max(1, Math.ceil(g * 0.4));
       return Object.assign({}, r, {
-        _sl: sl, _age: getAge(prof), _hand: getHandMark(prof, true), _posRole: isSP ? "SP" : "RP", _isSP: isSP,
+        _sl: sl, _age: getAge(prof, r), _hand: getHandMark(prof, true), _posRole: isSP ? "SP" : "RP", _isSP: isSP,
         _thirds: ip3, _ip: ip, _wlpct: wlPct, _era: era, _whip: whip, _h9: h9, _hr9: hr9,
         _bb9: bb9, _so9: so9, _sobb: sobb, _fip: fip, _eraPlus: eraPlus, _war: war,
         _aw: aw.codes, _isAS: aw.isAS,
@@ -2594,7 +2598,7 @@
       const chVal = poVal + aVal + eVal;
       const aw = getAwCodes(r.player, prof);
       return Object.assign({}, r, {
-        _sl: sl, _age: getAge(prof), _pos: posVal, _g: gVal, _gs: gsVal,
+        _sl: sl, _age: getAge(prof, r), _pos: posVal, _g: gVal, _gs: gsVal,
         _inn3: inn3, _innStr: thirdsToIpStr(inn3), _ch: chVal, _po: poVal, _a: aVal, _e: eVal, _dp: dpVal,
         _fldPct: chVal > 0 ? (poVal + aVal) / chVal : null,
         _rf9: innF > 0 ? (9 * (poVal + aVal)) / innF : null,
@@ -2655,7 +2659,7 @@
       const pbVal = num(r.PB), csVal = num(r.CS), sbaVal = num(r.SBA), pkVal = num(r.PK);
       const csPct = sbaVal > 0 ? csVal / sbaVal : (hasVal(r["CS%"]) ? num(r["CS%"]) : null);
       const cEra = hasVal(r.C_ERA) ? num(r.C_ERA) : (hasVal(r["C ERA"]) ? num(r["C ERA"]) : null);
-      return Object.assign({}, r, { _sl: sl, _age: getAge(prof), _pos: posVal, _g: gVal, _gs: gsVal, _inn3: inn3, _innStr: thirdsToIpStr(inn3), _pb: pbVal, _cs: csVal, _sba: sbaVal, _csPct: csPct, _pk: pkVal, _cEra: cEra });
+      return Object.assign({}, r, { _sl: sl, _age: getAge(prof, r), _pos: posVal, _g: gVal, _gs: gsVal, _inn3: inn3, _innStr: thirdsToIpStr(inn3), _pb: pbVal, _cs: csVal, _sba: sbaVal, _csPct: csPct, _pk: pkVal, _cEra: cEra });
     }).sort((a, b) => (b._inn3 - a._inn3));
     const fexTableHtml = fex.length ? `<div class="bref-ts-bat-wrap"><table class="stats" id="tfe-${fid}-${s}"><thead><tr>
       <th style="text-align:left;">Player</th><th style="text-align:right;">Age</th><th style="text-align:center;">Pos</th>
@@ -2690,10 +2694,12 @@
       const pw = Math.round(ppct * tmG);
       pyth = `${pw}-${tmG - pw} (${fmtRate(ppct, 3)})`;
     }
+    const tmAges = computeTeamWeightedAges(sd, fid, s);
 
     const metaHtml = `
       <div class="bref-ts-meta-box">
         <h1 class="page-title">${s} ${esc(fullTmName)} Statistics</h1>
+        ${(tmAges.batAge !== null || tmAges.pAge !== null) ? `<p class="bref-ts-meta-line">${tmAges.batAge !== null ? `<strong>BatAge:</strong> ${fmtDec(tmAges.batAge, 1)}` : ""}${(tmAges.batAge !== null && tmAges.pAge !== null) ? " &nbsp;&middot;&nbsp; " : ""}${tmAges.pAge !== null ? `<strong>PAge:</strong> ${fmtDec(tmAges.pAge, 1)}` : ""}</p>` : ""}
         <p><strong>Record:</strong> ${tmW}-${tmL} (${tmPct !== null ? fmtRate(tmPct, 3) : "—"})${tmFinish ? `, Finished ${esc(tmFinish)}` : ""}${lgDivStr ? ` in ${esc(lgDivStr)}` : ""}${tmGB !== "" && tmGB !== "--" ? ` (${esc(String(tmGB))} GB)` : ""}${tmPlayoffs ? ` &nbsp;|&nbsp; <strong>Playoffs:</strong> ${esc(tmPlayoffs)}` : ""}</p>
         <p><strong>Owner:</strong> ${esc(tmOwner)}${bpName ? ` &nbsp;|&nbsp; <strong>Ballpark:</strong> ${esc(bpName)}${bpLoc ? ` (${esc(bpLoc)})` : ""}` : ""}</p>
         <p><strong>Runs Scored:</strong> ${hasVal(t.r) ? fmtInt(t.r) : "—"} &nbsp;|&nbsp; <strong>Runs Allowed:</strong> ${hasVal(t.ra) ? fmtInt(t.ra) : "—"} &nbsp;|&nbsp; <strong>Pyth W-L%:</strong> ${pyth}</p>
@@ -3087,8 +3093,9 @@
         earlyAwards.push({ season: sNum, team: a.team || a.franchise || "", fid: a.fid || null, user: a.user || a.owner || "", level: lv, lg: a.lg || a.league || "", award: a.award });
       });
     }
+    await ensureRatingsLoaded();
     const curSeasonForAge = Number((STATE.index && STATE.index.current_season) || getLoadedSeasonsDesc()[0] || 68);
-    const getAgeForS = (yr) => (hasVal(bio.age) ? (num(bio.age) - (curSeasonForAge - Number(yr))) : null);
+    const getAgeForS = (yr) => getPlayerAgeForSeason({ pid: p.pid || p._player_id, name: p.name }, yr, bio);
     const pMode = STATE.playerMode || "reg";
 
     // Batting Career
@@ -3725,7 +3732,6 @@
       sections = `<div class="empty-note" style="margin-bottom:12px;">Season-by-season stat lines are not yet loaded for ${esc(p.name)}.</div>`;
     }
 
-    await ensureRatingsLoaded();
     const pRatings = findPlayerRatings(p);
     const ratingsHtml = buildPlayerRatingsSection(pRatings);
     const pRatingsLatest = pRatings ? (getLatestSeasonRatingsObj(pRatings) || {}) : {};
@@ -4095,7 +4101,8 @@
       const rOBA = calcWoba(t.H, t["2B"], t["3B"], t.HR, t.BB, t.IBB, t.HBP, t.AB, t.SF);
       const Rbat_PLUS = (rOBA !== null && lgWobaAll > 0) ? Math.round(100 * (rOBA / lgWobaAll)) : null;
       const RG = t.G > 0 ? t.R / t.G : null;
-      return { ...t, BA, OBP, SLG, OPS, OPS_PLUS, rOBA, Rbat_PLUS, RG };
+      const _ba = (!isTotal && t.fid) ? computeTeamWeightedAges(sd, t.fid, s).batAge : null;
+      return { ...t, BA, OBP, SLG, OPS, OPS_PLUS, rOBA, Rbat_PLUS, RG, batAge: _ba };
     };
 
     const batRows = Object.values(batMap).map(t => finalizeBat(t, false)).sort((a, b) => (b.R || 0) - (a.R || 0));
@@ -4150,7 +4157,8 @@
       const BB9 = ip > 0 ? (t.BB * 9) / ip : null;
       const SO9 = ip > 0 ? (t.SO * 9) / ip : null;
       const SOBB = t.BB > 0 ? t.SO / t.BB : null;
-      return { ...t, IP: ip, IP_str: thirdsToIpStr(t.IP3), WL_PCT, ERA, RAG, FIP, ERA_PLUS, WHIP, H9, HR9, BB9, SO9, SOBB };
+      const _pa = (!isTotal && t.fid) ? computeTeamWeightedAges(sd, t.fid, s).pAge : null;
+      return { ...t, IP: ip, IP_str: thirdsToIpStr(t.IP3), WL_PCT, ERA, RAG, FIP, ERA_PLUS, WHIP, H9, HR9, BB9, SO9, SOBB, pAge: _pa };
     };
 
     const pitRows = Object.values(pitMap).map(t => finalizePit(t, false)).sort((a, b) => (a.ERA ?? 99) - (b.ERA ?? 99));
@@ -4288,6 +4296,7 @@
         { key: "name", label: "Tm", align: "left", render: tmLink, renderTotal: () => "League Totals / Avg" },
         { key: "lg", label: "Lg", align: "center" },
         { key: "players", label: "#Bat" },
+        { key: "batAge", label: "BatAge", render: r => hasVal(r.batAge) ? fmtDec(r.batAge, 1) : "—" },
         { key: "RG", label: "R/G", leader: "max", render: r => fmtDec(r.RG, 2) },
         { key: "G", label: "G", render: r => fmtInt(r.G) },
         { key: "PA", label: "PA", leader: "max", render: r => fmtInt(r.PA) },
@@ -4316,6 +4325,7 @@
         { key: "name", label: "Tm", align: "left", render: tmLink, renderTotal: () => "League Totals / Avg" },
         { key: "lg", label: "Lg", align: "center" },
         { key: "players", label: "#P" },
+        { key: "pAge", label: "PAge", render: r => hasVal(r.pAge) ? fmtDec(r.pAge, 1) : "—" },
         { key: "RAG", label: "RA/G", leader: "min", render: r => fmtDec(r.RAG, 2) },
         { key: "W", label: "W", leader: "max", render: r => fmtInt(r.W) },
         { key: "L", label: "L", render: r => fmtInt(r.L) },
@@ -5022,6 +5032,54 @@
       if (slugify(rec.player || rec.name || "") === targetSlug) return rec;
     }
     return null;
+  }
+
+  function getPlayerAgeForSeason(playerRef, seasonNum, profBio) {
+    const s = Number(seasonNum);
+    if (!s || isNaN(s)) return null;
+    const curS = Number((STATE.index && STATE.index.current_season) || getLoadedSeasonsDesc()[0] || 68);
+    if (profBio && hasVal(profBio.age)) {
+      const a = num(profBio.age) - (curS - s);
+      if (a >= 15 && a <= 60) return a;
+    }
+    const rec = findPlayerRatings(playerRef);
+    if (rec) {
+      if (rec.seasons && rec.seasons[String(s)] && hasVal(rec.seasons[String(s)].age)) {
+        const ea = Number(rec.seasons[String(s)].age);
+        if (ea >= 15 && ea <= 60) return ea;
+      }
+      const latest = getLatestSeasonRatingsObj(rec) || {};
+      const refAge = hasVal(rec.age) ? Number(rec.age) : (hasVal(latest.age) ? Number(latest.age) : null);
+      const refS = hasVal(rec.latest_season) ? Number(rec.latest_season) : (hasVal(latest.season) ? Number(latest.season) : curS);
+      if (refAge !== null && refS > 0) {
+        const a = refAge - (refS - s);
+        if (a >= 15 && a <= 60) return a;
+      }
+    }
+    return null;
+  }
+
+  function computeTeamWeightedAges(sd, fid, seasonNum) {
+    const fStr = String(fid);
+    const s = Number(seasonNum || sd.season || 0);
+    let batNum = 0, batDen = 0;
+    (sd.batting || []).forEach(r => {
+      if (String(r.fid) !== fStr) return;
+      const age = getPlayerAgeForSeason(r, s, null);
+      const w = Math.max(0, num(r.AB));
+      if (age !== null && w > 0) { batNum += age * w; batDen += w; }
+    });
+    let pitNum = 0, pitDen = 0;
+    (sd.pitching || []).forEach(r => {
+      if (String(r.fid) !== fStr) return;
+      const age = getPlayerAgeForSeason(r, s, null);
+      const w = Math.max(0, ipToThirds(r.IP, r.IP_str));
+      if (age !== null && w > 0) { pitNum += age * w; pitDen += w; }
+    });
+    return {
+      batAge: batDen > 0 ? batNum / batDen : null,
+      pAge: pitDen > 0 ? pitNum / pitDen : null,
+    };
   }
 
   function fmtRatingVal(v) {
