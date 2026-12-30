@@ -3420,11 +3420,18 @@
     return "";
   }
 
+  function isMlAward(a) {
+    if (!a || typeof a !== "object") return false;
+    const lv = a.level !== undefined && a.level !== null ? String(a.level).trim().toUpperCase() : "";
+    return lv === "" || lv === "ML" || lv === "MLB";
+  }
+
   function getSeasonAwardCodes(awardsList, seasonNum) {
     const codes = [];
     const seen = new Set();
     let isAS = false;
     (awardsList || []).forEach(a => {
+      if (!isMlAward(a)) return;
       if (Number(a.season) !== Number(seasonNum)) return;
       const c = awardToBrefCode(a.award);
       if (c === "AS") isAS = true;
@@ -3734,11 +3741,11 @@
       ensureHistoryLoaded("player_awards"),
     ]);
     // Pre-compute combined awards early so Season ★ and Awards column appear inside Standard tables
-    const earlyAwards = (p.awards || []).slice();
+    const earlyAwards = (p.awards || []).filter(isMlAward);
     const earlySeenAw = new Set(earlyAwards.map(a => `${a.season}|${String(a.award || "").trim().toLowerCase()}|${String(a.level || "ML").trim().toLowerCase()}`));
     const _pushEarlyAw = (arr) => {
       (arr || []).forEach(a => {
-        if (!a || !a.award) return;
+        if (!a || !a.award || !isMlAward(a)) return;
         const sNum = Number(a.season || a.year || 0);
         const lv = a.level || "ML";
         const key = `${sNum}|${String(a.award).trim().toLowerCase()}|${String(lv).trim().toLowerCase()}`;
@@ -3754,7 +3761,7 @@
     if (_paList.length) _pushEarlyAw(_paList);
     if (prof && Array.isArray(prof.awards)) {
       prof.awards.forEach(a => {
-        if (!a || !a.award) return;
+        if (!a || !a.award || !isMlAward(a)) return;
         const sNum = Number(a.season || a.year || 0);
         const lv = a.level || "ML";
         const key = `${sNum}|${String(a.award).trim().toLowerCase()}|${String(lv).trim().toLowerCase()}`;
@@ -4334,7 +4341,7 @@
     const seenAw = new Set(combinedAwards.map(a => `${a.season}|${String(a.award || "").trim().toLowerCase()}|${String(a.level || "ML").trim().toLowerCase()}`));
     if (prof && Array.isArray(prof.awards)) {
       prof.awards.forEach(a => {
-        if (!a || !a.award) return;
+        if (!a || !a.award || !isMlAward(a)) return;
         const sNum = Number(a.season || a.year || 0);
         const lv = a.level || "ML";
         const key = `${sNum}|${String(a.award).trim().toLowerCase()}|${String(lv).trim().toLowerCase()}`;
