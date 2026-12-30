@@ -4236,11 +4236,24 @@
     const po = await ensureHistoryLoaded("playoffs");
     const poIdx = await ensurePlayoffsIndexLoaded();
     const fhData = await ensureHistoryLoaded("franchises_history");
-    const fhMap = (fhData && fhData.franchises) || {};
+    const fhMap = {};
+    if (fhData && Array.isArray(fhData.franchises)) {
+      fhData.franchises.forEach(rec => {
+        if (rec && rec.fid !== undefined && rec.fid !== null) fhMap[String(rec.fid)] = rec;
+      });
+    } else if (fhData && fhData.franchises && typeof fhData.franchises === "object") {
+      Object.assign(fhMap, fhData.franchises);
+    }
+
+    const getTeamHist = (fid, seasonNum) => {
+      const fObj = fhMap[String(fid)];
+      return fObj && fObj.history_by_season
+        ? (fObj.history_by_season[String(seasonNum)] || fObj.history_by_season[seasonNum] || null)
+        : null;
+    };
 
     const getTeamWL = (fid, seasonNum) => {
-      const fObj = fhMap[String(fid)];
-      const h = fObj && fObj.history_by_season && (fObj.history_by_season[String(seasonNum)] || fObj.history_by_season[seasonNum]);
+      const h = getTeamHist(fid, seasonNum);
       if (h && h.w !== undefined && h.l !== undefined && h.w !== null && h.l !== null) {
         return `${h.w}-${h.l}`;
       }
@@ -4248,14 +4261,22 @@
     };
 
     const getTeamLg = (fid, seasonNum, fallback) => {
+      if (fallback) return fallback;
       const fObj = fhMap[String(fid)];
-      const h = fObj && fObj.history_by_season && (fObj.history_by_season[String(seasonNum)] || fObj.history_by_season[seasonNum]);
+      if (fObj && (fObj.lg === "AL" || fObj.lg === "NL")) return fObj.lg;
+      const h = getTeamHist(fid, seasonNum);
       if (h) {
         const s = String(h.lg || h.league || h.div || h.division || "").toUpperCase();
         if (s.includes("NL")) return "NL";
         if (s.includes("AL")) return "AL";
       }
-      return fallback || "";
+      return "";
+    };
+
+    const getSeasonTeamName = (fid, seasonNum, fallback) => {
+      const h = getTeamHist(fid, seasonNum);
+      if (h && h.team_name) return h.team_name;
+      return fid ? getCanonicalTeamName(fid, fallback || "") : (fallback || "—");
     };
 
     if (subArg === "season" && subVal) {
@@ -4269,7 +4290,7 @@
         const d = extractPlayoffTeamTables(poSData, t.fid);
         if (!d) return "";
         const roundStr = d.rounds.length ? ` — ${d.rounds.map(x => x.toUpperCase()).join(", ")}` : "";
-        return `<h2 class="section-title"><a href="#/teams/${t.fid}/${yr}">${esc(getCanonicalTeamName(t.fid, d.team_name))}</a> (${esc(d.abbr)}, ${esc(d.lg)})${esc(roundStr)}</h2>
+        return `<h2 class="section-title"><a href="#/teams/${t.fid}/${yr}">${esc(getSeasonTeamName(t.fid, yr, d.team_name))}</a> (${esc(d.abbr)}, ${esc(d.lg)})${esc(roundStr)}</h2>
           <h3 style="margin:6px 0 4px;font-size:13px;">Batting</h3>${renderPoBattingTable(d.batting, false)}
           <h3 style="margin:10px 0 4px;font-size:13px;">Pitching</h3>${renderPoPitchingTable(d.pitching, false)}`;
       }).join("");
@@ -4278,17 +4299,29 @@
         ${teamSections}`;
     }
 
-    const br = (po && po.season_67_ml_bracket) || {};
-    const al = br.AL || {}, nl = br.NL || {}, ws = br.world_series || null;
-
     const fmtTeamRef = (name, fid, season, wlOverride, lgOverride, isWc) => {
-      const displayName = fid ? getCanonicalTeamName(fid, name || "") : (name || "—");
+      const displayName = getSeasonTeamName(fid, season, name);
       const wl = wlOverride || (fid ? getTeamWL(fid, season) : "");
-      const lg = lgOverride || (fid ? getTeamLg(fid, season, "") : "");
+      const lg = getTeamLg(fid, season, lgOverride || "");
       const paren = [wl, lg].filter(Boolean).join(", ");
       const wcStar = isWc ? "*" : "";
       const txt = `${displayName}${wcStar}${paren ? ` (${paren})` : ""}`;
       return fid ? `<a href="#/teams/${fid}/${season}">${esc(txt)}</a>` : esc(txt);
+    };
+
+    const getWcSetForSeason = (seasonNum) => {
+      const wcSet = new Set();
+      const sKey = String(seasonNum);
+      if (poIdx && poIdx.seasons && poIdx.seasons[sKey] && Array.isArray(poIdx.seasons[sKey].teams)) {
+        poIdx.seasons[sKey].teams.forEach(t => {
+          if (Array.isArray(t.playoff_rounds) && t.playoff_rounds.includes("wc")) wcSet.add(String(t.fid));
+        });
+      }
+      Object.keys(fhMap).forEach(fk => {
+        const h = getTeamHist(fk, seasonNum);
+        if (h && h.wc === true) wcSet.add(fk);
+      });
+      return wcSet;
     };
 
     const rowsHtml = [];
@@ -4304,50 +4337,63 @@
       </tr>`);
     };
 
-    if (ws || al.alcs || nl.nlcs) {
-      const s67WcSet = new Set();
-      if (poIdx && poIdx.seasons && poIdx.seasons["67"] && Array.isArray(poIdx.seasons["67"].teams)) {
-        poIdx.seasons["67"].teams.forEach(t => {
-          if (Array.isArray(t.playoff_rounds) && t.playoff_rounds.includes("wc")) s67WcSet.add(String(t.fid));
-        });
-      }
-      const addBrMatch = (label, m) => {
-        if (!m) return;
-        const wHtml = fmtTeamRef(m.winner, m.winner_fid, 67, m.winner_wl, m.winner_lg, s67WcSet.has(String(m.winner_fid)));
-        const lHtml = fmtTeamRef(m.loser, m.loser_fid, 67, m.loser_wl, m.loser_lg, s67WcSet.has(String(m.loser_fid)));
-        addSeriesRow(67, label, m.series_score, wHtml, lHtml);
-      };
-      if (ws) addBrMatch("S67 World Series", ws);
-      if (al.alcs) addBrMatch("S67 ALCS", al.alcs);
-      if (nl.nlcs) addBrMatch("S67 NLCS", nl.nlcs);
-      (al.alds || []).forEach((m, i) => addBrMatch(`S67 ALDS${i + 1}`, m));
-      (nl.nlds || []).forEach((m, i) => addBrMatch(`S67 NLDS${i + 1}`, m));
-      (al.play_in || []).forEach((m, i) => addBrMatch(`S67 ALWC${i + 1}`, m));
-      (nl.play_in || []).forEach((m, i) => addBrMatch(`S67 NLWC${i + 1}`, m));
-    }
+    const bracketsObj = (po && po.brackets && typeof po.brackets === "object") ? po.brackets : {};
+    const wsHistList = (po && Array.isArray(po.world_series_history_s1_s67)) ? po.world_series_history_s1_s67 : [];
+    const wsBySeason = {};
+    wsHistList.forEach(r => {
+      if (r && r.season !== undefined) wsBySeason[Number(r.season)] = r;
+    });
 
-    const wsHist = ((po && po.world_series_history_s1_s67) || []).slice().sort((a, b) => Number(b.season) - Number(a.season));
-    wsHist.forEach(r => {
-      const s = Number(r.season);
-      if (s === 67 && ws) return;
-      const ch = r.champion || r.ws_champion || r;
-      const ru = r.runner_up || r.ws_runner_up || r;
-      const wFid = ch.fid || r.winner_fid;
-      const lFid = ru.fid || r.loser_fid;
-      const wHtml = fmtTeamRef(ch.name || r.winner, wFid, s, r.winner_wl, ch.lg || r.winner_lg, false);
-      const lHtml = fmtTeamRef(ru.name || r.loser, lFid, s, r.loser_wl, ru.lg || r.loser_lg, false);
-      addSeriesRow(s, `S${s} World Series`, r.series_score || "—", wHtml, lHtml);
+    const seasonSet = new Set();
+    Object.keys(bracketsObj).forEach(k => { const n = Number(k); if (!isNaN(n) && n > 0) seasonSet.add(n); });
+    Object.keys(wsBySeason).forEach(k => { const n = Number(k); if (!isNaN(n) && n > 0) seasonSet.add(n); });
+    if (po && po.season_67_ml_bracket) seasonSet.add(67);
+    const seasonsDesc = Array.from(seasonSet).sort((a, b) => b - a);
+
+    seasonsDesc.forEach(s => {
+      // Prefer brackets[String(s)] over the old manual season_67_ml_bracket
+      const br = bracketsObj[String(s)] || (s === 67 && po && po.season_67_ml_bracket ? po.season_67_ml_bracket : null);
+      if (br && (br.world_series || br.AL || br.NL)) {
+        const wcSet = getWcSetForSeason(s);
+        const al = br.AL || {};
+        const nl = br.NL || {};
+        const addBrMatch = (label, m, fallbackLg) => {
+          if (!m) return;
+          const wLg = m.winner_lg || fallbackLg || "";
+          const lLg = m.loser_lg || fallbackLg || "";
+          const wHtml = fmtTeamRef(m.winner, m.winner_fid, s, m.winner_wl, wLg, wcSet.has(String(m.winner_fid)));
+          const lHtml = fmtTeamRef(m.loser, m.loser_fid, s, m.loser_wl, lLg, wcSet.has(String(m.loser_fid)));
+          addSeriesRow(s, label, m.series_score, wHtml, lHtml);
+        };
+        if (br.world_series) addBrMatch(`S${s} World Series`, br.world_series, "");
+        if (al.alcs) addBrMatch(`S${s} ALCS`, al.alcs, "AL");
+        if (nl.nlcs) addBrMatch(`S${s} NLCS`, nl.nlcs, "NL");
+        (al.alds || []).forEach((m, i) => addBrMatch(`S${s} ALDS${i + 1}`, m, "AL"));
+        (nl.nlds || []).forEach((m, i) => addBrMatch(`S${s} NLDS${i + 1}`, m, "NL"));
+        (al.play_in || []).forEach((m, i) => addBrMatch(`S${s} ALWC${i + 1}`, m, "AL"));
+        (nl.play_in || []).forEach((m, i) => addBrMatch(`S${s} NLWC${i + 1}`, m, "NL"));
+      } else if (wsBySeason[s]) {
+        const r = wsBySeason[s];
+        const wcSet = getWcSetForSeason(s);
+        const ch = r.champion || r.ws_champion || r;
+        const ru = r.runner_up || r.ws_runner_up || r;
+        const wFid = ch.fid || r.winner_fid;
+        const lFid = ru.fid || r.loser_fid;
+        const wHtml = fmtTeamRef(ch.name || r.winner, wFid, s, r.winner_wl, ch.lg || r.winner_lg, wcSet.has(String(wFid)));
+        const lHtml = fmtTeamRef(ru.name || r.loser, lFid, s, r.loser_wl, ru.lg || r.loser_lg, wcSet.has(String(lFid)));
+        addSeriesRow(s, `S${s} World Series`, r.series_score || "—", wHtml, lHtml);
+      }
     });
 
     const latestPoYr = (poIdx && Array.isArray(poIdx.available_seasons) && poIdx.available_seasons.length)
       ? Math.max(...poIdx.available_seasons.map(Number))
-      : 67;
+      : (seasonsDesc[0] || 67);
 
     return `
       <h1 class="page-title">World Series and Satchel Paige Playoffs</h1>
       <div class="po-leader-links">
         <p><a href="#/playoffs/season/${latestPoYr}">Season ${latestPoYr} Postseason</a> Batting and Pitching Stats</p>
-        <p>Click any series below to view full postseason batting and pitching tables (${poIdx && poIdx.available_seasons ? poIdx.available_seasons.length : 67} seasons loaded).</p>
+        <p>Click any series below to view full postseason batting and pitching tables (${seasonsDesc.length} seasons &middot; ${fmtInt(rowsHtml.length)} series).</p>
       </div>
       <h2 class="section-title">Postseason Series</h2>
       <div class="table-wrap" style="border:none;background:transparent;">
@@ -6449,7 +6495,7 @@
     if (!content) return;
 
     const navSeasonWrap = document.querySelector(".nav-right");
-    if (navSeasonWrap) navSeasonWrap.style.display = (routeKey === "records" || routeKey === "leaders" || routeKey === "ratings" || routeKey === "coaches") ? "none" : "";
+    if (navSeasonWrap) navSeasonWrap.style.display = ["playoffs", "teams", "coaches", "ratings", "records", "leaders", "awards", "ballparks"].includes(routeKey) ? "none" : "";
 
     let html = "";
     try {
