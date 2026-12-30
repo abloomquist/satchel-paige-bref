@@ -1867,8 +1867,12 @@
 
   async function renderFranchise(fid) {
     await ensureAllSeasonsLoaded();
-    await ensureRatingsLoaded();
-    await ensureBudgetsLoaded();
+    await Promise.all([
+      ensureRatingsLoaded(),
+      ensureBudgetsLoaded(),
+      ensureHistoryLoaded("awards"),
+      ensureHistoryLoaded("player_awards"),
+    ]);
     const fhAll = await ensureHistoryLoaded("franchises_history");
     const fhList = (fhAll && Array.isArray(fhAll.franchises)) ? fhAll.franchises : [];
     const fhRec = fhList.find(x => String(x.fid) === String(fid)) || null;
@@ -2594,7 +2598,9 @@
       if (h.startsWith("L")) return "*";
       return "";
     };
-    const getAwCodes = (name, prof) => {
+    const paFullTs = (STATE.history && STATE.history.player_awards) || null;
+    const lgAwMapTs = getLeagueAwardsMap();
+    const getAwCodes = (name, prof, rowPid) => {
       const sl = slugify(name);
       const list = [];
       const seen = new Set();
@@ -2607,10 +2613,9 @@
           list.push(a);
         });
       };
-      if (paDirect && typeof paDirect === "object") {
-        const entry = paDirect[sl] || paDirect[name] || Object.values(paDirect).find(e => e && slugify(e.name || "") === sl);
-        if (entry && Array.isArray(entry.awards)) pushList(entry.awards);
-      }
+      if (lgAwMapTs[sl]) pushList(lgAwMapTs[sl]);
+      const paList = lookupPlayerAwardsEntries(paFullTs, name, rowPid, sl);
+      if (paList.length) pushList(paList);
       if (prof && Array.isArray(prof.awards)) pushList(prof.awards);
       return getSeasonAwardCodes(list, s);
     };
@@ -2709,7 +2714,7 @@
       const roba = calcWoba(h, b2, b3, hr, bb, ibb, hbp, ab, sf);
       const rbatPlus = (roba !== null && lgWoba > 0) ? Math.round(100 * (roba / lgWoba)) : null;
       const war = (obp !== null && slg !== null && pa > 0) ? ((((obp - lgB.obp) * 1.15 + (slg - lgB.slg) * 0.65) * pa) + (pa / 600) * 20) / 10 : null;
-      const aw = getAwCodes(r.player, prof);
+      const aw = getAwCodes(r.player, prof, r.pid);
       const priPos = getPrimaryPos(sl, r.pos || r.Pos);
       return Object.assign({}, r, {
         _sl: sl, _age: getAge(prof, r), _hand: getHandMark(prof, false), _priPos: priPos, _posSum: getPosSummary(sl),
@@ -2880,7 +2885,7 @@
       const fip = ip > 0 ? (((13 * hr) + (3 * (bb + hbp)) - (2 * so)) / ip) + lgP.cFIP : null;
       const eraPlus = (era !== null && era > 0 && lgP.lgERA > 0) ? Math.round(100 * (lgP.lgERA / era)) : null;
       const war = (fip !== null && ip > 0) ? (((lgP.lgFIP + 1.0 - fip) / 10.0) * (ip / 9.0)) : null;
-      const aw = getAwCodes(r.player, prof);
+      const aw = getAwCodes(r.player, prof, r.pid);
       const isSP = gs >= Math.max(1, Math.ceil(g * 0.4));
       return Object.assign({}, r, {
         _sl: sl, _age: getAge(prof, r), _hand: getHandMark(prof, true), _posRole: isSP ? "SP" : "RP", _isSP: isSP,
@@ -3009,7 +3014,7 @@
       const innF = inn3 / 3;
       const poVal = num(r.PO), aVal = num(r.A), eVal = num(r.E), dpVal = num(r.DP);
       const chVal = poVal + aVal + eVal;
-      const aw = getAwCodes(r.player, prof);
+      const aw = getAwCodes(r.player, prof, r.pid);
       return Object.assign({}, r, {
         _sl: sl, _age: getAge(prof, r), _pos: posVal, _g: gVal, _gs: gsVal,
         _inn3: inn3, _innStr: thirdsToIpStr(inn3), _ch: chVal, _po: poVal, _a: aVal, _e: eVal, _dp: dpVal,
@@ -3260,6 +3265,74 @@
     return { codes: codes.join(","), isAS };
   }
 
+  function getLeagueAwardsMap() {
+    const aw = STATE.history && STATE.history.awards;
+    if (!aw || !Array.isArray(aw.seasons)) return {};
+    if (STATE.history._leagueAwardsMap && STATE.history._leagueAwardsMapSrc === aw) {
+      return STATE.history._leagueAwardsMap;
+    }
+    const map = {};
+    const labelMap = {
+      mvp: "MVP",
+      cy_young: "Cy Young",
+      roy: "Rookie of the Year",
+      fireman: "Fireman of the Year",
+    };
+    aw.seasons.forEach(sObj => {
+      if (!sObj) return;
+      const sNum = Number(sObj.season || 0);
+      const lv = sObj.level || "ML";
+      Object.keys(labelMap).forEach(k => {
+        const lgObj = sObj[k];
+        if (!lgObj || typeof lgObj !== "object") return;
+        ["AL", "NL"].forEach(lg => {
+          const rec = lgObj[lg];
+          if (!rec || !rec.player) return;
+          const sl = slugify(rec.player);
+          if (!map[sl]) map[sl] = [];
+          map[sl].push({
+            season: sNum,
+            team: rec.team || "",
+            fid: rec.fid || null,
+            user: rec.owner || "",
+            level: lv,
+            lg,
+            award: labelMap[k],
+          });
+        });
+      });
+    });
+    STATE.history._leagueAwardsMap = map;
+    STATE.history._leagueAwardsMapSrc = aw;
+    return map;
+  }
+
+  function lookupPlayerAwardsEntries(paObj, name, pid, slug) {
+    if (!paObj || typeof paObj !== "object") return [];
+    const players = paObj.players && typeof paObj.players === "object" ? paObj.players : null;
+    if (!players) return [];
+    const out = [];
+    const seenPids = new Set();
+    const pushPid = (id) => {
+      const k = String(id);
+      if (seenPids.has(k)) return;
+      const e = players[k];
+      if (e && Array.isArray(e.awards)) {
+        seenPids.add(k);
+        e.awards.forEach(a => out.push(a));
+      }
+    };
+    if (pid) pushPid(pid);
+    if (slug && players[slug]) pushPid(slug);
+    if (name && players[name]) pushPid(name);
+    if (!out.length && name && paObj.by_name && typeof paObj.by_name === "object") {
+      const nmKey = String(name).trim().toLowerCase();
+      const ids = paObj.by_name[nmKey];
+      if (Array.isArray(ids)) ids.forEach(id => pushPid(id));
+    }
+    return out;
+  }
+
   function computeSeasonLeagueContext(seasonNum) {
     const s = Number(seasonNum);
     if (!STATE.leagueCtxCache) STATE.leagueCtxCache = {};
@@ -3487,24 +3560,29 @@
     let pullout = "";
     let sections = "";
 
+    await Promise.all([
+      ensureHistoryLoaded("awards"),
+      ensureHistoryLoaded("player_awards"),
+    ]);
     // Pre-compute combined awards early so Season ★ and Awards column appear inside Standard tables
     const earlyAwards = (p.awards || []).slice();
     const earlySeenAw = new Set(earlyAwards.map(a => `${a.season}|${String(a.award || "").trim().toLowerCase()}|${String(a.level || "ML").trim().toLowerCase()}`));
-    const _paDirect = STATE.history && STATE.history.player_awards && STATE.history.player_awards.players;
-    if (_paDirect && typeof _paDirect === "object") {
-      const _paEntry = _paDirect[slug] || _paDirect[p.name] || (p.pid && _paDirect[String(p.pid)]) || Object.values(_paDirect).find(e => e && slugify(e.name || "") === slug);
-      if (_paEntry && Array.isArray(_paEntry.awards)) {
-        _paEntry.awards.forEach(a => {
-          if (!a || !a.award) return;
-          const sNum = Number(a.season || a.year || 0);
-          const lv = a.level || "ML";
-          const key = `${sNum}|${String(a.award).trim().toLowerCase()}|${String(lv).trim().toLowerCase()}`;
-          if (earlySeenAw.has(key)) return;
-          earlySeenAw.add(key);
-          earlyAwards.push({ season: sNum, team: a.team || a.franchise || "", fid: a.fid || null, user: a.user || a.owner || "", level: lv, lg: a.lg || a.league || "", award: a.award });
-        });
-      }
-    }
+    const _pushEarlyAw = (arr) => {
+      (arr || []).forEach(a => {
+        if (!a || !a.award) return;
+        const sNum = Number(a.season || a.year || 0);
+        const lv = a.level || "ML";
+        const key = `${sNum}|${String(a.award).trim().toLowerCase()}|${String(lv).trim().toLowerCase()}`;
+        if (earlySeenAw.has(key)) return;
+        earlySeenAw.add(key);
+        earlyAwards.push({ season: sNum, team: a.team || a.franchise || "", fid: a.fid || null, user: a.user || a.owner || "", level: lv, lg: a.lg || a.league || "", award: a.award });
+      });
+    };
+    const _lgAwMap = getLeagueAwardsMap();
+    if (_lgAwMap[slug]) _pushEarlyAw(_lgAwMap[slug]);
+    const _paFull = STATE.history && STATE.history.player_awards;
+    const _paList = lookupPlayerAwardsEntries(_paFull, p.name, p.pid, slug);
+    if (_paList.length) _pushEarlyAw(_paList);
     if (prof && Array.isArray(prof.awards)) {
       prof.awards.forEach(a => {
         if (!a || !a.award) return;
@@ -4047,8 +4125,8 @@
       sections += `<h2 class="section-title">Catching / Extended Fielding</h2>${buildSortableTable("pfe-" + slug, feCols, feRows, { footerRows: feFoot })}`;
     }
 
-    // Merge awards from player_profiles.json with player_awards.json (case-insensitive dedup)
-    const combinedAwards = (p.awards || []).slice();
+    // Merge awards from awards.json, player_awards.json, and player_profiles.json (case-insensitive dedup)
+    const combinedAwards = earlyAwards.slice();
     const seenAw = new Set(combinedAwards.map(a => `${a.season}|${String(a.award || "").trim().toLowerCase()}|${String(a.level || "ML").trim().toLowerCase()}`));
     if (prof && Array.isArray(prof.awards)) {
       prof.awards.forEach(a => {
