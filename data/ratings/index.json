@@ -1,0 +1,56 @@
+{
+  "meta": {
+    "world": "Satchel Paige",
+    "source": "https://www.whatifsports.com/hbd/Pages/Popups/PlayerRatings.aspx",
+    "schema_version": "1.2",
+    "updated_at": "2026-12-30T05:43:53+00:00",
+    "season_count": 1,
+    "history_season_count": 28,
+    "unique_player_count": 722,
+    "projected_player_count": 722,
+    "total_rows": 3891
+  },
+  "available_seasons": [
+    68
+  ],
+  "history_seasons": [
+    68,
+    67,
+    66,
+    65,
+    64,
+    63,
+    62,
+    61,
+    60,
+    59,
+    58,
+    57,
+    56,
+    55,
+    54,
+    53,
+    52,
+    36,
+    35,
+    34,
+    33,
+    32,
+    31,
+    30,
+    29,
+    28,
+    27,
+    26
+  ],
+  "seasons": {
+    "68": {
+      "season": 68,
+      "file": "snapshots/r68.json",
+      "snapshot_date": "2026-12-30",
+      "player_count": 722,
+      "skipped_retired_count": 0,
+      "updated_at": "2026-12-30T05:43:52+00:00"
+    }
+  }
+}
