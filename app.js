@@ -1240,6 +1240,15 @@
       const hit = checkObj(bph.ballparks_by_season[fStr]);
       if (hit) return hit;
     }
+    // Exact fill_ballparks.py schema: bph.seasons[str(season)].ballparks = [{ fid, ballpark, franchise, dims, effects, meta }, ...]
+    if (bph.seasons && typeof bph.seasons === "object") {
+      const sBucket = bph.seasons[sStr];
+      const rows = sBucket && (Array.isArray(sBucket.ballparks) ? sBucket.ballparks : (Array.isArray(sBucket) ? sBucket : null));
+      if (rows) {
+        const hit = rows.find(r => r && String(r.fid) === fStr);
+        if (hit && hit.ballpark) return String(hit.ballpark).trim();
+      }
+    }
     return "";
   }
 
@@ -2656,36 +2665,48 @@
   }
 
   async function renderBallparks() {
-    const bp = await ensureHistoryLoaded("ballparks");
     const bpHist = await ensureHistoryLoaded("ballparks_history");
-    if (!bp || !Array.isArray(bp.ballparks)) return `<div class="empty-note">Ballpark data is not loaded.</div>`;
-    const rows = bp.ballparks.map(b => {
-      const m = lookupStadiumMeta(bpHist, b.ballpark) || {};
+    const bp = await ensureHistoryLoaded("ballparks");
+    const histSeasons = (bpHist && bpHist.seasons && typeof bpHist.seasons === "object")
+      ? Object.keys(bpHist.seasons).map(Number).filter(n => !isNaN(n) && bpHist.seasons[String(n)] && Array.isArray(bpHist.seasons[String(n)].ballparks) && bpHist.seasons[String(n)].ballparks.length).sort((a, b) => b - a)
+      : [];
+    const activeBpSeason = histSeasons.length
+      ? (STATE.ballparksSeason && histSeasons.includes(Number(STATE.ballparksSeason)) ? Number(STATE.ballparksSeason) : histSeasons[0])
+      : 67;
+    const rawRows = (histSeasons.length && bpHist.seasons[String(activeBpSeason)] && bpHist.seasons[String(activeBpSeason)].ballparks)
+      ? bpHist.seasons[String(activeBpSeason)].ballparks
+      : ((bp && Array.isArray(bp.ballparks)) ? bp.ballparks : []);
+    if (!rawRows.length) return `<div class="empty-note">Ballpark data is not loaded.</div>`;
+
+    const rows = rawRows.map(b => {
+      const dm = b.dimensions || b.dims || {};
+      const ef = b.effects || {};
+      const m = b.meta || lookupStadiumMeta(bpHist, b.ballpark) || {};
       return {
-        ballpark: b.ballpark,
+        ballpark: b.ballpark || "",
         fid: b.fid,
-        team: b.franchise_s67 || "",
-        owner: b.owner_s67 || "",
+        team: b.franchise || b.franchise_s67 || "",
+        owner: b.user || b.owner_s67 || "",
         location: formatStadiumLocation(m),
         capacity: hasVal(m.capacity) ? num(m.capacity) : null,
         surface: m.surface || "",
         roof: m.roof || "",
         opened: hasVal(m.opened) ? m.opened : "",
-        lf: b.dimensions && b.dimensions.lf,
-        lcf: b.dimensions && b.dimensions.lcf,
-        cf: b.dimensions && b.dimensions.cf,
-        rcf: b.dimensions && b.dimensions.rcf,
-        rf: b.dimensions && b.dimensions.rf,
-        b1: b.effects && b.effects["1b"],
-        b2: b.effects && b.effects["2b"],
-        b3: b.effects && b.effects["3b"],
-        hr_lf: b.effects && b.effects.hr_lf,
-        hr_rf: b.effects && b.effects.hr_rf,
+        lf: dm.lf !== undefined ? dm.lf : dm.LF,
+        lcf: dm.lcf !== undefined ? dm.lcf : dm.LCF,
+        cf: dm.cf !== undefined ? dm.cf : dm.CF,
+        rcf: dm.rcf !== undefined ? dm.rcf : dm.RCF,
+        rf: dm.rf !== undefined ? dm.rf : dm.RF,
+        b1: ef["1b"] !== undefined ? ef["1b"] : ef["1B"],
+        b2: ef["2b"] !== undefined ? ef["2b"] : ef["2B"],
+        b3: ef["3b"] !== undefined ? ef["3b"] : ef["3B"],
+        hr_lf: ef.hr_lf !== undefined ? ef.hr_lf : ef["HR LF"],
+        hr_rf: ef.hr_rf !== undefined ? ef.hr_rf : ef["HR RF"],
       };
     });
     const cols = [
       { key: "ballpark", label: "Ballpark", align: "left", bold: true },
-      { key: "team", label: "Team (S67)", align: "left", render: r => r.fid ? `<a href="#/teams/${r.fid}">${esc(r.team)}</a>` : esc(r.team) },
+      { key: "team", label: `Team (S${activeBpSeason})`, align: "left", render: r => r.fid ? `<a href="#/teams/${r.fid}">${esc(r.team)}</a>` : esc(r.team) },
       { key: "owner", label: "Owner", align: "left" },
     ];
     if (rows.some(r => r.location)) cols.push({ key: "location", label: "Location", align: "left", render: r => esc(r.location || "—") });
@@ -2705,9 +2726,13 @@
       { key: "hr_lf", label: "HR LF", render: r => fmtEff(r.hr_lf) },
       { key: "hr_rf", label: "HR RF", render: r => fmtEff(r.hr_rf) }
     );
+    const seasonSel = histSeasons.length > 1
+      ? `<div style="margin:0 0 8px;display:flex;align-items:center;gap:8px;font-size:12px;"><label for="bp-season-select"><strong>Season:</strong></label><select id="bp-season-select">${histSeasons.map(y => `<option value="${y}"${y === activeBpSeason ? " selected" : ""}>Season ${y}</option>`).join("")}</select></div>`
+      : "";
     return `
-      <h1 class="page-title">Satchel Paige Ballparks (Season 67)</h1>
-      <p style="margin:0 0 10px;color:#555;font-size:12px;">Outfield dimensions (ft) and park effects for all 32 Major League parks.</p>
+      <h1 class="page-title">Satchel Paige Ballparks (Season ${activeBpSeason})</h1>
+      <p style="margin:0 0 8px;color:#555;font-size:12px;">Outfield dimensions (ft), park effects, and venue details for all ${rows.length} Major League parks.</p>
+      ${seasonSel}
       ${buildSortableTable("tbl-ballparks", cols, rows)}
     `;
   }
@@ -3310,6 +3335,9 @@
         handleRoute();
       } else if (e.target && e.target.id === "rec-qual-toggle") {
         STATE.recordsQual = !!e.target.checked;
+        handleRoute();
+      } else if (e.target && e.target.id === "bp-season-select") {
+        STATE.ballparksSeason = Number(e.target.value);
         handleRoute();
       }
     });
