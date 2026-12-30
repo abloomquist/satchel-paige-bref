@@ -1242,3 +1242,27 @@ tr.rating-proj-row td {
   font-size: 11px;
   color: var(--text-muted);
 }
+
+/* Compact Baseball-Reference Awards table & season era divider */
+tr.season-sep td {
+  border-top: 2px solid #000 !important;
+}
+.aw-pair {
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.aw-lg {
+  display: inline-block;
+  min-width: 19px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #555;
+}
+.aw-tm {
+  color: #666;
+  font-size: 10.5px;
+  margin-left: 3px;
+}
+.aw-tm a {
+  color: #555;
+}

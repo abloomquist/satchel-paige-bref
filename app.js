@@ -4285,23 +4285,71 @@
 
   async function renderSeasons() {
     await ensureAllSeasonsLoaded();
+    const [poData, fhData] = await Promise.all([
+      ensureHistoryLoaded("playoffs"),
+      ensureHistoryLoaded("franchises_history"),
+    ]);
+    const fhMap = {};
+    if (fhData && Array.isArray(fhData.franchises)) {
+      fhData.franchises.forEach(rec => {
+        if (rec && rec.fid !== undefined && rec.fid !== null) fhMap[String(rec.fid)] = rec;
+      });
+    }
+    const brAll = (poData && poData.brackets && typeof poData.brackets === "object") ? poData.brackets : {};
+    const wsHistMap = {};
+    if (poData && Array.isArray(poData.world_series_history_s1_s67)) {
+      poData.world_series_history_s1_s67.forEach(w => {
+        if (w && w.season !== undefined) wsHistMap[Number(w.season)] = w;
+      });
+    }
+    const getChampForSeason = (sn) => {
+      const br = brAll[String(sn)];
+      if (br && br.world_series) {
+        const ws = br.world_series;
+        const fid = ws.winner_fid;
+        const fo = fid ? fhMap[String(fid)] : null;
+        const hr = fo && fo.history_by_season && (fo.history_by_season[String(sn)] || fo.history_by_season[sn]);
+        const name = (hr && hr.team_name) || (fid ? getCanonicalTeamName(fid, ws.winner || "") : (ws.winner || ""));
+        return { name, fid };
+      }
+      const w = wsHistMap[sn];
+      if (w) {
+        const ch = w.champion || w.ws_champion || w;
+        const fid = ch.fid || w.winner_fid;
+        const fo = fid ? fhMap[String(fid)] : null;
+        const hr = fo && fo.history_by_season && (fo.history_by_season[String(sn)] || fo.history_by_season[sn]);
+        const name = (hr && hr.team_name) || ch.name || (fid ? getCanonicalTeamName(fid, "") : "");
+        return { name, fid };
+      }
+      return null;
+    };
+
     const list = getLoadedSeasonsDesc();
+    const univSeasons = list.filter(s => {
+      const sd = STATE.seasonsCache[s] || {};
+      return sd.dh_mode ? sd.dh_mode === "universal" : s >= 68;
+    });
+    const firstUniv = univSeasons.length ? Math.min(...univSeasons) : null;
+    const prevUniv = firstUniv !== null ? firstUniv - 1 : null;
+
     const rows = list.map(s => {
       const sd = STATE.seasonsCache[s] || {};
       const lgt = getLeagueTotals(sd.batting || [], sd.pitching || []);
-      const isUniv = sd.dh_mode ? sd.dh_mode === "universal" : s >= 67;
+      const isUniv = sd.dh_mode ? sd.dh_mode === "universal" : s >= 68;
+      const ch = getChampForSeason(s);
       return {
         season: s,
-        teams: Object.keys(sd.teams || {}).length,
-        dh: isUniv ? "AL / NL*" : "AL / NL",
+        isUniv,
+        champ: ch ? ch.name : "",
+        champFid: ch ? ch.fid : null,
         ba: lgt.ba, obp: lgt.obp, slg: lgt.slg, ops: lgt.ops,
         hr: lgt.hr, era: lgt.era, whip: lgt.whip,
       };
     });
+
     const cols = [
-      { key: "season", label: "Year", align: "center", render: r => `<a href="#/seasons/${r.season}"><strong>Season ${r.season}</strong></a>` },
-      { key: "teams", label: "Teams", render: r => fmtInt(r.teams) },
-      { key: "dh", label: "Lg", align: "center" },
+      { key: "season", label: "Year", align: "center", render: r => `<a href="#/seasons/${r.season}"><strong>Season ${r.season}</strong></a>${r.isUniv ? `<sup class="dh-sup">*</sup>` : ""}` },
+      { key: "champ", label: "Champion", align: "left", render: r => r.champ ? (r.champFid ? `<a href="#/teams/${r.champFid}/${r.season}">${esc(r.champ)}</a>` : esc(r.champ)) : "—" },
       { key: "ba", label: "BA", render: r => fmtRate(r.ba, 3) },
       { key: "obp", label: "OBP", render: r => fmtRate(r.obp, 3) },
       { key: "slg", label: "SLG", render: r => fmtRate(r.slg, 3) },
@@ -4310,11 +4358,34 @@
       { key: "era", label: "ERA", render: r => fmtDec(r.era, 2) },
       { key: "whip", label: "WHIP", render: r => fmtDec(r.whip, 2) },
     ];
+
+    const tableRowsHtml = rows.map(r => {
+      const sepCls = (prevUniv !== null && r.season === prevUniv) ? ` class="season-sep"` : "";
+      const tds = cols.map(c => {
+        const cls = c.align === "left" ? ` class="left"` : (c.align === "center" ? ` class="center"` : "");
+        return `<td${cls}>${c.render(r)}</td>`;
+      }).join("");
+      return `<tr${sepCls}>${tds}</tr>`;
+    }).join("");
+    const theadHtml = cols.map(c => {
+      const cls = c.align === "left" ? ` class="left"` : (c.align === "center" ? ` class="center"` : "");
+      return `<th${cls}>${esc(c.label)}</th>`;
+    }).join("");
+
+    const dhNote = firstUniv !== null
+      ? `<p class="dh-legend"><sup class="dh-sup">*</sup> Universal DH (S${firstUniv}+) &mdash; S1&ndash;S${firstUniv - 1}: AL DH, NL no DH &middot; S${firstUniv}+: Universal DH (bold line marks the transition).</p>`
+      : "";
+
     return `
       <h1 class="page-title">Satchel Paige Seasons</h1>
       <p style="margin:0 0 6px;color:#555;font-size:12px;">Click any year to view division standings, league averages, and full player statistics.</p>
-      <p class="dh-legend"><sup class="dh-sup">*</sup> Universal DH (S67+) &mdash; S1&ndash;S66: AL DH, NL no DH &middot; S67+: Universal DH.</p>
-      ${buildSortableTable("tbl-seasons", cols, rows)}
+      ${dhNote}
+      <div class="table-wrap">
+        <table class="bref-table" id="tbl-seasons">
+          <thead><tr>${theadHtml}</tr></thead>
+          <tbody>${tableRowsHtml}</tbody>
+        </table>
+      </div>
       ${await renderAlmanacSection()}
     `;
   }
@@ -4544,39 +4615,99 @@
   }
 
   async function renderAwards() {
-    const aw = await ensureHistoryLoaded("awards");
+    const [aw, fhData] = await Promise.all([
+      ensureHistoryLoaded("awards"),
+      ensureHistoryLoaded("franchises_history"),
+    ]);
     if (!aw || !Array.isArray(aw.seasons)) return `<div class="empty-note">Awards data is not loaded.</div>`;
+
+    // Build abbr -> fid lookup to link short team abbreviations cleanly
+    const abbrToFid = {};
+    const fidToAbbr = {};
+    const nameToFid = {};
+    if (fhData && Array.isArray(fhData.franchises)) {
+      fhData.franchises.forEach(rec => {
+        if (!rec || rec.fid === undefined) return;
+        const fid = String(rec.fid);
+        const ab = getCanonicalAbbr(fid, rec.current_abbr || "");
+        fidToAbbr[fid] = ab;
+        if (ab) abbrToFid[ab.toUpperCase()] = fid;
+        if (rec.current_abbr) abbrToFid[String(rec.current_abbr).toUpperCase()] = fid;
+        if (rec.current_name) nameToFid[String(rec.current_name).toLowerCase()] = fid;
+        if (rec.s67_name) nameToFid[String(rec.s67_name).toLowerCase()] = fid;
+      });
+    }
+    const resolveAwTeam = (entry) => {
+      if (!entry) return { abbr: "", full: "", fid: null };
+      const full = String(entry.team || "").trim();
+      let fid = entry.fid ? String(entry.fid) : null;
+      let abbr = "";
+      const m = full.match(/^([A-Z0-9]{2,4})\b/);
+      if (m) {
+        abbr = m[1];
+        if (!fid && abbrToFid[abbr.toUpperCase()]) fid = abbrToFid[abbr.toUpperCase()];
+      }
+      if (!fid && full) {
+        const fl = full.toLowerCase();
+        if (nameToFid[fl]) fid = nameToFid[fl];
+      }
+      if (fid && fidToAbbr[fid]) abbr = fidToAbbr[fid];
+      if (!abbr && full) abbr = full.split(/\s+/)[0].slice(0, 4);
+      return { abbr, full, fid };
+    };
+
+    const renderAwSide = (lg, entry, yr) => {
+      if (!entry || !entry.player) return `<div class="aw-pair"><span class="aw-lg">${lg}</span><span style="color:#999;">—</span></div>`;
+      const sl = slugify(entry.player);
+      const tm = resolveAwTeam(entry);
+      const tmHtml = tm.abbr
+        ? (tm.fid
+          ? ` <span class="aw-tm" title="${esc(tm.full)}">(<a href="#/teams/${esc(tm.fid)}/${yr}">${esc(tm.abbr)}</a>)</span>`
+          : ` <span class="aw-tm" title="${esc(tm.full)}">(${esc(tm.abbr)})</span>`)
+        : "";
+      return `<div class="aw-pair"><span class="aw-lg">${lg}</span><a href="#/players/${esc(sl)}">${esc(entry.player)}</a>${tmHtml}</div>`;
+    };
+
+    const renderAwPair = (obj, yr) => {
+      if (!obj || (!obj.AL && !obj.NL)) return `<span style="color:#999;">—</span>`;
+      return `${renderAwSide("AL", obj.AL, yr)}${renderAwSide("NL", obj.NL, yr)}`;
+    };
+
     const list = aw.seasons.slice().sort((a, b) => Number(b.season) - Number(a.season));
-    const s67 = list.find(x => Number(x.season) === 67);
-    const firemanHtml = (s67 && s67.fireman) ? `
-      <div class="stats-pullout">
-        <div class="sp-label">S67<br>Fireman</div>
-        <div class="sp-items">
-          <div class="sp-cell" style="text-align:left;min-width:220px;"><div class="sp-k">AL Fireman of the Year</div><div class="sp-v" style="font-size:14px;"><a href="#/players/${slugify(s67.fireman.AL.player)}">${esc(s67.fireman.AL.player)}</a> <span style="font-weight:400;font-size:11.5px;color:#555;">(${esc(s67.fireman.AL.team)})</span></div></div>
-          <div class="sp-cell" style="text-align:left;min-width:220px;"><div class="sp-k">NL Fireman of the Year</div><div class="sp-v" style="font-size:14px;"><a href="#/players/${slugify(s67.fireman.NL.player)}">${esc(s67.fireman.NL.player)}</a> <span style="font-weight:400;font-size:11.5px;color:#555;">(${esc(s67.fireman.NL.team)})</span></div></div>
-        </div>
-      </div>` : "";
-    const mkAw = (obj, lg) => (obj && obj[lg] && obj[lg].player) ? { name: obj[lg].player, slug: slugify(obj[lg].player), team: obj[lg].team || "" } : null;
-    const renderAw = (o) => o ? `<a href="#/players/${esc(o.slug)}">${esc(o.name)}</a>${o.team ? ` <span style="color:#666;font-size:10.5px;">(${esc(o.team)})</span>` : ""}` : "—";
-    const rows = list.map(r => ({
-      season: r.season,
-      mvpAl: mkAw(r.mvp, "AL"), mvpNl: mkAw(r.mvp, "NL"),
-      cyAl: mkAw(r.cy_young, "AL"), cyNl: mkAw(r.cy_young, "NL"),
-      royAl: mkAw(r.roy, "AL"), royNl: mkAw(r.roy, "NL"),
-    }));
-    const cols = [
-      { key: "season", label: "Year", align: "center", render: r => `<strong>${r.season}</strong>` },
-      { key: "mvpAl", label: "AL MVP", align: "left", sortVal: r => r.mvpAl ? r.mvpAl.name : "", render: r => renderAw(r.mvpAl) },
-      { key: "mvpNl", label: "NL MVP", align: "left", sortVal: r => r.mvpNl ? r.mvpNl.name : "", render: r => renderAw(r.mvpNl) },
-      { key: "cyAl", label: "AL Cy Young", align: "left", sortVal: r => r.cyAl ? r.cyAl.name : "", render: r => renderAw(r.cyAl) },
-      { key: "cyNl", label: "NL Cy Young", align: "left", sortVal: r => r.cyNl ? r.cyNl.name : "", render: r => renderAw(r.cyNl) },
-      { key: "royAl", label: "AL ROY", align: "left", sortVal: r => r.royAl ? r.royAl.name : "", render: r => renderAw(r.royAl) },
-      { key: "royNl", label: "NL ROY", align: "left", sortVal: r => r.royNl ? r.royNl.name : "", render: r => renderAw(r.royNl) },
-    ];
+    const hasAnyFireman = list.some(r => r.fireman && (r.fireman.AL || r.fireman.NL));
+
+    const bodyRows = list.map(r => {
+      const yr = Number(r.season);
+      return `<tr>
+        <td class="center"><a href="#/seasons/${yr}"><strong>S${yr}</strong></a></td>
+        <td class="left">${renderAwPair(r.mvp, yr)}</td>
+        <td class="left">${renderAwPair(r.cy_young, yr)}</td>
+        <td class="left">${renderAwPair(r.roy, yr)}</td>
+        ${hasAnyFireman ? `<td class="left">${renderAwPair(r.fireman, yr)}</td>` : ""}
+      </tr>`;
+    }).join("");
+
+    const firemanNote = hasAnyFireman
+      ? `<p style="margin:0 0 8px;color:#555;font-size:12px;">Hover any team abbreviation for the full team name. Fireman of the Year is currently populated for S67 only (S1–S66 require a scraper backfill).</p>`
+      : `<p style="margin:0 0 8px;color:#555;font-size:12px;">Hover any team abbreviation for the full team name.</p>`;
+
     return `
-      <h1 class="page-title">Major Awards History (S1–S67)</h1>
-      ${firemanHtml}
-      ${buildSortableTable("tbl-awards", cols, rows)}
+      <h1 class="page-title">Major Awards History (S1–S${list.length ? list[0].season : 67})</h1>
+      ${firemanNote}
+      <div class="table-wrap">
+        <table class="bref-table" id="tbl-awards">
+          <thead>
+            <tr>
+              <th class="center">Year</th>
+              <th class="left">MVP</th>
+              <th class="left">Cy Young</th>
+              <th class="left">ROY</th>
+              ${hasAnyFireman ? `<th class="left">Fireman</th>` : ""}
+            </tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>
     `;
   }
 
@@ -6629,7 +6760,7 @@
     if (!content) return;
 
     const navSeasonWrap = document.querySelector(".nav-right");
-    if (navSeasonWrap) navSeasonWrap.style.display = ["playoffs", "teams", "coaches", "ratings", "records", "leaders", "awards", "ballparks"].includes(routeKey) ? "none" : "";
+    if (navSeasonWrap) navSeasonWrap.style.display = (["playoffs", "teams", "coaches", "ratings", "records", "leaders", "awards", "ballparks"].includes(routeKey) || (routeKey === "seasons" && parts.length === 1)) ? "none" : "";
 
     let html = "";
     try {
