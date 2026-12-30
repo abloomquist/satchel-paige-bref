@@ -1494,7 +1494,7 @@
           <h2 class="section-title">Notable Players <span class="sub"><a href="#/players">All Players</a></span></h2>
           <div class="card"><div class="card-body">${trendingHtml || "—"}</div></div>
 
-          <h2 class="section-title">Loaded Seasons <span class="sub"><a href="#/seasons">S1–S67 Almanac</a></span></h2>
+          <h2 class="section-title">Seasons <span class="sub"><a href="#/seasons">All Seasons</a></span></h2>
           <div class="card"><div class="card-body">
             ${getLoadedSeasonsDesc().map(yr => `<a href="#/seasons/${yr}" style="display:inline-block;margin:2px 6px 2px 0;font-weight:${yr === s ? "700" : "400"};">Season ${yr}</a>`).join("")}
           </div></div>
@@ -3642,7 +3642,7 @@
     await ensureAllSeasonsLoaded();
     const idx = buildPlayerIndex();
     const p = idx[slug];
-    if (!p) return `<div class="empty-note">Player not found across loaded seasons.</div>`;
+    if (!p) return `<div class="empty-note">Player not found.</div>`;
     const prof = await loadPlayerProfileForPage(p, slug);
     const bio = (prof && (prof.bio || prof)) || {};
     const draft = (prof && prof.draft) || null;
@@ -5908,7 +5908,7 @@
     return pool.slice(0, limit);
   }
 
-  async function renderFeatsSection(lgFilter) {
+  async function renderFeatsSection(lgFilter, fidFilter) {
     const [paData, fhData, bsFeatsIdx] = await Promise.all([
       ensureHistoryLoaded("player_awards"),
       ensureHistoryLoaded("franchises_history"),
@@ -5921,7 +5921,7 @@
       if (en && (en.players || en.summary)) bsFeatsEntries.push(en);
     }
     if (!paData || !paData.players || typeof paData.players !== "object") {
-      return `<div class="empty-note">Player awards data (<code>data/history/player_awards.json</code>) is not loaded yet.</div>`;
+      return `<div class="empty-note">No records available.</div>`;
     }
 
     // Build lookup maps to resolve franchise/user/season -> canonical fid & abbr
@@ -5965,12 +5965,13 @@
     bsFeatsEntries.forEach(en => {
       bsGetFeatsList(en, en.season).forEach(f => {
         if (lgFilter && lgFilter !== "ALL" && f.lg && f.lg !== lgFilter) return;
+        if (fidFilter && fidFilter !== "ALL" && String(f.fid || "") !== String(fidFilter)) return;
         const row = {
           gid: f.gid ? String(f.gid) : "",
           season: f.season,
           date: f.date || "—",
-          player: f.player,
-          slug: f.slug,
+          player: bsCleanPlayerName(f.player),
+          slug: slugify(bsCleanPlayerName(f.player)),
           fid: f.fid,
           teamAbbr: f.teamAbbr || f.teamFull,
           teamFull: f.teamFull || f.teamAbbr,
@@ -6000,10 +6001,11 @@
         const rowLg = String(a.league || a.lg || "").toUpperCase();
         if (lgFilter && lgFilter !== "ALL" && rowLg !== lgFilter) return;
         const tm = resolveFeatTeam(a);
+        if (fidFilter && fidFilter !== "ALL" && String(tm.fid || "") !== String(fidFilter)) return;
         const rec = {
           season: Number(a.season || 0),
-          player: pl.name || "",
-          slug: slugify(pl.name || ""),
+          player: bsCleanPlayerName(pl.name || ""),
+          slug: slugify(bsCleanPlayerName(pl.name || "")),
           fid: tm.fid,
           teamAbbr: tm.abbr || tm.full,
           teamFull: tm.full,
@@ -6025,11 +6027,11 @@
       const minorCount = allRows.length - allRows.filter(r => r.level.toUpperCase() === "ML").length;
       if (!shown.length) {
         const extra = (lvFilter === "ML" && minorCount > 0) ? ` (${minorCount} in the minors — switch to All Levels to view.)` : "";
-        return `<h2 class="section-title">${esc(title)} <span class="sub">0</span></h2><div class="empty-note">None recorded in ${lvFilter === "ML" ? "ML" : "loaded seasons"} yet${extra} — S40–S67 player awards have not been fully scraped.</div>`;
+        return `<h2 class="section-title">${esc(title)} <span class="sub">0</span></h2><div class="empty-note">None recorded${extra}.</div>`;
       }
       const hasBoxCols = shown.some(r => r.verified);
       const cols = [
-        { key: "season", label: "Season", align: "center", render: r => `<a href="#/seasons/${r.season}"><strong>S${r.season}</strong></a>${r.verified ? `<span class="bs-src-tag">PBP</span>` : ""}` },
+        { key: "season", label: "Season", align: "center", render: r => `<a href="#/seasons/${r.season}"><strong>S${r.season}</strong></a>` },
       ];
       if (hasBoxCols) cols.push({ key: "date", label: "Date", align: "center", render: r => r.gid ? `<a href="#/boxes/${r.season}/${esc(r.gid)}">${esc(r.date || "—")}</a>` : esc(r.date || "—") });
       cols.push(
@@ -6063,7 +6065,6 @@
         <span style="font-size:12px;font-weight:700;color:#444;margin-right:6px;align-self:center;">Level:</span>
         <button type="button" class="pill-btn${lvFilter === "ML" ? " active" : ""}" data-feats-level="ML">ML</button>
         <button type="button" class="pill-btn${lvFilter === "ALL" ? " active" : ""}" data-feats-level="ALL">All Levels</button>
-        <span style="font-size:11px;color:#666;margin-left:10px;align-self:center;">Source: <code>player_awards.json</code> (currently S0–S39 + 26 ATL players; S40–S67 feats appear automatically once scraped).</span>
       </div>`;
 
     return `
@@ -6071,7 +6072,7 @@
       ${buildFeatTable("tbl-feat-pg", "Perfect Games", allPerfect)}
       ${buildFeatTable("tbl-feat-nh", "No-Hitters", allNoHit)}
       ${buildFeatTable("tbl-feat-cy", "Hit for the Cycle", allCycles)}
-      ${allMaddux.length ? buildFeatTable("tbl-feat-mx", "Maddux (CG SHO, <100 PC · S68+)", allMaddux) : ""}
+      ${allMaddux.length ? buildFeatTable("tbl-feat-mx", "Maddux (CG SHO, <100 PC)", allMaddux) : ""}
     `;
   }
 
@@ -6126,7 +6127,7 @@
       return `<h1 class="page-title">${esc(frTitle)} — Leaders &amp; Records</h1>${controlsHtml}${yrHtml}`;
     }
     if (STATE.recordsScope === "feats") {
-      const featsHtml = await renderFeatsSection(lf);
+      const featsHtml = await renderFeatsSection(lf, ff);
       return `<h1 class="page-title">${esc(frTitle)} — Perfect Games, No-Hitters &amp; Cycles</h1>${controlsHtml}${featsHtml}`;
     }
 
@@ -6184,14 +6185,14 @@
       const en = await ensureBoxscoresLoaded(bsS);
       if (en) bsRecEntries.push(en);
     }
-    const bsRecHtml = bsRecEntries.length ? renderBoxscoreRecordsSection(bsRecEntries, lf, ff) : "";
+    const bsLeaderSeason = (STATE.bsLeadersSeason && bsRecSeasons.includes(Number(STATE.bsLeadersSeason))) ? Number(STATE.bsLeadersSeason) : (bsRecSeasons[0] || null);
+    const bsRecHtml = bsRecEntries.length ? renderBoxscoreRecordsSection(bsRecEntries, lf, ff, bsLeaderSeason, bsRecSeasons) : "";
 
     const sList = getLoadedSeasonsDesc();
     const spanTxt = sList.length ? `S${sList[sList.length - 1]}–S${sList[0]} (${sList.length} loaded season${sList.length === 1 ? "" : "s"})` : "No seasons loaded";
 
     return `
       <h1 class="page-title">${esc(frTitle)} Leaders &amp; Records</h1>
-      <p style="margin:0 0 6px;color:#555;font-size:12px;">${scopeLabel} leaders computed live across ${spanTxt}. Click <strong>Top 50</strong> on any card to expand.</p>
       ${controlsHtml}
       ${bsRecHtml}
       ${renderSection("batting", "Batting Leaders & Records", isCareer ? data.careerBat : data.seasonBat)}
@@ -6899,42 +6900,99 @@
     return { headerExtra: headerLines.join(""), bodyHtml, teamObj: tm };
   }
 
-  function renderBoxscoreRecordsSection(bsEntries, lf, ff) {
+  function renderBoxscoreRecordsSection(bsEntries, lf, ff, selectedSeason, availSeasons) {
     if (!bsEntries || !bsEntries.length) return "";
+    const targetSeason = selectedSeason ? Number(selectedSeason) : Number(bsEntries[0].season);
+    const activeEntries = bsEntries.filter(en => Number(en.season) === targetSeason);
+    if (!activeEntries.length) return "";
+
+    const abbrToInfo = {};
+    const fidToInfo = {};
+    toFranchiseArray(STATE.index && STATE.index.franchises).forEach(fr => {
+      if (!fr || fr.fid === undefined) return;
+      const fidStr = String(fr.fid);
+      const ab = String(getCanonicalAbbr(fidStr, fr.abbr || "") || fr.abbr || "").toUpperCase();
+      const lgStr = String(fr.lg || "").toUpperCase().includes("NL") ? "NL" : (String(fr.lg || "").toUpperCase().includes("AL") ? "AL" : String(fr.lg || "").toUpperCase());
+      const info = { fid: fidStr, abbr: ab, lg: lgStr };
+      fidToInfo[fidStr] = info;
+      if (ab) abbrToInfo[ab] = info;
+    });
+
+    const matchesFilter = (r) => {
+      let rowFids = [];
+      let rowLgs = [];
+      if (r.fid !== undefined && r.fid !== null && r.fid !== "") {
+        const fs = String(r.fid);
+        rowFids.push(fs);
+        if (fidToInfo[fs] && fidToInfo[fs].lg) rowLgs.push(fidToInfo[fs].lg);
+      }
+      const tms = Array.isArray(r.teams) ? r.teams : (r.team || r.abbr ? [r.team || r.abbr] : []);
+      tms.forEach(t => {
+        const ab = String(t || "").toUpperCase();
+        const inf = abbrToInfo[ab];
+        if (inf) {
+          if (!rowFids.includes(inf.fid)) rowFids.push(inf.fid);
+          if (inf.lg && !rowLgs.includes(inf.lg)) rowLgs.push(inf.lg);
+        }
+      });
+      if (r.lg || r.league) {
+        const directLg = String(r.lg || r.league).toUpperCase().includes("NL") ? "NL" : "AL";
+        if (!rowLgs.includes(directLg)) rowLgs.push(directLg);
+      }
+      if (ff && ff !== "ALL") {
+        if (!rowFids.includes(String(ff))) return false;
+      }
+      if (lf && lf !== "ALL") {
+        if (!rowLgs.includes(String(lf).toUpperCase())) return false;
+      }
+      return true;
+    };
+
+    const getRowTeamLabel = (r) => {
+      if (ff && ff !== "ALL" && fidToInfo[String(ff)]) return fidToInfo[String(ff)].abbr;
+      if (r.team || r.abbr) return String(r.team || r.abbr);
+      if (Array.isArray(r.teams) && r.teams.length) return r.teams.join("/");
+      return "";
+    };
+
     const batRows = [], pitRows = [], fldRows = [], pogRows = [];
-    bsEntries.forEach(entry => {
+    activeEntries.forEach(entry => {
       const s = entry.season;
       if (entry.players) {
         bsNormalizeBucketList(entry.players, "batting").forEach(r => {
-          const rLg = String(r.lg || r.league || "").toUpperCase();
-          if (lf && lf !== "ALL" && rLg && rLg !== lf) return;
-          if (ff && ff !== "ALL" && r.fid !== undefined && String(r.fid) !== String(ff)) return;
-          batRows.push(Object.assign({ season: s, slug: r.slug || slugify(r.player || r.name || ""), player: r.player || r.name || "—", meta: `S${s}${r.team || r.abbr ? " " + (r.team || r.abbr) : ""}` }, r));
+          if (!matchesFilter(r)) return;
+          const cleanNm = bsCleanPlayerName(r.player || r.name || "");
+          if (!cleanNm) return;
+          const tmLbl = getRowTeamLabel(r);
+          batRows.push(Object.assign({}, r, { season: s, slug: slugify(cleanNm), player: cleanNm, meta: `S${s}${tmLbl ? " " + tmLbl : ""}` }));
         });
         bsNormalizeBucketList(entry.players, "pitching").forEach(r => {
-          const rLg = String(r.lg || r.league || "").toUpperCase();
-          if (lf && lf !== "ALL" && rLg && rLg !== lf) return;
-          if (ff && ff !== "ALL" && r.fid !== undefined && String(r.fid) !== String(ff)) return;
-          pitRows.push(Object.assign({ season: s, slug: r.slug || slugify(r.player || r.name || ""), player: r.player || r.name || "—", meta: `S${s}${r.team || r.abbr ? " " + (r.team || r.abbr) : ""}` }, r));
+          if (!matchesFilter(r)) return;
+          const cleanNm = bsCleanPlayerName(r.player || r.name || "");
+          if (!cleanNm) return;
+          const tmLbl = getRowTeamLabel(r);
+          pitRows.push(Object.assign({}, r, { season: s, slug: slugify(cleanNm), player: cleanNm, meta: `S${s}${tmLbl ? " " + tmLbl : ""}` }));
         });
         bsNormalizeBucketList(entry.players, "fielding").forEach(r => {
-          const rLg = String(r.lg || r.league || "").toUpperCase();
-          if (lf && lf !== "ALL" && rLg && rLg !== lf) return;
-          if (ff && ff !== "ALL" && r.fid !== undefined && String(r.fid) !== String(ff)) return;
-          fldRows.push(Object.assign({ season: s, slug: r.slug || slugify(r.player || r.name || ""), player: r.player || r.name || "—", meta: `S${s}${r.team || r.abbr ? " " + (r.team || r.abbr) : ""}` }, r));
+          if (!matchesFilter(r)) return;
+          const cleanNm = bsCleanPlayerName(r.player || r.name || "");
+          if (!cleanNm) return;
+          const tmLbl = getRowTeamLabel(r);
+          fldRows.push(Object.assign({}, r, { season: s, slug: slugify(cleanNm), player: cleanNm, meta: `S${s}${tmLbl ? " " + tmLbl : ""}` }));
         });
       }
       const pogListRec = bsGetMergedSource(entry, "pog_leaders");
       if (Array.isArray(pogListRec)) {
         pogListRec.forEach(p => {
-          const rLg = String(p.lg || p.league || "").toUpperCase();
-          if (lf && lf !== "ALL" && rLg && rLg !== lf) return;
-          if (ff && ff !== "ALL" && p.fid !== undefined && String(p.fid) !== String(ff)) return;
+          if (!matchesFilter(p)) return;
+          const cleanNm = bsCleanPlayerName(p.player || p.name || "");
+          if (!cleanNm) return;
+          const tmLbl = getRowTeamLabel(p);
           pogRows.push({
             season: s,
-            slug: p.slug || slugify(p.player || p.name || ""),
-            player: p.player || p.name || "—",
-            meta: `S${s}${p.team || p.abbr ? " " + (p.team || p.abbr) : ""}`,
+            slug: slugify(cleanNm),
+            player: cleanNm,
+            meta: `S${s}${tmLbl ? " " + tmLbl : ""}`,
             pog: num(p.pog !== undefined ? p.pog : p.count),
           });
         });
@@ -6958,8 +7016,13 @@
     addCard("Fielding +/-", fldRows, fldRows.some(r => hasVal(r.net_pm)) ? "net_pm" : "fld_net", v => bsFmtSigned(v, 1));
     addCard("POG", pogRows, "pog", fmtInt);
 
-    if (!cards.length) return "";
-    return `<h2 class="section-title">Season Leaders</h2><div class="rec-grid">${cards.join("")}</div>`;
+    const seasonsList = Array.isArray(availSeasons) && availSeasons.length ? availSeasons : bsEntries.map(e => Number(e.season));
+    const seasonSel = `<label style="font-size:12px;font-weight:400;margin-left:10px;">Season: <select id="bs-leaders-season-select" style="font-size:12px;padding:1px 4px;">${
+      seasonsList.map(y => `<option value="${y}"${Number(y) === targetSeason ? " selected" : ""}>S${y}</option>`).join("")
+    }</select></label>`;
+
+    if (!cards.length) return `<h2 class="section-title">Season Leaders ${seasonSel}</h2><div class="empty-note">No records found.</div>`;
+    return `<h2 class="section-title">Season Leaders ${seasonSel}</h2><div class="rec-grid">${cards.join("")}</div>`;
   }
 
   async function fetchGzipJsonQuiet(url) {
@@ -8657,7 +8720,7 @@
     if (!rd || !rd.players || !Object.keys(rd.players).length) {
       return `
         <h1 class="page-title">Active Player Ratings</h1>
-        <div class="empty-note">Ratings data (<code>data/ratings/ratings_history.json</code>) is not uploaded yet. Run <code>hbd_ratings_snapshot.py</code> locally and upload the <code>data/ratings/</code> folder to enable this page.</div>
+        <div class="empty-note">No ratings data available.</div>
       `;
     }
 
@@ -9128,6 +9191,9 @@
         } else {
           handleRoute();
         }
+      } else if (e.target && e.target.id === "bs-leaders-season-select") {
+        STATE.bsLeadersSeason = Number(e.target.value);
+        handleRoute();
       } else if (e.target && e.target.id === "rec-qual-toggle") {
         STATE.recordsQual = !!e.target.checked;
         handleRoute();
