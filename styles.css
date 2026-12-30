@@ -971,3 +971,60 @@ table.bref-hist-table td.blank-cell {
   color: #555;
   line-height: 1.4;
 }
+
+/* Baseball-Reference Player Mode Tabs & Black Ink */
+.bref-mode-tabs {
+  display: flex;
+  gap: 3px;
+  margin: 4px 0 6px;
+}
+.bref-mode-tab {
+  border: 1px solid #bbb;
+  background: #e6e6e0;
+  color: #333;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+.bref-mode-tab.active {
+  background: #701118;
+  border-color: #701118;
+  color: #fff;
+}
+.bref-as-star {
+  color: #b0b0a8;
+  font-size: 10px;
+  margin-left: 2px;
+  vertical-align: middle;
+}
+.bi-lg {
+  font-weight: 700;
+  color: #000;
+}
+.bi-mlb {
+  font-weight: 700;
+  font-style: italic;
+  color: #000;
+}
+table.stats tfoot tr.tm-split-row td {
+  background: #f0f0e8;
+  font-weight: 700;
+  border-top: 1px solid #bbb;
+}
+table.stats tfoot tr.career-row td {
+  background: #e4e4dc;
+  font-weight: 700;
+  border-top: 2px solid #555;
+}
+table.stats tfoot tr.avg162-row td {
+  background: #f6f6f0;
+  font-weight: 700;
+  border-top: 1px solid #bbb;
+}
+.bref-ink-legend {
+  margin: 5px 0 12px;
+  font-size: 11px;
+  color: #444;
+  line-height: 1.45;
+}

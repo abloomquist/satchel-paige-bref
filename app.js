@@ -16,6 +16,8 @@
     recordsQual: true,      // true | false
     recordsExpand: null,    // { cat, key } | null
     recordsCache: {},       // memoized aggregation cache
+    playerMode: "reg",      // reg | po
+    leagueCtxCache: {},     // seasonNum -> league totals & black-ink leaders
     dataVersion: 1,
     activeSeason: 68,
     leagueFilter: "ALL",    // ALL | AL | NL
@@ -407,8 +409,13 @@
       if (out.SO !== undefined && out.K === undefined) out.K = out.SO;
       if (out.INN !== undefined && out.Inn === undefined) out.Inn = out.INN;
       if (out.Inn !== undefined && out.INN === undefined) out.INN = out.Inn;
-      if (out.POS !== undefined && out.Pos === undefined) out.Pos = out.POS;
-      if (out.Pos !== undefined && out.POS === undefined) out.POS = out.Pos;
+      const _posVal = out.pos || out.Pos || out.POS || out.position || out.Position || "";
+      if (_posVal) {
+        const _pStr = String(_posVal).trim();
+        out.pos = _pStr;
+        out.Pos = _pStr;
+        out.POS = _pStr;
+      }
       if (out["W-L%"] !== undefined && out.WLP === undefined) out.WLP = out["W-L%"];
       if (out["FLD%"] !== undefined && out["Fld%"] === undefined) out["Fld%"] = out["FLD%"];
       if (out["Fld%"] !== undefined && out.FPCT === undefined) out.FPCT = out["Fld%"];
@@ -436,7 +443,7 @@
           if (!r || typeof r !== "object") return;
           const base = String(r._player_id || r.pid || r._player_name || r.Player || r.player || r.name || "").trim().toLowerCase();
           if (!base) return;
-          const pos = includePos ? String(r.Pos || r.POS || "").trim().toUpperCase() : "";
+          const pos = includePos ? String(r.pos || r.Pos || r.POS || r.position || r.Position || "").trim().toUpperCase() : "";
           const mk = includePos ? `${base}|${pos}` : base;
           if (!idx[mk]) { idx[mk] = {}; order.push(mk); }
           Object.keys(r).forEach(k => {
@@ -614,6 +621,7 @@
     STATE.activeSeason = allS.includes(STATE.activeSeason) ? STATE.activeSeason : (allS[0] || 68);
     STATE.playerIndex = null;
     STATE.recordsCache = {};
+    STATE.leagueCtxCache = {};
     STATE.dataVersion++;
 
     // Ensure franchises list covers all fids seen across loaded seasons
@@ -665,7 +673,8 @@
     seasons.forEach(s => {
       const sd = STATE.seasonsCache[s];
       (sd.batting || []).forEach(r => {
-        const p = ensurePlayer(r.player, r.fid, r.team, r.Pos, s);
+        const _rp = r.pos || r.Pos || r.POS || r.position || r.Position || "";
+        const p = ensurePlayer(r.player, r.fid, r.team, _rp, s);
         if (p) p.bat.push(Object.assign({ season: s }, r));
       });
       (sd.pitching || []).forEach(r => {
@@ -673,12 +682,14 @@
         if (p) p.pit.push(Object.assign({ season: s }, r));
       });
       (sd.fielding || []).forEach(r => {
-        const p = ensurePlayer(r.player, r.fid, r.team, r.pos, s);
-        if (p) p.fld.push(Object.assign({ season: s }, r));
+        const _rp = r.pos || r.Pos || r.POS || r.position || r.Position || "";
+        const p = ensurePlayer(r.player, r.fid, r.team, _rp, s);
+        if (p) p.fld.push(Object.assign({ season: s, pos: _rp || r.pos || "" }, r));
       });
       (sd.fielding_ext || []).forEach(r => {
-        const p = ensurePlayer(r.player, r.fid, r.team, r.pos, s);
-        if (p) p.fex.push(Object.assign({ season: s }, r));
+        const _rp = r.pos || r.Pos || r.POS || r.position || r.Position || "";
+        const p = ensurePlayer(r.player, r.fid, r.team, _rp, s);
+        if (p) p.fex.push(Object.assign({ season: s, pos: _rp || r.pos || "" }, r));
       });
     });
 
@@ -2203,6 +2214,194 @@
     `;
   }
 
+  function awardToBrefCode(awardStr) {
+    const s = String(awardStr || "").toLowerCase();
+    if (s.includes("all-star")) return "AS";
+    if (s.includes("cy young")) return "CYA";
+    if (s.includes("rookie of the year")) return "ROY";
+    if (s.includes("mvp")) return "MVP";
+    if (s.includes("gold glove")) return "GG";
+    if (s.includes("silver slugger")) return "SS";
+    if (s.includes("no-hitter")) return "NH";
+    if (s.includes("perfect game")) return "PG";
+    if (s.includes("world series ring")) return "WS";
+    if (s.includes("fireman")) return "FM";
+    return "";
+  }
+
+  function getSeasonAwardCodes(awardsList, seasonNum) {
+    const codes = [];
+    const seen = new Set();
+    let isAS = false;
+    (awardsList || []).forEach(a => {
+      if (Number(a.season) !== Number(seasonNum)) return;
+      const c = awardToBrefCode(a.award);
+      if (c === "AS") isAS = true;
+      if (c && !seen.has(c)) { seen.add(c); codes.push(c); }
+    });
+    return { codes: codes.join(","), isAS };
+  }
+
+  function computeSeasonLeagueContext(seasonNum) {
+    const s = Number(seasonNum);
+    if (!STATE.leagueCtxCache) STATE.leagueCtxCache = {};
+    if (STATE.leagueCtxCache[s]) return STATE.leagueCtxCache[s];
+    const sd = STATE.seasonsCache[s];
+    if (!sd) return { lgERA: 4.20, cFIP: 3.10, lgFIP: 4.20, lgOBP: 0.320, lgSLG: 0.410, lgOPS: 0.730, byLg: {}, leaders: { bat: {}, pit: {} } };
+
+    const bat = sd.batting || [];
+    const pit = sd.pitching || [];
+
+    const calcLgBat = (rows) => {
+      let ab = 0, h = 0, b2 = 0, b3 = 0, hr = 0, bb = 0, hbp = 0, sf = 0;
+      rows.forEach(x => {
+        ab += num(x.AB); h += num(x.H); b2 += num(x["2B"]); b3 += num(x["3B"]);
+        hr += num(x.HR); bb += num(x.BB); hbp += num(x.HBP); sf += num(x.SF);
+      });
+      const tb = h + b2 + 2 * b3 + 3 * hr;
+      const obpDen = ab + bb + hbp + sf;
+      const obp = obpDen > 0 ? (h + bb + hbp) / obpDen : 0.320;
+      const slg = ab > 0 ? tb / ab : 0.410;
+      return { obp, slg, ops: obp + slg };
+    };
+    const calcLgPit = (rows) => {
+      let thirds = 0, er = 0, hr = 0, bb = 0, hbp = 0, so = 0;
+      rows.forEach(x => {
+        thirds += ipToThirds(x.IP, x.IP_str);
+        er += num(x.ER); hr += num(x.HR); bb += num(x.BB); hbp += num(x.HBP); so += num(x.SO);
+      });
+      const ip = thirds / 3;
+      const lgERA = ip > 0 ? (er * 9) / ip : 4.20;
+      const rawFip = ip > 0 ? ((13 * hr + 3 * (bb + hbp) - 2 * so) / ip) : 1.10;
+      const cFIP = (ip > 0 && er > 0) ? (lgERA - rawFip) : 3.10;
+      return { lgERA, cFIP, lgFIP: lgERA, ip };
+    };
+
+    const allB = calcLgBat(bat);
+    const allP = calcLgPit(pit);
+    const byLg = {
+      AL: { bat: calcLgBat(bat.filter(x => x.lg === "AL")), pit: calcLgPit(pit.filter(x => x.lg === "AL")) },
+      NL: { bat: calcLgBat(bat.filter(x => x.lg === "NL")), pit: calcLgPit(pit.filter(x => x.lg === "NL")) },
+      ALL: { bat: allB, pit: allP },
+    };
+
+    // Determine max team games for qualification (162 full, or max team g for in-progress season)
+    const teamG = Math.max(1, ...Object.values(sd.teams || {}).map(t => num(t.g || (num(t.w) + num(t.l)), 0)));
+    const minPA = teamG * 3.1;
+    const minIP = teamG * 1.0;
+
+    // Leader maps for Black Ink
+    const pitHigh = ["W", "L", "G", "GS", "CG", "SHO", "SV", "IP3", "H", "ER", "HR", "BB", "SO", "BFP", "ERA+", "WAR"];
+    const pitLow = ["ERA", "WHIP", "FIP"];
+    const batHigh = ["G", "PA", "AB", "R", "H", "2B", "3B", "HR", "RBI", "SB", "BB", "SO", "TB", "AVG", "OBP", "SLG", "OPS", "OPS+", "WAR"];
+
+    const enrichPit = (r) => {
+      const thirds = ipToThirds(r.IP, r.IP_str);
+      const ip = thirds / 3;
+      const era = ip > 0 ? (num(r.ER) * 9) / ip : null;
+      const whip = ip > 0 ? (num(r.BB) + num(r.H)) / ip : null;
+      const lgP = (byLg[r.lg] && byLg[r.lg].pit && byLg[r.lg].pit.ip > 0) ? byLg[r.lg].pit : allP;
+      const fip = ip > 0 ? (((13 * num(r.HR)) + (3 * (num(r.BB) + num(r.HBP))) - (2 * num(r.SO))) / ip) + lgP.cFIP : null;
+      const eraPlus = (era !== null && era > 0 && lgP.lgERA > 0) ? Math.round(100 * (lgP.lgERA / era)) : null;
+      const war = (fip !== null && ip > 0) ? (((lgP.lgFIP + 1.0 - fip) / 10.0) * (ip / 9.0)) : null;
+      return {
+        lg: r.lg || "ALL", W: num(r.W), L: num(r.L), G: num(r.G), GS: num(r.GS),
+        CG: hasVal(r.CG) ? num(r.CG) : null, SHO: hasVal(r.SHO) ? num(r.SHO) : null,
+        SV: num(r.SV), IP3: thirds, H: num(r.H), ER: num(r.ER), HR: num(r.HR),
+        BB: num(r.BB), SO: num(r.SO), BFP: hasVal(r.BFP) ? num(r.BFP) : null,
+        ERA: era, WHIP: whip, FIP: fip, "ERA+": eraPlus, WAR: war,
+        qual: ip >= minIP,
+      };
+    };
+    const enrichBat = (r) => {
+      const ab = num(r.AB), h = num(r.H), b2 = num(r["2B"]), b3 = num(r["3B"]), hr = num(r.HR);
+      const bb = num(r.BB), hbp = num(r.HBP), sf = num(r.SF), sh = num(r.SH);
+      const pa = hasVal(r.PA) ? num(r.PA) : (ab + bb + hbp + sf + sh);
+      const tb = h + b2 + 2 * b3 + 3 * hr;
+      const avg = ab > 0 ? h / ab : null;
+      const obpDen = ab + bb + hbp + sf;
+      const obp = obpDen > 0 ? (h + bb + hbp) / obpDen : null;
+      const slg = ab > 0 ? tb / ab : null;
+      const ops = (obp !== null && slg !== null) ? (obp + slg) : null;
+      const lgB = (byLg[r.lg] && byLg[r.lg].bat && byLg[r.lg].bat.obp > 0) ? byLg[r.lg].bat : allB;
+      const opsPlus = (obp !== null && slg !== null && lgB.obp > 0 && lgB.slg > 0) ? Math.round(100 * ((obp / lgB.obp) + (slg / lgB.slg) - 1)) : null;
+      const war = (obp !== null && slg !== null && pa > 0) ? ((((obp - lgB.obp) * 1.15 + (slg - lgB.slg) * 0.65) * pa) + (pa / 600) * 20) / 10 : null;
+      return {
+        lg: r.lg || "ALL", G: num(r.G), PA: pa, AB: ab, R: hasVal(r.R) ? num(r.R) : null,
+        H: h, "2B": b2, "3B": b3, HR: hr, RBI: hasVal(r.RBI) ? num(r.RBI) : null,
+        SB: num(r.SB), BB: bb, SO: num(r.SO), TB: tb,
+        AVG: avg, OBP: obp, SLG: slg, OPS: ops, "OPS+": opsPlus, WAR: war,
+        qual: pa >= minPA,
+      };
+    };
+
+    const buildLeaderSet = (items, highKeys, lowKeys, qualKeys) => {
+      const res = { AL: {}, NL: {}, ALL: {} };
+      const allKeys = highKeys.concat(lowKeys);
+      ["AL", "NL", "ALL"].forEach(scope => {
+        const sub = scope === "ALL" ? items : items.filter(x => x.lg === scope);
+        allKeys.forEach(k => {
+          const isLow = lowKeys.includes(k);
+          const pool = qualKeys.includes(k) ? sub.filter(x => x.qual && x[k] !== null && x[k] !== undefined) : sub.filter(x => x[k] !== null && x[k] !== undefined);
+          if (!pool.length) return;
+          let best = pool[0][k];
+          for (let i = 1; i < pool.length; i++) {
+            if (isLow ? pool[i][k] < best : pool[i][k] > best) best = pool[i][k];
+          }
+          if (best !== null && best !== undefined && (isLow || best > 0)) res[scope][k] = best;
+        });
+      });
+      return res;
+    };
+
+    const pitEnr = pit.map(enrichPit);
+    const batEnr = bat.map(enrichBat);
+    const out = {
+      lgERA: allP.lgERA, cFIP: allP.cFIP, lgFIP: allP.lgFIP,
+      lgOBP: allB.obp, lgSLG: allB.slg, lgOPS: allB.ops,
+      byLg,
+      minPA, minIP, teamG,
+      leaders: {
+        pit: buildLeaderSet(pitEnr, pitHigh, pitLow, ["ERA", "WHIP", "FIP", "ERA+"]),
+        bat: buildLeaderSet(batEnr, batHigh, [], ["AVG", "OBP", "SLG", "OPS", "OPS+"]),
+      },
+    };
+    STATE.leagueCtxCache[s] = out;
+    return out;
+  }
+
+  function applyBlackInk(displayStr, cat, statKey, val, lg, seasonNum, isQual) {
+    if (val === null || val === undefined || displayStr === "—" || displayStr === "") return displayStr;
+    const ctx = computeSeasonLeagueContext(seasonNum);
+    const L = ctx.leaders && ctx.leaders[cat];
+    if (!L) return displayStr;
+    const qualSet = cat === "pit" ? ["ERA", "WHIP", "FIP", "ERA+"] : ["AVG", "OBP", "SLG", "OPS", "OPS+"];
+    if (qualSet.includes(statKey) && !isQual) return displayStr;
+    const tol = 1e-6;
+    const mlbVal = L.ALL && L.ALL[statKey];
+    const lgVal = (lg && L[lg]) ? L[lg][statKey] : undefined;
+    if (mlbVal !== undefined && Math.abs(val - mlbVal) <= tol) {
+      return `<span class="bi-mlb">${displayStr}</span>`;
+    }
+    if (lgVal !== undefined && Math.abs(val - lgVal) <= tol) {
+      return `<span class="bi-lg">${displayStr}</span>`;
+    }
+    return displayStr;
+  }
+
+  function renderModeTabs(activeMode) {
+    return `<div class="bref-mode-tabs">
+      <button type="button" class="bref-mode-tab${activeMode === "reg" ? " active" : ""}" data-player-mode="reg">Regular Season</button>
+      <button type="button" class="bref-mode-tab${activeMode === "po" ? " active" : ""}" data-player-mode="po">Playoffs</button>
+    </div>`;
+  }
+
+  const BREF_INK_LEGEND = `<div class="bref-ink-legend">
+    <div><strong>Bold</strong> season totals indicate player led league.</div>
+    <div><strong><em>Italic</em></strong> season totals indicate player led all major leagues.</div>
+    <div style="color:#666;margin-top:2px;">Calculated estimates: WAR (simplified FIP-based pWAR / OPS-based bWAR), ERA+, OPS+, FIP (league-adjusted cFIP), and Age (offset from current player age when profile loaded).</div>
+  </div>`;
+
   async function renderPlayer(slug) {
     await ensureAllSeasonsLoaded();
     const ppData = await ensureHistoryLoaded("player_profiles");
@@ -2221,27 +2420,80 @@
     let pullout = "";
     let sections = "";
 
+    // Pre-compute combined awards early so Season ★ and Awards column appear inside Standard tables
+    const earlyAwards = (p.awards || []).slice();
+    const earlySeenAw = new Set(earlyAwards.map(a => `${a.season}|${String(a.award || "").trim().toLowerCase()}|${String(a.level || "ML").trim().toLowerCase()}`));
+    const _paDirect = STATE.history && STATE.history.player_awards && STATE.history.player_awards.players;
+    if (_paDirect && typeof _paDirect === "object") {
+      const _paEntry = _paDirect[slug] || _paDirect[p.name] || (p.pid && _paDirect[String(p.pid)]) || Object.values(_paDirect).find(e => e && slugify(e.name || "") === slug);
+      if (_paEntry && Array.isArray(_paEntry.awards)) {
+        _paEntry.awards.forEach(a => {
+          if (!a || !a.award) return;
+          const sNum = Number(a.season || a.year || 0);
+          const lv = a.level || "ML";
+          const key = `${sNum}|${String(a.award).trim().toLowerCase()}|${String(lv).trim().toLowerCase()}`;
+          if (earlySeenAw.has(key)) return;
+          earlySeenAw.add(key);
+          earlyAwards.push({ season: sNum, team: a.team || a.franchise || "", fid: a.fid || null, user: a.user || a.owner || "", level: lv, lg: a.lg || a.league || "", award: a.award });
+        });
+      }
+    }
+    if (prof && Array.isArray(prof.awards)) {
+      prof.awards.forEach(a => {
+        if (!a || !a.award) return;
+        const sNum = Number(a.season || a.year || 0);
+        const lv = a.level || "ML";
+        const key = `${sNum}|${String(a.award).trim().toLowerCase()}|${String(lv).trim().toLowerCase()}`;
+        if (earlySeenAw.has(key)) return;
+        earlySeenAw.add(key);
+        earlyAwards.push({ season: sNum, team: a.team || a.franchise || "", fid: a.fid || null, user: a.user || a.owner || "", level: lv, lg: a.lg || a.league || "", award: a.award });
+      });
+    }
+    const curSeasonForAge = Number((STATE.index && STATE.index.current_season) || getLoadedSeasonsDesc()[0] || 68);
+    const getAgeForS = (yr) => (hasVal(bio.age) ? (num(bio.age) - (curSeasonForAge - Number(yr))) : null);
+    const pMode = STATE.playerMode || "reg";
+
     // Batting Career
     if (p.bat.length) {
-      const batRows = p.bat.slice().sort((a, b) => a.season - b.season);
-      const sum = k => batRows.some(r => hasVal(r[k])) ? batRows.reduce((s, r) => s + num(r[k]), 0) : null;
-      const g = sum("G") || 0, pa = sum("PA"), ab = sum("AB") || 0, r = sum("R"), h = sum("H") || 0;
-      const b2 = sum("2B") || 0, b3 = sum("3B") || 0, hr = sum("HR") || 0, rbi = sum("RBI");
-      const sb = sum("SB") || 0, cs = sum("CS"), bb = sum("BB") || 0, so = sum("SO") || 0, hbp = sum("HBP");
-      const sf = sum("SF"), sh = sum("SH"), ibb = sum("IBB"), gidp = sum("GIDP");
+      const batRows = p.bat.slice().sort((a, b) => a.season - b.season).map(r => {
+        const ctx = computeSeasonLeagueContext(r.season);
+        const lgB = (ctx.byLg[r.lg] && ctx.byLg[r.lg].bat && ctx.byLg[r.lg].bat.obp > 0) ? ctx.byLg[r.lg].bat : { obp: ctx.lgOBP, slg: ctx.lgSLG, ops: ctx.lgOPS };
+        const ab = num(r.AB), h = num(r.H), b2 = num(r["2B"]), b3 = num(r["3B"]), hr = num(r.HR);
+        const bb = num(r.BB), hbp = num(r.HBP), sf = num(r.SF), sh = num(r.SH);
+        const pa = hasVal(r.PA) ? num(r.PA) : (ab + bb + hbp + sf + sh);
+        const tb = h + b2 + 2 * b3 + 3 * hr;
+        const avg = ab > 0 ? h / ab : null;
+        const obpDen = ab + bb + hbp + sf;
+        const obp = obpDen > 0 ? (h + bb + hbp) / obpDen : null;
+        const slg = ab > 0 ? tb / ab : null;
+        const ops = (obp !== null && slg !== null) ? (obp + slg) : null;
+        const opsPlus = (obp !== null && slg !== null && lgB.obp > 0 && lgB.slg > 0) ? Math.round(100 * ((obp / lgB.obp) + (slg / lgB.slg) - 1)) : null;
+        const war = (obp !== null && slg !== null && pa > 0) ? ((((obp - lgB.obp) * 1.15 + (slg - lgB.slg) * 0.65) * pa) + (pa / 600) * 20) / 10 : null;
+        const aw = getSeasonAwardCodes(earlyAwards, r.season);
+        return { ...r, _age: getAgeForS(r.season), _pa: pa, _tb: tb, _avg: avg, _obp: obp, _slg: slg, _ops: ops, _opsPlus: opsPlus, _war: war, _qual: pa >= ctx.minPA, _aw: aw.codes, _isAS: aw.isAS };
+      });
+
+      const sumB = k => batRows.some(r => hasVal(r[k])) ? batRows.reduce((s, r) => s + num(r[k]), 0) : null;
+      const g = sumB("G") || 0, pa = batRows.reduce((s, r) => s + r._pa, 0), ab = sumB("AB") || 0, r = sumB("R"), h = sumB("H") || 0;
+      const b2 = sumB("2B") || 0, b3 = sumB("3B") || 0, hr = sumB("HR") || 0, rbi = sumB("RBI");
+      const sb = sumB("SB") || 0, cs = sumB("CS"), bb = sumB("BB") || 0, so = sumB("SO") || 0, hbp = sumB("HBP");
+      const sf = sumB("SF"), sh = sumB("SH"), ibb = sumB("IBB");
       const tb = h + b2 + 2 * b3 + 3 * hr;
       const avg = ab > 0 ? h / ab : null;
       const obpDen = ab + bb + (hbp || 0) + (sf || 0);
       const obp = obpDen > 0 ? (h + bb + (hbp || 0)) / obpDen : null;
       const slg = ab > 0 ? tb / ab : null;
       const ops = (obp !== null && slg !== null) ? obp + slg : null;
+      const totWar = batRows.reduce((s, x) => s + (x._war !== null ? x._war : 0), 0);
+      const wOpsPlus = pa > 0 ? Math.round(batRows.reduce((s, x) => s + ((x._opsPlus || 100) * x._pa), 0) / pa) : null;
       const scale = g > 0 ? 162 / g : 0;
-      const s162 = v => (v !== null && g > 0) ? Math.round(v * scale) : "—";
+      const s162 = v => (v !== null && g > 0) ? Math.round(v * scale) : "";
 
       pullout += `
         <div class="stats-pullout">
           <div class="sp-label">Career<br>Batting</div>
           <div class="sp-items">
+            <div class="sp-cell"><div class="sp-k">WAR</div><div class="sp-v">${totWar.toFixed(1)}</div></div>
             <div class="sp-cell"><div class="sp-k">G</div><div class="sp-v">${fmtInt(g)}</div></div>
             <div class="sp-cell"><div class="sp-k">AB</div><div class="sp-v">${fmtInt(ab)}</div></div>
             <div class="sp-cell"><div class="sp-k">H</div><div class="sp-v">${fmtInt(h)}</div></div>
@@ -2250,94 +2502,157 @@
             <div class="sp-cell"><div class="sp-k">R</div><div class="sp-v">${fmtInt(r)}</div></div>
             <div class="sp-cell"><div class="sp-k">RBI</div><div class="sp-v">${fmtInt(rbi)}</div></div>
             <div class="sp-cell"><div class="sp-k">SB</div><div class="sp-v">${fmtInt(sb)}</div></div>
-            <div class="sp-cell"><div class="sp-k">OBP</div><div class="sp-v">${fmtRate(obp, 3)}</div></div>
-            <div class="sp-cell"><div class="sp-k">SLG</div><div class="sp-v">${fmtRate(slg, 3)}</div></div>
             <div class="sp-cell"><div class="sp-k">OPS</div><div class="sp-v">${fmtRate(ops, 3)}</div></div>
           </div>
         </div>`;
 
-      const cols = [
-        { key: "season", label: "Year", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${x.season}</a>` },
-        { key: "team", label: "Tm", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
+      const bCols = [
+        { key: "season", label: "Season", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">S${x.season}</a>${x._isAS ? '<span class="bref-as-star" title="All-Star">&#9733;</span>' : ""}` },
+        { key: "_age", label: "Age", align: "center", render: x => hasVal(x._age) ? esc(x._age) : "" },
+        { key: "team", label: "Team", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
         { key: "lg", label: "Lg", align: "center" },
-        { key: "Pos", label: "Pos", align: "center" },
-        { key: "G", label: "G", render: x => fmtInt(x.G) },
-        { key: "PA", label: "PA", render: x => fmtInt(x.PA) },
-        { key: "AB", label: "AB", render: x => fmtInt(x.AB) },
-        { key: "R", label: "R", render: x => fmtInt(x.R) },
-        { key: "H", label: "H", render: x => fmtInt(x.H) },
-        { key: "2B", label: "2B", render: x => fmtInt(x["2B"]) },
-        { key: "3B", label: "3B", render: x => fmtInt(x["3B"]) },
-        { key: "HR", label: "HR", render: x => fmtInt(x.HR) },
-        { key: "RBI", label: "RBI", render: x => fmtInt(x.RBI) },
-        { key: "SB", label: "SB", render: x => fmtInt(x.SB) },
-        { key: "CS", label: "CS", render: x => fmtInt(x.CS) },
-        { key: "BB", label: "BB", render: x => fmtInt(x.BB) },
-        { key: "SO", label: "SO", render: x => fmtInt(x.SO) },
-        { key: "AVG", label: "BA", render: x => fmtRate(x.AVG, 3) },
-        { key: "OBP", label: "OBP", render: x => fmtRate(x.OBP, 3) },
-        { key: "SLG", label: "SLG", render: x => fmtRate(x.SLG, 3) },
-        { key: "OPS", label: "OPS", render: x => fmtRate(x.OPS, 3), bold: true },
-        { key: "GIDP", label: "GIDP", render: x => fmtInt(x.GIDP) },
-        { key: "HBP", label: "HBP", render: x => fmtInt(x.HBP) },
-        { key: "SH", label: "SH", render: x => fmtInt(x.SH) },
-        { key: "SF", label: "SF", render: x => fmtInt(x.SF) },
-        { key: "IBB", label: "IBB", render: x => fmtInt(x.IBB) },
+        { key: "_war", label: "WAR", render: x => x._war !== null ? applyBlackInk(x._war.toFixed(1), "bat", "WAR", x._war, x.lg, x.season, x._qual) : "—" },
+        { key: "G", label: "G", render: x => applyBlackInk(fmtInt(x.G), "bat", "G", num(x.G), x.lg, x.season, x._qual) },
+        { key: "_pa", label: "PA", render: x => applyBlackInk(fmtInt(x._pa), "bat", "PA", x._pa, x.lg, x.season, x._qual) },
+        { key: "AB", label: "AB", render: x => applyBlackInk(fmtInt(x.AB), "bat", "AB", num(x.AB), x.lg, x.season, x._qual) },
+        { key: "R", label: "R", render: x => hasVal(x.R) ? applyBlackInk(fmtInt(x.R), "bat", "R", num(x.R), x.lg, x.season, x._qual) : "—" },
+        { key: "H", label: "H", render: x => applyBlackInk(fmtInt(x.H), "bat", "H", num(x.H), x.lg, x.season, x._qual) },
+        { key: "2B", label: "2B", render: x => applyBlackInk(fmtInt(x["2B"]), "bat", "2B", num(x["2B"]), x.lg, x.season, x._qual) },
+        { key: "3B", label: "3B", render: x => applyBlackInk(fmtInt(x["3B"]), "bat", "3B", num(x["3B"]), x.lg, x.season, x._qual) },
+        { key: "HR", label: "HR", render: x => applyBlackInk(fmtInt(x.HR), "bat", "HR", num(x.HR), x.lg, x.season, x._qual) },
+        { key: "RBI", label: "RBI", render: x => hasVal(x.RBI) ? applyBlackInk(fmtInt(x.RBI), "bat", "RBI", num(x.RBI), x.lg, x.season, x._qual) : "—" },
+        { key: "SB", label: "SB", render: x => applyBlackInk(fmtInt(x.SB), "bat", "SB", num(x.SB), x.lg, x.season, x._qual) },
+        { key: "CS", label: "CS", render: x => hasVal(x.CS) ? fmtInt(x.CS) : "—" },
+        { key: "BB", label: "BB", render: x => applyBlackInk(fmtInt(x.BB), "bat", "BB", num(x.BB), x.lg, x.season, x._qual) },
+        { key: "SO", label: "SO", render: x => applyBlackInk(fmtInt(x.SO), "bat", "SO", num(x.SO), x.lg, x.season, x._qual) },
+        { key: "_avg", label: "BA", render: x => applyBlackInk(fmtRate(x._avg, 3), "bat", "AVG", x._avg, x.lg, x.season, x._qual) },
+        { key: "_obp", label: "OBP", render: x => applyBlackInk(fmtRate(x._obp, 3), "bat", "OBP", x._obp, x.lg, x.season, x._qual) },
+        { key: "_slg", label: "SLG", render: x => applyBlackInk(fmtRate(x._slg, 3), "bat", "SLG", x._slg, x.lg, x.season, x._qual) },
+        { key: "_ops", label: "OPS", render: x => applyBlackInk(fmtRate(x._ops, 3), "bat", "OPS", x._ops, x.lg, x.season, x._qual) },
+        { key: "_opsPlus", label: "OPS+", render: x => x._opsPlus !== null ? applyBlackInk(String(x._opsPlus), "bat", "OPS+", x._opsPlus, x.lg, x.season, x._qual) : "—" },
+        { key: "_tb", label: "TB", render: x => applyBlackInk(fmtInt(x._tb), "bat", "TB", x._tb, x.lg, x.season, x._qual) },
       ];
+      if (batRows.some(x => hasVal(x.HBP))) bCols.push({ key: "HBP", label: "HBP", render: x => hasVal(x.HBP) ? fmtInt(x.HBP) : "—" });
+      if (batRows.some(x => hasVal(x.SH))) bCols.push({ key: "SH", label: "SH", render: x => hasVal(x.SH) ? fmtInt(x.SH) : "—" });
+      if (batRows.some(x => hasVal(x.SF))) bCols.push({ key: "SF", label: "SF", render: x => hasVal(x.SF) ? fmtInt(x.SF) : "—" });
+      if (batRows.some(x => hasVal(x.IBB))) bCols.push({ key: "IBB", label: "IBB", render: x => hasVal(x.IBB) ? fmtInt(x.IBB) : "—" });
+      bCols.push({ key: "_aw", label: "Awards", align: "left", render: x => x._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(x._aw)}</span>` : "" });
 
+      const uniqBatYrs = new Set(batRows.map(x => x.season)).size;
       const footRows = [
         {
           _rowClass: "career-row",
-          season: `${batRows.length} Yr${batRows.length === 1 ? "" : "s"}`, team: "", lg: "", Pos: "",
-          G: fmtInt(g), PA: fmtInt(pa), AB: fmtInt(ab), R: fmtInt(r), H: fmtInt(h),
+          season: `${uniqBatYrs} Yr${uniqBatYrs === 1 ? "" : "s"}`, _age: "", team: "", lg: "",
+          _war: totWar.toFixed(1), G: fmtInt(g), _pa: fmtInt(pa), AB: fmtInt(ab), R: fmtInt(r), H: fmtInt(h),
           "2B": fmtInt(b2), "3B": fmtInt(b3), HR: fmtInt(hr), RBI: fmtInt(rbi),
           SB: fmtInt(sb), CS: fmtInt(cs), BB: fmtInt(bb), SO: fmtInt(so),
-          AVG: fmtRate(avg, 3), OBP: fmtRate(obp, 3), SLG: fmtRate(slg, 3), OPS: fmtRate(ops, 3),
-          GIDP: fmtInt(gidp), HBP: fmtInt(hbp), SH: fmtInt(sh), SF: fmtInt(sf), IBB: fmtInt(ibb),
+          _avg: fmtRate(avg, 3), _obp: fmtRate(obp, 3), _slg: fmtRate(slg, 3), _ops: fmtRate(ops, 3),
+          _opsPlus: wOpsPlus !== null ? String(wOpsPlus) : "", _tb: fmtInt(tb),
+          HBP: fmtInt(hbp), SH: fmtInt(sh), SF: fmtInt(sf), IBB: fmtInt(ibb), _aw: "",
         },
         {
           _rowClass: "avg162-row",
-          season: "162 G Avg", team: "", lg: "", Pos: "",
-          G: "162", PA: s162(pa), AB: s162(ab), R: s162(r), H: s162(h),
+          season: "162 Game Avg", _age: "", team: "", lg: "",
+          _war: g > 0 ? (totWar * scale).toFixed(1) : "", G: "162", _pa: s162(pa), AB: s162(ab), R: s162(r), H: s162(h),
           "2B": s162(b2), "3B": s162(b3), HR: s162(hr), RBI: s162(rbi),
           SB: s162(sb), CS: s162(cs), BB: s162(bb), SO: s162(so),
-          AVG: fmtRate(avg, 3), OBP: fmtRate(obp, 3), SLG: fmtRate(slg, 3), OPS: fmtRate(ops, 3),
-          GIDP: s162(gidp), HBP: s162(hbp), SH: s162(sh), SF: s162(sf), IBB: s162(ibb),
+          _avg: fmtRate(avg, 3), _obp: fmtRate(obp, 3), _slg: fmtRate(slg, 3), _ops: fmtRate(ops, 3),
+          _opsPlus: wOpsPlus !== null ? String(wOpsPlus) : "", _tb: s162(tb),
+          HBP: s162(hbp), SH: s162(sh), SF: s162(sf), IBB: s162(ibb), _aw: "",
         },
       ];
-      sections += `<h2 class="section-title">Standard Batting</h2>${buildSortableTable("pb-" + slug, cols, batRows, { footerRows: footRows })}`;
+      // Per-team split rows
+      const bTeams = {};
+      batRows.forEach(x => { const k = String(x.team || x.fid); if (!bTeams[k]) bTeams[k] = []; bTeams[k].push(x); });
+      Object.entries(bTeams).forEach(([tmLbl, tRows]) => {
+        const ts = k => tRows.some(z => hasVal(z[k])) ? tRows.reduce((a, z) => a + num(z[k]), 0) : null;
+        const tg = ts("G") || 0, tpa = tRows.reduce((a, z) => a + z._pa, 0), tab = ts("AB") || 0, th = ts("H") || 0;
+        const t2 = ts("2B") || 0, t3 = ts("3B") || 0, thr = ts("HR") || 0, tbb = ts("BB") || 0, thbp = ts("HBP"), tsf = ts("SF");
+        const ttb = th + t2 + 2 * t3 + 3 * thr;
+        const tavg = tab > 0 ? th / tab : null;
+        const tobp = (tab + tbb + (thbp || 0) + (tsf || 0)) > 0 ? (th + tbb + (thbp || 0)) / (tab + tbb + (thbp || 0) + (tsf || 0)) : null;
+        const tslg = tab > 0 ? ttb / tab : null;
+        const tops = (tobp !== null && tslg !== null) ? tobp + tslg : null;
+        const twar = tRows.reduce((a, z) => a + (z._war !== null ? z._war : 0), 0);
+        const topsP = tpa > 0 ? Math.round(tRows.reduce((a, z) => a + ((z._opsPlus || 100) * z._pa), 0) / tpa) : null;
+        footRows.push({
+          _rowClass: "tm-split-row",
+          season: `${tmLbl} (${tRows.length} Yr${tRows.length === 1 ? "" : "s"})`, _age: "", team: "", lg: "",
+          _war: twar.toFixed(1), G: fmtInt(tg), _pa: fmtInt(tpa), AB: fmtInt(tab), R: fmtInt(ts("R")), H: fmtInt(th),
+          "2B": fmtInt(t2), "3B": fmtInt(t3), HR: fmtInt(thr), RBI: fmtInt(ts("RBI")),
+          SB: fmtInt(ts("SB")), CS: fmtInt(ts("CS")), BB: fmtInt(tbb), SO: fmtInt(ts("SO")),
+          _avg: fmtRate(tavg, 3), _obp: fmtRate(tobp, 3), _slg: fmtRate(tslg, 3), _ops: fmtRate(tops, 3),
+          _opsPlus: topsP !== null ? String(topsP) : "", _tb: fmtInt(ttb),
+          HBP: fmtInt(thbp), SH: fmtInt(ts("SH")), SF: fmtInt(tsf), IBB: fmtInt(ts("IBB")), _aw: "",
+        });
+      });
 
-      if (batRows.some(x => hasVal(x.ISO) || hasVal(x.RC))) {
-        const aCols = [
-          { key: "season", label: "Year", align: "center" },
-          { key: "team", label: "Tm", align: "center" },
-          { key: "PA", label: "PA", render: x => fmtInt(x.PA) },
-          { key: "ISO", label: "ISO", render: x => fmtRate(x.ISO, 3) },
-          { key: "SecA", label: "SecA", render: x => fmtRate(x.SecA, 3) },
-          { key: "RC", label: "RC", render: x => fmtDec(x.RC, 2) },
-        ];
-        sections += `<h2 class="section-title">Advanced Batting</h2>${buildSortableTable("pba-" + slug, aCols, batRows)}`;
+      sections += `<h2 class="section-title">Standard Batting</h2>${renderModeTabs(pMode)}`;
+      if (pMode === "po") {
+        sections += `<div class="empty-note" style="margin-bottom:12px;">Per-player postseason batting game logs are not exported yet. See <strong>Postseason / World Series</strong> below for series appearances.</div>`;
+      } else {
+        sections += buildSortableTable("pb-" + slug, bCols, batRows, { footerRows: footRows }) + BREF_INK_LEGEND;
       }
     }
 
-    // Pitching Career
+    // Pitching Career (exact Baseball-Reference Standard Pitching layout)
     if (p.pit.length) {
-      const pitRows = p.pit.slice().sort((a, b) => a.season - b.season);
-      const sum = k => pitRows.some(r => hasVal(r[k])) ? pitRows.reduce((s, r) => s + num(r[k]), 0) : null;
-      const w = sum("W") || 0, l = sum("L") || 0, g = sum("G") || 0, gs = sum("GS") || 0;
-      const cg = sum("CG"), sho = sum("SHO"), sv = sum("SV") || 0, svo = sum("SVO");
-      const thirds = pitRows.reduce((s, r) => s + ipToThirds(r.IP, r.IP_str), 0);
+      const pitRows = p.pit.slice().sort((a, b) => a.season - b.season).map(r => {
+        const ctx = computeSeasonLeagueContext(r.season);
+        const lgP = (ctx.byLg[r.lg] && ctx.byLg[r.lg].pit && ctx.byLg[r.lg].pit.ip > 0) ? ctx.byLg[r.lg].pit : { lgERA: ctx.lgERA, cFIP: ctx.cFIP, lgFIP: ctx.lgFIP };
+        const thirds = ipToThirds(r.IP, r.IP_str);
+        const ip = thirds / 3;
+        const w = num(r.W), l = num(r.L);
+        const wlPct = (w + l) > 0 ? w / (w + l) : null;
+        const era = ip > 0 ? (num(r.ER) * 9) / ip : (hasVal(r.ERA) ? num(r.ERA) : null);
+        const whip = ip > 0 ? (num(r.BB) + num(r.H)) / ip : (hasVal(r.WHIP) ? num(r.WHIP) : null);
+        const h9 = ip > 0 ? (num(r.H) * 9) / ip : null;
+        const hr9 = ip > 0 ? (num(r.HR) * 9) / ip : null;
+        const bb9 = ip > 0 ? (num(r.BB) * 9) / ip : null;
+        const so9 = ip > 0 ? (num(r.SO) * 9) / ip : null;
+        const sobb = num(r.BB) > 0 ? (num(r.SO) / num(r.BB)) : null;
+        const fip = ip > 0 ? (((13 * num(r.HR)) + (3 * (num(r.BB) + num(r.HBP))) - (2 * num(r.SO))) / ip) + lgP.cFIP : null;
+        const eraPlus = (era !== null && era > 0 && lgP.lgERA > 0) ? Math.round(100 * (lgP.lgERA / era)) : null;
+        const war = (fip !== null && ip > 0) ? (((lgP.lgFIP + 1.0 - fip) / 10.0) * (ip / 9.0)) : null;
+        const aw = getSeasonAwardCodes(earlyAwards, r.season);
+        return {
+          ...r,
+          _age: getAgeForS(r.season),
+          _thirds: thirds, _ip: ip, _wlpct: wlPct, _era: era, _whip: whip,
+          _h9: h9, _hr9: hr9, _bb9: bb9, _so9: so9, _sobb: sobb,
+          _fip: fip, _eraPlus: eraPlus, _war: war,
+          _qual: ip >= ctx.minIP, _aw: aw.codes, _isAS: aw.isAS,
+        };
+      });
+
+      const sumP = k => pitRows.some(r => hasVal(r[k])) ? pitRows.reduce((s, r) => s + num(r[k]), 0) : null;
+      const w = sumP("W") || 0, l = sumP("L") || 0, g = sumP("G") || 0, gs = sumP("GS") || 0, gf = sumP("GF");
+      const cg = sumP("CG"), sho = sumP("SHO"), sv = sumP("SV") || 0;
+      const thirds = pitRows.reduce((s, r) => s + r._thirds, 0);
       const ip = thirds / 3;
-      const h = sum("H") || 0, r = sum("R"), er = sum("ER") || 0, hr = sum("HR") || 0;
-      const bb = sum("BB") || 0, so = sum("SO") || 0;
+      const h = sumP("H") || 0, r = sumP("R"), er = sumP("ER") || 0, hr = sumP("HR") || 0;
+      const bb = sumP("BB") || 0, ibb = sumP("IBB"), so = sumP("SO") || 0, hbp = sumP("HBP"), bk = sumP("BK"), wp = sumP("WP"), bf = sumP("BFP");
       const era = ip > 0 ? (er * 9) / ip : null;
       const whip = ip > 0 ? (bb + h) / ip : null;
       const wlPct = (w + l) > 0 ? w / (w + l) : null;
+      const h9 = ip > 0 ? (h * 9) / ip : null;
+      const hr9 = ip > 0 ? (hr * 9) / ip : null;
+      const bb9 = ip > 0 ? (bb * 9) / ip : null;
+      const so9 = ip > 0 ? (so * 9) / ip : null;
+      const sobb = bb > 0 ? so / bb : null;
+      const totWar = pitRows.reduce((s, x) => s + (x._war !== null ? x._war : 0), 0);
+      const avgCFIP = pitRows.length ? pitRows.reduce((s, x) => s + computeSeasonLeagueContext(x.season).cFIP, 0) / pitRows.length : 3.10;
+      const cFipVal = ip > 0 ? (((13 * hr) + (3 * (bb + (hbp || 0))) - (2 * so)) / ip) + avgCFIP : null;
+      const wEraPlus = ip > 0 ? Math.round(pitRows.reduce((s, x) => s + ((x._eraPlus || 100) * x._ip), 0) / ip) : null;
+      const uniqPitYrs = new Set(pitRows.map(x => x.season)).size;
+      const pAvgScale = uniqPitYrs > 0 ? 1 / uniqPitYrs : 0;
+      const pAvg = v => (v !== null && uniqPitYrs > 0) ? Math.round(v * pAvgScale) : "";
 
       pullout += `
         <div class="stats-pullout">
           <div class="sp-label">Career<br>Pitching</div>
           <div class="sp-items">
+            <div class="sp-cell"><div class="sp-k">WAR</div><div class="sp-v">${totWar.toFixed(1)}</div></div>
             <div class="sp-cell"><div class="sp-k">W</div><div class="sp-v">${fmtInt(w)}</div></div>
             <div class="sp-cell"><div class="sp-k">L</div><div class="sp-v">${fmtInt(l)}</div></div>
             <div class="sp-cell"><div class="sp-k">ERA</div><div class="sp-v">${fmtDec(era, 2)}</div></div>
@@ -2346,70 +2661,316 @@
             <div class="sp-cell"><div class="sp-k">SV</div><div class="sp-v">${fmtInt(sv)}</div></div>
             <div class="sp-cell"><div class="sp-k">IP</div><div class="sp-v">${thirdsToIpStr(thirds)}</div></div>
             <div class="sp-cell"><div class="sp-k">SO</div><div class="sp-v">${fmtInt(so)}</div></div>
-            <div class="sp-cell"><div class="sp-k">WHIP</div><div class="sp-v">${fmtDec(whip, 2)}</div></div>
+            <div class="sp-cell"><div class="sp-k">WHIP</div><div class="sp-v">${fmtDec(whip, 3)}</div></div>
           </div>
         </div>`;
 
       const pCols = [
-        { key: "season", label: "Year", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${x.season}</a>` },
-        { key: "team", label: "Tm", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
+        { key: "season", label: "Season", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">S${x.season}</a>${x._isAS ? '<span class="bref-as-star" title="All-Star">&#9733;</span>' : ""}` },
+        { key: "_age", label: "Age", align: "center", render: x => hasVal(x._age) ? esc(x._age) : "" },
+        { key: "team", label: "Team", align: "center", render: x => `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team)}</a>` },
         { key: "lg", label: "Lg", align: "center" },
-        { key: "W", label: "W", render: x => fmtInt(x.W) },
-        { key: "L", label: "L", render: x => fmtInt(x.L) },
-        { key: "wlpct", label: "W-L%", sortVal: x => (num(x.W) + num(x.L)) > 0 ? num(x.W) / (num(x.W) + num(x.L)) : null, render: x => (num(x.W) + num(x.L)) > 0 ? fmtRate(num(x.W) / (num(x.W) + num(x.L)), 3) : "—" },
-        { key: "ERA", label: "ERA", render: x => fmtDec(x.ERA, 2), bold: true },
-        { key: "G", label: "G", render: x => fmtInt(x.G) },
-        { key: "GS", label: "GS", render: x => fmtInt(x.GS) },
-        { key: "CG", label: "CG", render: x => fmtInt(x.CG) },
-        { key: "SHO", label: "SHO", render: x => fmtInt(x.SHO) },
-        { key: "SV", label: "SV", render: x => fmtInt(x.SV) },
-        { key: "SVO", label: "SVO", render: x => fmtInt(x.SVO) },
-        { key: "IP", label: "IP", sortVal: x => ipToThirds(x.IP, x.IP_str), render: x => esc(x.IP_str || thirdsToIpStr(ipToThirds(x.IP, x.IP_str))) },
-        { key: "H", label: "H", render: x => fmtInt(x.H) },
-        { key: "R", label: "R", render: x => fmtInt(x.R) },
-        { key: "ER", label: "ER", render: x => fmtInt(x.ER) },
-        { key: "HR", label: "HR", render: x => fmtInt(x.HR) },
-        { key: "BB", label: "BB", render: x => fmtInt(x.BB) },
-        { key: "SO", label: "SO", render: x => fmtInt(x.SO) },
-        { key: "WHIP", label: "WHIP", render: x => fmtDec(x.WHIP, 2) },
+        { key: "_war", label: "WAR", render: x => x._war !== null ? applyBlackInk(x._war.toFixed(1), "pit", "WAR", x._war, x.lg, x.season, x._qual) : "—" },
+        { key: "W", label: "W", render: x => applyBlackInk(fmtInt(x.W), "pit", "W", num(x.W), x.lg, x.season, x._qual) },
+        { key: "L", label: "L", render: x => applyBlackInk(fmtInt(x.L), "pit", "L", num(x.L), x.lg, x.season, x._qual) },
+        { key: "_wlpct", label: "W-L%", render: x => x._wlpct !== null ? fmtRate(x._wlpct, 3) : "—" },
+        { key: "_era", label: "ERA", render: x => x._era !== null ? applyBlackInk(fmtDec(x._era, 2), "pit", "ERA", x._era, x.lg, x.season, x._qual) : "—" },
+        { key: "G", label: "G", render: x => applyBlackInk(fmtInt(x.G), "pit", "G", num(x.G), x.lg, x.season, x._qual) },
+        { key: "GS", label: "GS", render: x => applyBlackInk(fmtInt(x.GS), "pit", "GS", num(x.GS), x.lg, x.season, x._qual) },
       ];
+      if (pitRows.some(x => hasVal(x.GF))) pCols.push({ key: "GF", label: "GF", render: x => hasVal(x.GF) ? fmtInt(x.GF) : "—" });
+      pCols.push(
+        { key: "CG", label: "CG", render: x => hasVal(x.CG) ? applyBlackInk(fmtInt(x.CG), "pit", "CG", num(x.CG), x.lg, x.season, x._qual) : "—" },
+        { key: "SHO", label: "SHO", render: x => hasVal(x.SHO) ? applyBlackInk(fmtInt(x.SHO), "pit", "SHO", num(x.SHO), x.lg, x.season, x._qual) : "—" },
+        { key: "SV", label: "SV", render: x => applyBlackInk(fmtInt(x.SV), "pit", "SV", num(x.SV), x.lg, x.season, x._qual) },
+        { key: "_thirds", label: "IP", render: x => applyBlackInk(x.IP_str || thirdsToIpStr(x._thirds), "pit", "IP3", x._thirds, x.lg, x.season, x._qual) },
+        { key: "H", label: "H", render: x => applyBlackInk(fmtInt(x.H), "pit", "H", num(x.H), x.lg, x.season, x._qual) },
+        { key: "R", label: "R", render: x => hasVal(x.R) ? fmtInt(x.R) : "—" },
+        { key: "ER", label: "ER", render: x => applyBlackInk(fmtInt(x.ER), "pit", "ER", num(x.ER), x.lg, x.season, x._qual) },
+        { key: "HR", label: "HR", render: x => applyBlackInk(fmtInt(x.HR), "pit", "HR", num(x.HR), x.lg, x.season, x._qual) },
+        { key: "BB", label: "BB", render: x => applyBlackInk(fmtInt(x.BB), "pit", "BB", num(x.BB), x.lg, x.season, x._qual) }
+      );
+      if (pitRows.some(x => hasVal(x.IBB))) pCols.push({ key: "IBB", label: "IBB", render: x => hasVal(x.IBB) ? fmtInt(x.IBB) : "—" });
+      pCols.push({ key: "SO", label: "SO", render: x => applyBlackInk(fmtInt(x.SO), "pit", "SO", num(x.SO), x.lg, x.season, x._qual) });
+      if (pitRows.some(x => hasVal(x.HBP))) pCols.push({ key: "HBP", label: "HBP", render: x => hasVal(x.HBP) ? fmtInt(x.HBP) : "—" });
+      if (pitRows.some(x => hasVal(x.BK))) pCols.push({ key: "BK", label: "BK", render: x => hasVal(x.BK) ? fmtInt(x.BK) : "—" });
+      if (pitRows.some(x => hasVal(x.WP))) pCols.push({ key: "WP", label: "WP", render: x => hasVal(x.WP) ? fmtInt(x.WP) : "—" });
+      if (pitRows.some(x => hasVal(x.BFP))) pCols.push({ key: "BFP", label: "BF", render: x => hasVal(x.BFP) ? applyBlackInk(fmtInt(x.BFP), "pit", "BFP", num(x.BFP), x.lg, x.season, x._qual) : "—" });
+      pCols.push(
+        { key: "_eraPlus", label: "ERA+", render: x => x._eraPlus !== null ? applyBlackInk(String(x._eraPlus), "pit", "ERA+", x._eraPlus, x.lg, x.season, x._qual) : "—" },
+        { key: "_fip", label: "FIP", render: x => x._fip !== null ? applyBlackInk(fmtDec(x._fip, 2), "pit", "FIP", x._fip, x.lg, x.season, x._qual) : "—" },
+        { key: "_whip", label: "WHIP", render: x => x._whip !== null ? applyBlackInk(fmtDec(x._whip, 3), "pit", "WHIP", x._whip, x.lg, x.season, x._qual) : "—" },
+        { key: "_h9", label: "H9", render: x => x._h9 !== null ? fmtDec(x._h9, 1) : "—" },
+        { key: "_hr9", label: "HR9", render: x => x._hr9 !== null ? fmtDec(x._hr9, 1) : "—" },
+        { key: "_bb9", label: "BB9", render: x => x._bb9 !== null ? fmtDec(x._bb9, 1) : "—" },
+        { key: "_so9", label: "SO9", render: x => x._so9 !== null ? fmtDec(x._so9, 1) : "—" },
+        { key: "_sobb", label: "SO/BB", render: x => x._sobb !== null ? fmtDec(x._sobb, 2) : "—" },
+        { key: "_aw", label: "Awards", align: "left", render: x => x._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(x._aw)}</span>` : "" }
+      );
 
-      const pFoot = [{
-        _rowClass: "career-row",
-        season: `${pitRows.length} Yr${pitRows.length === 1 ? "" : "s"}`, team: "", lg: "",
-        W: fmtInt(w), L: fmtInt(l), wlpct: fmtRate(wlPct, 3), ERA: fmtDec(era, 2),
-        G: fmtInt(g), GS: fmtInt(gs), CG: fmtInt(cg), SHO: fmtInt(sho),
-        SV: fmtInt(sv), SVO: fmtInt(svo), IP: thirdsToIpStr(thirds),
-        H: fmtInt(h), R: fmtInt(r), ER: fmtInt(er), HR: fmtInt(hr),
-        BB: fmtInt(bb), SO: fmtInt(so), WHIP: fmtDec(whip, 2),
-      }];
-      sections += `<h2 class="section-title">Standard Pitching</h2>${buildSortableTable("pp-" + slug, pCols, pitRows, { footerRows: pFoot })}`;
+      const pFoot = [
+        {
+          _rowClass: "career-row",
+          season: `${uniqPitYrs} Yr${uniqPitYrs === 1 ? "" : "s"}`, _age: "", team: "", lg: "",
+          _war: totWar.toFixed(1), W: fmtInt(w), L: fmtInt(l), _wlpct: fmtRate(wlPct, 3), _era: fmtDec(era, 2),
+          G: fmtInt(g), GS: fmtInt(gs), GF: fmtInt(gf), CG: fmtInt(cg), SHO: fmtInt(sho), SV: fmtInt(sv),
+          _thirds: thirdsToIpStr(thirds), H: fmtInt(h), R: fmtInt(r), ER: fmtInt(er), HR: fmtInt(hr),
+          BB: fmtInt(bb), IBB: fmtInt(ibb), SO: fmtInt(so), HBP: fmtInt(hbp), BK: fmtInt(bk), WP: fmtInt(wp), BFP: fmtInt(bf),
+          _eraPlus: wEraPlus !== null ? String(wEraPlus) : "", _fip: fmtDec(cFipVal, 2), _whip: fmtDec(whip, 3),
+          _h9: fmtDec(h9, 1), _hr9: fmtDec(hr9, 1), _bb9: fmtDec(bb9, 1), _so9: fmtDec(so9, 1), _sobb: fmtDec(sobb, 2), _aw: "",
+        },
+        {
+          _rowClass: "avg162-row",
+          season: "162 Game Avg", _age: "", team: "", lg: "",
+          _war: uniqPitYrs > 0 ? (totWar * pAvgScale).toFixed(1) : "", W: pAvg(w), L: pAvg(l), _wlpct: fmtRate(wlPct, 3), _era: fmtDec(era, 2),
+          G: pAvg(g), GS: pAvg(gs), GF: pAvg(gf), CG: pAvg(cg), SHO: pAvg(sho), SV: pAvg(sv),
+          _thirds: uniqPitYrs > 0 ? thirdsToIpStr(Math.round(thirds * pAvgScale)) : "", H: pAvg(h), R: pAvg(r), ER: pAvg(er), HR: pAvg(hr),
+          BB: pAvg(bb), IBB: pAvg(ibb), SO: pAvg(so), HBP: pAvg(hbp), BK: pAvg(bk), WP: pAvg(wp), BFP: pAvg(bf),
+          _eraPlus: wEraPlus !== null ? String(wEraPlus) : "", _fip: fmtDec(cFipVal, 2), _whip: fmtDec(whip, 3),
+          _h9: fmtDec(h9, 1), _hr9: fmtDec(hr9, 1), _bb9: fmtDec(bb9, 1), _so9: fmtDec(so9, 1), _sobb: fmtDec(sobb, 2), _aw: "",
+        },
+      ];
+      // Per-team split rows
+      const pTeams = {};
+      pitRows.forEach(x => { const k = String(x.team || x.fid); if (!pTeams[k]) pTeams[k] = []; pTeams[k].push(x); });
+      Object.entries(pTeams).forEach(([tmLbl, tRows]) => {
+        const ts = k => tRows.some(z => hasVal(z[k])) ? tRows.reduce((a, z) => a + num(z[k]), 0) : null;
+        const tw = ts("W") || 0, tl = ts("L") || 0, t3 = tRows.reduce((a, z) => a + z._thirds, 0), tip = t3 / 3;
+        const ter = ts("ER") || 0, th = ts("H") || 0, thr = ts("HR") || 0, tbb = ts("BB") || 0, tso = ts("SO") || 0, thbp = ts("HBP");
+        const tera = tip > 0 ? (ter * 9) / tip : null;
+        const twhip = tip > 0 ? (tbb + th) / tip : null;
+        const tcf = tRows.reduce((a, z) => a + computeSeasonLeagueContext(z.season).cFIP, 0) / tRows.length;
+        const tfip = tip > 0 ? (((13 * thr) + (3 * (tbb + (thbp || 0))) - (2 * tso)) / tip) + tcf : null;
+        const twar = tRows.reduce((a, z) => a + (z._war !== null ? z._war : 0), 0);
+        const tep = tip > 0 ? Math.round(tRows.reduce((a, z) => a + ((z._eraPlus || 100) * z._ip), 0) / tip) : null;
+        pFoot.push({
+          _rowClass: "tm-split-row",
+          season: `${tmLbl} (${tRows.length} Yr${tRows.length === 1 ? "" : "s"})`, _age: "", team: "", lg: "",
+          _war: twar.toFixed(1), W: fmtInt(tw), L: fmtInt(tl), _wlpct: (tw + tl) > 0 ? fmtRate(tw / (tw + tl), 3) : "", _era: fmtDec(tera, 2),
+          G: fmtInt(ts("G")), GS: fmtInt(ts("GS")), GF: fmtInt(ts("GF")), CG: fmtInt(ts("CG")), SHO: fmtInt(ts("SHO")), SV: fmtInt(ts("SV")),
+          _thirds: thirdsToIpStr(t3), H: fmtInt(th), R: fmtInt(ts("R")), ER: fmtInt(ter), HR: fmtInt(thr),
+          BB: fmtInt(tbb), IBB: fmtInt(ts("IBB")), SO: fmtInt(tso), HBP: fmtInt(thbp), BK: fmtInt(ts("BK")), WP: fmtInt(ts("WP")), BFP: fmtInt(ts("BFP")),
+          _eraPlus: tep !== null ? String(tep) : "", _fip: fmtDec(tfip, 2), _whip: fmtDec(twhip, 3),
+          _h9: tip > 0 ? fmtDec((th * 9) / tip, 1) : "", _hr9: tip > 0 ? fmtDec((thr * 9) / tip, 1) : "",
+          _bb9: tip > 0 ? fmtDec((tbb * 9) / tip, 1) : "", _so9: tip > 0 ? fmtDec((tso * 9) / tip, 1) : "",
+          _sobb: tbb > 0 ? fmtDec(tso / tbb, 2) : "", _aw: "",
+        });
+      });
 
-      if (pitRows.some(x => hasVal(x.BFP) || hasVal(x.QS))) {
-        const paCols = [
-          { key: "season", label: "Year", align: "center" },
-          { key: "team", label: "Tm", align: "center" },
-          { key: "BFP", label: "BF", render: x => fmtInt(x.BFP) },
-          { key: "QS", label: "QS", render: x => fmtInt(x.QS) },
-          { key: "IR", label: "IR", render: x => fmtInt(x.IR) },
-          { key: "IRS", label: "IRS", render: x => fmtInt(x.IRS) },
-          { key: "IBB", label: "IBB", render: x => fmtInt(x.IBB) },
-          { key: "HBP", label: "HBP", render: x => fmtInt(x.HBP) },
-          { key: "WP", label: "WP", render: x => fmtInt(x.WP) },
-          { key: "BK", label: "BK", render: x => fmtInt(x.BK) },
-          { key: "GIDP", label: "GIDP", render: x => fmtInt(x.GIDP) },
-        ];
-        sections += `<h2 class="section-title">Advanced Pitching</h2>${buildSortableTable("ppa-" + slug, paCols, pitRows)}`;
+      sections += `<h2 class="section-title">Standard Pitching</h2>${renderModeTabs(pMode)}`;
+      if (pMode === "po") {
+        sections += `<div class="empty-note" style="margin-bottom:12px;">Per-player postseason pitching game logs are not exported yet. See <strong>Postseason / World Series</strong> below for series appearances.</div>`;
+      } else {
+        sections += buildSortableTable("pp-" + slug, pCols, pitRows, { footerRows: pFoot }) + BREF_INK_LEGEND;
       }
     }
 
     if (p.fld.length) {
-      const fRows = p.fld.slice().sort((a, b) => a.season - b.season);
-      sections += `<h2 class="section-title">Standard Fielding</h2>${buildSortableTable("pf-" + slug, fldStdCols(true), fRows)}`;
+      const fRows = p.fld.slice().sort((a, b) => a.season - b.season).map(r => {
+        const posVal = String(r.pos || r.Pos || r.POS || r.position || r.Position || "").trim();
+        const gVal = hasVal(r.GP) ? num(r.GP) : num(r.G);
+        const gsVal = hasVal(r.GS) ? num(r.GS) : null;
+        const inn3 = ipToThirds(r.Inn !== undefined ? r.Inn : r.INN, String(r.Inn !== undefined ? r.Inn : (r.INN || '')));
+        const innF = inn3 / 3;
+        const poVal = num(r.PO);
+        const aVal = num(r.A);
+        const eVal = num(r.E);
+        const dpVal = num(r.DP);
+        const chVal = poVal + aVal + eVal;
+        const fldPct = chVal > 0 ? (poVal + aVal) / chVal : null;
+        const rf9 = innF > 0 ? (9 * (poVal + aVal)) / innF : null;
+        const rfg = gVal > 0 ? (poVal + aVal) / gVal : null;
+        const aw = getSeasonAwardCodes(earlyAwards, r.season);
+        return {
+          ...r,
+          _age: getAgeForS(r.season),
+          _pos: posVal,
+          _g: gVal,
+          _gs: gsVal,
+          _inn3: inn3,
+          _innStr: thirdsToIpStr(inn3),
+          _ch: chVal,
+          _po: poVal,
+          _a: aVal,
+          _e: eVal,
+          _dp: dpVal,
+          _fldPct: fldPct,
+          _rf9: rf9,
+          _rfg: rfg,
+          _aw: aw.codes,
+          _isAS: aw.isAS,
+        };
+      });
+
+      const uniqFldYrs = new Set(fRows.map(x => x.season)).size;
+      const totFG = fRows.reduce((s, x) => s + x._g, 0);
+      const totFGS = fRows.some(x => x._gs !== null) ? fRows.reduce((s, x) => s + (x._gs || 0), 0) : null;
+      const totFInn3 = fRows.reduce((s, x) => s + x._inn3, 0);
+      const totFInn = totFInn3 / 3;
+      const totPO = fRows.reduce((s, x) => s + x._po, 0);
+      const totA = fRows.reduce((s, x) => s + x._a, 0);
+      const totE = fRows.reduce((s, x) => s + x._e, 0);
+      const totDP = fRows.reduce((s, x) => s + x._dp, 0);
+      const totCh = totPO + totA + totE;
+      const totFldPct = totCh > 0 ? (totPO + totA) / totCh : null;
+      const totRF9 = totFInn > 0 ? (9 * (totPO + totA)) / totFInn : null;
+      const totRFG = totFG > 0 ? (totPO + totA) / totFG : null;
+
+      const fStdCols = [
+        { key: "season", label: "Season", align: "left", render: x => x._rowClass ? esc(x.season) : `<a href="#/teams/${x.fid}/${x.season}">S${x.season}</a>${x._isAS ? '<span class="bref-as-star" title="All-Star">★</span>' : ''}` },
+        { key: "_age", label: "Age", render: x => x._rowClass ? "" : (x._age !== null ? String(x._age) : "") },
+        { key: "team", label: "Team", align: "left", render: x => x._rowClass ? "" : `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team || getFranchise(x.fid).abbr)}</a>` },
+        { key: "lg", label: "Lg", align: "center", render: x => x._rowClass ? "" : esc(x.lg || getFranchise(x.fid).lg || "") },
+        { key: "_pos", label: "Pos", align: "center", render: x => x._rowClass ? "" : esc(x._pos || "—") },
+        { key: "_g", label: "G", render: x => x._rowClass ? x._g : fmtInt(x._g) },
+        { key: "_gs", label: "GS", render: x => x._rowClass ? x._gs : (x._gs !== null ? fmtInt(x._gs) : "") },
+        { key: "_inn3", label: "Inn", render: x => x._rowClass ? x._innStr : x._innStr },
+        { key: "_ch", label: "Ch", render: x => x._rowClass ? x._ch : fmtInt(x._ch) },
+        { key: "_po", label: "PO", render: x => x._rowClass ? x._po : fmtInt(x._po) },
+        { key: "_a", label: "A", render: x => x._rowClass ? x._a : fmtInt(x._a) },
+        { key: "_e", label: "E", render: x => x._rowClass ? x._e : fmtInt(x._e) },
+        { key: "_dp", label: "DP", render: x => x._rowClass ? x._dp : fmtInt(x._dp) },
+        { key: "_fldPct", label: "Fld%", render: x => x._rowClass ? x._fldPct : (x._fldPct !== null ? fmtRate(x._fldPct, 3) : "") },
+        { key: "_rf9", label: "RF/9", render: x => x._rowClass ? x._rf9 : (x._rf9 !== null ? fmtDec(x._rf9, 2) : "") },
+        { key: "_rfg", label: "RF/G", render: x => x._rowClass ? x._rfg : (x._rfg !== null ? fmtDec(x._rfg, 2) : "") },
+        { key: "_aw", label: "Awards", align: "left", render: x => x._aw ? `<span style="font-size:10.5px;color:#0000cc;">${esc(x._aw)}</span>` : "" },
+      ];
+
+      const makeFldFootRow = (cls, label, subset) => {
+        const sg = subset.reduce((s, x) => s + x._g, 0);
+        const sgs = subset.some(x => x._gs !== null) ? subset.reduce((s, x) => s + (x._gs || 0), 0) : null;
+        const sinn3 = subset.reduce((s, x) => s + x._inn3, 0);
+        const sinn = sinn3 / 3;
+        const spo = subset.reduce((s, x) => s + x._po, 0);
+        const sa = subset.reduce((s, x) => s + x._a, 0);
+        const se = subset.reduce((s, x) => s + x._e, 0);
+        const sdp = subset.reduce((s, x) => s + x._dp, 0);
+        const sch = spo + sa + se;
+        return {
+          _rowClass: cls,
+          season: label, _age: "", team: "", lg: "", _pos: "",
+          _g: fmtInt(sg), _gs: sgs !== null ? fmtInt(sgs) : "", _inn3: thirdsToIpStr(sinn3), _innStr: thirdsToIpStr(sinn3),
+          _ch: fmtInt(sch), _po: fmtInt(spo), _a: fmtInt(sa), _e: fmtInt(se), _dp: fmtInt(sdp),
+          _fldPct: sch > 0 ? fmtRate((spo + sa) / sch, 3) : "",
+          _rf9: sinn > 0 ? fmtDec((9 * (spo + sa)) / sinn, 2) : "",
+          _rfg: sg > 0 ? fmtDec((spo + sa) / sg, 2) : "",
+          _aw: "",
+        };
+      };
+
+      const fFoot = [makeFldFootRow("career-row", `${uniqFldYrs} Yr${uniqFldYrs === 1 ? "" : "s"}`, fRows)];
+
+      // Per-position summary rows (only if multiple verified positions exist)
+      const fByPos = {};
+      fRows.forEach(x => { const pk = x._pos || ""; if (!pk) return; if (!fByPos[pk]) fByPos[pk] = []; fByPos[pk].push(x); });
+      const posKeys = Object.keys(fByPos);
+      if (posKeys.length > 1) {
+        posKeys.sort((a, b) => fByPos[b].reduce((s, x) => s + x._inn3, 0) - fByPos[a].reduce((s, x) => s + x._inn3, 0));
+        posKeys.forEach(pk => {
+          const pSub = fByPos[pk];
+          const pYrs = new Set(pSub.map(x => x.season)).size;
+          fFoot.push(makeFldFootRow("tm-split-row", `${pk} (${pYrs} Yr${pYrs === 1 ? "" : "s"})`, pSub));
+        });
+      }
+      // Per-team summary rows (only if multiple teams exist)
+      const fByTm = {};
+      fRows.forEach(x => { const tk = String(x.team || getFranchise(x.fid).abbr || x.fid); if (!fByTm[tk]) fByTm[tk] = []; fByTm[tk].push(x); });
+      const tmKeys = Object.keys(fByTm);
+      if (tmKeys.length > 1) {
+        tmKeys.forEach(tk => {
+          const tSub = fByTm[tk];
+          const tYrs = new Set(tSub.map(x => x.season)).size;
+          fFoot.push(makeFldFootRow("tm-split-row", `${tk} (${tYrs} Yr${tYrs === 1 ? "" : "s"})`, tSub));
+        });
+      }
+
+      const fldFootnote = `<div class="bref-ink-legend">Derived fielding metrics: <strong>Ch</strong> = PO + A + E · <strong>Fld%</strong> = (PO + A) / Ch · <strong>RF/9</strong> = 9 &times; (PO + A) / Inn (innings converted via .1/.2 thirds) · <strong>RF/G</strong> = (PO + A) / G.</div>`;
+
+      sections += `<h2 class="section-title">Standard Fielding</h2>${renderModeTabs(pMode)}`;
+      if (pMode === "po") {
+        sections += `<div class="empty-note" style="margin-bottom:12px;">Per-player postseason fielding game logs are not exported yet.</div>`;
+      } else {
+        sections += buildSortableTable("pf-" + slug, fStdCols, fRows, { footerRows: fFoot }) + fldFootnote;
+      }
     }
-    if (p.fex.length) {
-      const feRows = p.fex.slice().sort((a, b) => a.season - b.season);
-      sections += `<h2 class="section-title">Catching / Extended Fielding</h2>${buildSortableTable("pfe-" + slug, fldExtCols(true), feRows)}`;
+    if (p.fex.length && pMode === "reg") {
+      const feRows = p.fex.slice().sort((a, b) => a.season - b.season).map(r => {
+        const posVal = String(r.pos || r.Pos || r.POS || r.position || r.Position || "").trim();
+        const gVal = hasVal(r.GP) ? num(r.GP) : num(r.G);
+        const gsVal = hasVal(r.GS) ? num(r.GS) : null;
+        const inn3 = ipToThirds(r.Inn !== undefined ? r.Inn : r.INN, String(r.Inn !== undefined ? r.Inn : (r.INN || '')));
+        const pbVal = num(r.PB);
+        const csVal = num(r.CS);
+        const sbaVal = num(r.SBA);
+        const csPct = sbaVal > 0 ? csVal / sbaVal : (hasVal(r["CS%"]) ? num(r["CS%"]) : null);
+        const pkVal = num(r.PK);
+        const cEra = hasVal(r.C_ERA) ? num(r.C_ERA) : (hasVal(r["C ERA"]) ? num(r["C ERA"]) : null);
+        return {
+          ...r,
+          _age: getAgeForS(r.season),
+          _pos: posVal,
+          _g: gVal,
+          _gs: gsVal,
+          _inn3: inn3,
+          _innStr: thirdsToIpStr(inn3),
+          _pb: pbVal,
+          _cs: csVal,
+          _sba: sbaVal,
+          _csPct: csPct,
+          _pk: pkVal,
+          _cEra: cEra,
+        };
+      });
+
+      const uniqFeYrs = new Set(feRows.map(x => x.season)).size;
+      const feCols = [
+        { key: "season", label: "Season", align: "left", render: x => x._rowClass ? esc(x.season) : `<a href="#/teams/${x.fid}/${x.season}">S${x.season}</a>` },
+        { key: "_age", label: "Age", render: x => x._rowClass ? "" : (x._age !== null ? String(x._age) : "") },
+        { key: "team", label: "Team", align: "left", render: x => x._rowClass ? "" : `<a href="#/teams/${x.fid}/${x.season}">${esc(x.team || getFranchise(x.fid).abbr)}</a>` },
+        { key: "lg", label: "Lg", align: "center", render: x => x._rowClass ? "" : esc(x.lg || getFranchise(x.fid).lg || "") },
+        { key: "_pos", label: "Pos", align: "center", render: x => x._rowClass ? "" : esc(x._pos || "—") },
+        { key: "_g", label: "G", render: x => x._rowClass ? x._g : fmtInt(x._g) },
+        { key: "_gs", label: "GS", render: x => x._rowClass ? x._gs : (x._gs !== null ? fmtInt(x._gs) : "") },
+        { key: "_inn3", label: "Inn", render: x => x._innStr },
+        { key: "_pb", label: "PB", render: x => x._rowClass ? x._pb : fmtInt(x._pb) },
+        { key: "_cs", label: "CS", render: x => x._rowClass ? x._cs : fmtInt(x._cs) },
+        { key: "_sba", label: "SBA", render: x => x._rowClass ? x._sba : fmtInt(x._sba) },
+        { key: "_csPct", label: "CS%", render: x => x._rowClass ? x._csPct : (x._csPct !== null ? fmtRate(x._csPct, 3) : "") },
+        { key: "_pk", label: "PK", render: x => x._rowClass ? x._pk : fmtInt(x._pk) },
+        { key: "_cEra", label: "C ERA", render: x => x._rowClass ? "" : (x._cEra !== null && x._cEra > 0 ? fmtDec(x._cEra, 2) : "—") },
+      ];
+
+      const makeFeFootRow = (cls, label, subset) => {
+        const sg = subset.reduce((s, x) => s + x._g, 0);
+        const sgs = subset.some(x => x._gs !== null) ? subset.reduce((s, x) => s + (x._gs || 0), 0) : null;
+        const sinn3 = subset.reduce((s, x) => s + x._inn3, 0);
+        const spb = subset.reduce((s, x) => s + x._pb, 0);
+        const scs = subset.reduce((s, x) => s + x._cs, 0);
+        const ssba = subset.reduce((s, x) => s + x._sba, 0);
+        const spk = subset.reduce((s, x) => s + x._pk, 0);
+        return {
+          _rowClass: cls,
+          season: label, _age: "", team: "", lg: "", _pos: "",
+          _g: fmtInt(sg), _gs: sgs !== null ? fmtInt(sgs) : "", _inn3: thirdsToIpStr(sinn3), _innStr: thirdsToIpStr(sinn3),
+          _pb: fmtInt(spb), _cs: fmtInt(scs), _sba: fmtInt(ssba),
+          _csPct: ssba > 0 ? fmtRate(scs / ssba, 3) : "",
+          _pk: fmtInt(spk), _cEra: null,
+        };
+      };
+
+      const feFoot = [makeFeFootRow("career-row", `${uniqFeYrs} Yr${uniqFeYrs === 1 ? "" : "s"}`, feRows)];
+      const feByTm = {};
+      feRows.forEach(x => { const tk = String(x.team || getFranchise(x.fid).abbr || x.fid); if (!feByTm[tk]) feByTm[tk] = []; feByTm[tk].push(x); });
+      const feTmKeys = Object.keys(feByTm);
+      if (feTmKeys.length > 1) {
+        feTmKeys.forEach(tk => {
+          const tSub = feByTm[tk];
+          const tYrs = new Set(tSub.map(x => x.season)).size;
+          feFoot.push(makeFeFootRow("tm-split-row", `${tk} (${tYrs} Yr${tYrs === 1 ? "" : "s"})`, tSub));
+        });
+      }
+
+      sections += `<h2 class="section-title">Catching / Extended Fielding</h2>${buildSortableTable("pfe-" + slug, feCols, feRows, { footerRows: feFoot })}`;
     }
 
     // Merge awards from player_profiles.json with player_awards.json (case-insensitive dedup)
@@ -3430,6 +3991,13 @@
       const lgBtn = e.target.closest("[data-lg-filter]");
       if (lgBtn) {
         STATE.leagueFilter = lgBtn.getAttribute("data-lg-filter");
+        handleRoute();
+        return;
+      }
+
+      const pMode = e.target.closest("[data-player-mode]");
+      if (pMode) {
+        STATE.playerMode = pMode.getAttribute("data-player-mode");
         handleRoute();
         return;
       }
