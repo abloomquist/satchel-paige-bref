@@ -7167,6 +7167,83 @@
     }).filter(Boolean);
   }
 
+  function bsParseDateRank(dt) {
+    const m = String(dt || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s*(AM|PM2|PM)?/i);
+    if (!m) return 0;
+    const yr = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]);
+    const mo = Number(m[1]), dy = Number(m[2]);
+    const slot = (m[4] || "").toUpperCase();
+    const sRank = slot === "AM" ? 1 : (slot === "PM" ? 2 : (slot === "PM2" ? 3 : 0));
+    return yr * 100000 + mo * 1000 + dy * 10 + sRank;
+  }
+
+  function bsGetCumulativeThroughGame(seasonNum, bsEntry, gamesCacheObj, targetGid) {
+    if (!bsEntry || !bsEntry.summary || !gamesCacheObj) return null;
+    if (!STATE.boxscoreCumCache) STATE.boxscoreCumCache = {};
+    const sKey = String(seasonNum);
+    if (!STATE.boxscoreCumCache[sKey]) {
+      const gamesDict = (gamesCacheObj.games && typeof gamesCacheObj.games === "object" && !Array.isArray(gamesCacheObj.games))
+        ? gamesCacheObj.games
+        : gamesCacheObj;
+      const srcGames = bsEntry.summary._games || bsEntry.summary.games || [];
+      const regGames = (Array.isArray(srcGames) ? srcGames : Object.values(srcGames))
+        .map(g => bsNormalizeSummaryGameRow(g))
+        .filter(g => g && g.gid && !g.po);
+      regGames.sort((a, b) => (bsParseDateRank(a.date) - bsParseDateRank(b.date)) || String(a.gid).localeCompare(String(b.gid)));
+
+      const batTot = {};
+      const pitTot = {};
+      const byGid = {};
+
+      for (const sg of regGames) {
+        const gid = String(sg.gid);
+        const fg = gamesDict[gid];
+        if (!fg || typeof fg !== "object") continue;
+        const bSnap = {};
+        const pSnap = {};
+
+        const bArr = Array.isArray(fg.b) ? fg.b : [];
+        for (const r of bArr) {
+          if (!Array.isArray(r) || r.length < 13) continue;
+          const pid = String(r[1] ?? "");
+          if (!pid) continue;
+          if (!batTot[pid]) batTot[pid] = { ab: 0, h: 0, bb: 0, b2: 0, b3: 0, hr: 0 };
+          const t = batTot[pid];
+          t.ab += num(r[4] || 0);
+          t.h += num(r[6] || 0);
+          t.bb += num(r[8] || 0);
+          t.b2 += num(r[10] || 0);
+          t.b3 += num(r[11] || 0);
+          t.hr += num(r[12] || 0);
+          const tb = t.h + t.b2 + 2 * t.b3 + 3 * t.hr;
+          const ba = t.ab > 0 ? t.h / t.ab : null;
+          const obpDen = t.ab + t.bb;
+          const obp = obpDen > 0 ? (t.h + t.bb) / obpDen : null;
+          const slg = t.ab > 0 ? tb / t.ab : null;
+          const ops = (obp !== null && slg !== null) ? (obp + slg) : null;
+          bSnap[pid] = { ba, obp, slg, ops };
+        }
+
+        const pArr = Array.isArray(fg.p) ? fg.p : [];
+        for (const r of pArr) {
+          if (!Array.isArray(r) || r.length < 8) continue;
+          const pid = String(r[1] ?? "");
+          if (!pid) continue;
+          if (!pitTot[pid]) pitTot[pid] = { thirds: 0, er: 0 };
+          const t = pitTot[pid];
+          t.thirds += ipToThirds(r[4], String(r[4] || "0"));
+          t.er += num(r[7] || 0);
+          const era = t.thirds > 0 ? (t.er * 27) / t.thirds : null;
+          pSnap[pid] = { era };
+        }
+
+        byGid[gid] = { b: bSnap, p: pSnap };
+      }
+      STATE.boxscoreCumCache[sKey] = byGid;
+    }
+    return STATE.boxscoreCumCache[sKey][String(targetGid)] || null;
+  }
+
   function renderBoxBattingTable(title, rawRows, pidMap, extraFoot) {
     const rows = bsBuildBoxRows(rawRows, pidMap);
     if (!rows.length) return "";
@@ -7212,10 +7289,10 @@
       return `<tr>
         <td class="left"><a href="#/players/${esc(r._slug)}">${esc(r._name)}</a>${posHtml}</td>
         <td>${ab}</td><td>${rn}</td><td>${h}</td><td>${rbi}</td><td>${bb}</td><td>${so}</td><td>${pa}</td>
-        <td>${hasVal(baVal) ? fmtRate(baVal, 3) : "—"}</td>
-        <td>${hasVal(obpVal) ? fmtRate(obpVal, 3) : "—"}</td>
-        <td>${hasVal(slgVal) ? fmtRate(slgVal, 3) : "—"}</td>
-        <td>${hasVal(opsVal) ? fmtRate(opsVal, 3) : "—"}</td>
+        <td>${hasVal(baVal) ? fmtRate(baVal, 3) : ""}</td>
+        <td>${hasVal(obpVal) ? fmtRate(obpVal, 3) : ""}</td>
+        <td>${hasVal(slgVal) ? fmtRate(slgVal, 3) : ""}</td>
+        <td>${hasVal(opsVal) ? fmtRate(opsVal, 3) : ""}</td>
       </tr>`;
     }).join("");
 
@@ -7248,6 +7325,7 @@
   function renderBoxPitchingTable(title, rawRows, pidMap) {
     const rows = bsBuildBoxRows(rawRows, pidMap);
     if (!rows.length) return "";
+    const hasBF = rows.some(r => hasVal(bsPick(r, ["bf", "BF", "tbf", "TBF"])));
     let totThirds = 0, totH = 0, totR = 0, totER = 0, totBB = 0, totSO = 0, totHR = 0, totBF = 0, totPit = 0, totGB = 0, totFB = 0;
 
     const trs = rows.map(r => {
@@ -7277,23 +7355,23 @@
       return `<tr>
         <td class="left"><a href="#/players/${esc(r._slug)}">${esc(r._name)}</a>${decHtml}</td>
         <td>${thirdsToIpStr(thirds)}</td><td>${h}</td><td>${rn}</td><td>${er}</td><td>${bb}</td><td>${so}</td><td>${hr}</td>
-        <td>${hasVal(eraVal) ? fmtDec(eraVal, 2) : "—"}</td>
-        <td>${hasVal(bf) ? fmtInt(bf) : "—"}</td>
-        <td>${hasVal(pit) ? fmtInt(pit) : "—"}</td>
-        <td>${hasVal(gb) ? fmtInt(gb) : "—"}</td>
-        <td>${hasVal(fb) ? fmtInt(fb) : "—"}</td>
-        <td>${hasVal(gsc) ? fmtInt(gsc) : "—"}</td>
+        <td>${hasVal(eraVal) ? fmtDec(eraVal, 2) : ""}</td>
+        ${hasBF ? `<td>${hasVal(bf) ? fmtInt(bf) : ""}</td>` : ""}
+        <td>${hasVal(pit) ? fmtInt(pit) : ""}</td>
+        <td>${hasVal(gb) ? fmtInt(gb) : ""}</td>
+        <td>${hasVal(fb) ? fmtInt(fb) : ""}</td>
+        <td>${hasVal(gsc) ? fmtInt(gsc) : ""}</td>
       </tr>`;
     }).join("");
 
-    const teamEra = totThirds > 0 ? fmtDec((totER * 27) / totThirds, 2) : "—";
+    const teamEra = totThirds > 0 ? fmtDec((totER * 27) / totThirds, 2) : "";
     return `
       <h2 class="section-title">${esc(title)} Pitching</h2>
       <div class="table-wrap">
         <table class="bref-box-tbl">
-          <thead><tr><th class="left">Pitching</th><th>IP</th><th>H</th><th>R</th><th>ER</th><th>BB</th><th>SO</th><th>HR</th><th>ERA</th><th>BF</th><th>Pit</th><th>GB</th><th>FB</th><th>GSc</th></tr></thead>
+          <thead><tr><th class="left">Pitching</th><th>IP</th><th>H</th><th>R</th><th>ER</th><th>BB</th><th>SO</th><th>HR</th><th>ERA</th>${hasBF ? "<th>BF</th>" : ""}<th>Pit</th><th>GB</th><th>FB</th><th>GSc</th></tr></thead>
           <tbody>${trs}</tbody>
-          <tfoot><tr><td class="left">Team Totals</td><td>${thirdsToIpStr(totThirds)}</td><td>${totH}</td><td>${totR}</td><td>${totER}</td><td>${totBB}</td><td>${totSO}</td><td>${totHR}</td><td>${teamEra}</td><td>${totBF || "—"}</td><td>${totPit || "—"}</td><td>${totGB || "—"}</td><td>${totFB || "—"}</td><td></td></tr></tfoot>
+          <tfoot><tr><td class="left">Team Totals</td><td>${thirdsToIpStr(totThirds)}</td><td>${totH}</td><td>${totR}</td><td>${totER}</td><td>${totBB}</td><td>${totSO}</td><td>${totHR}</td><td>${teamEra}</td>${hasBF ? `<td>${totBF || ""}</td>` : ""}<td>${totPit || ""}</td><td>${totGB || ""}</td><td>${totFB || ""}</td><td></td></tr></tfoot>
         </table>
       </div>
     `;
@@ -7847,10 +7925,27 @@
       const aFld = cf ? cf.away : (fullGame.afld || fullGame.away_fielding || (fullGame.away && fullGame.away.fielding) || (fullGame.f && (fullGame.f.away || fullGame.f[0])));
       const hFld = cf ? cf.home : (fullGame.hfld || fullGame.home_fielding || (fullGame.home && fullGame.home.fielding) || (fullGame.f && (fullGame.f.home || fullGame.f[1])));
 
-      tablesHtml += renderBoxBattingTable(awayTm.name, aBat, pidMap, fullGame.away_meta);
-      tablesHtml += renderBoxBattingTable(homeTm.name, hBat, pidMap, fullGame.home_meta);
-      tablesHtml += renderBoxPitchingTable(awayTm.name, aPit, pidMap);
-      tablesHtml += renderBoxPitchingTable(homeTm.name, hPit, pidMap);
+      const gamesPack = STATE.boxscoreGamesCache && STATE.boxscoreGamesCache[foundSeason];
+      const cumSnap = gamesPack ? bsGetCumulativeThroughGame(foundSeason, bsEntry, gamesPack, gid) : null;
+      const attachBatCum = (arr) => Array.isArray(arr) ? arr.map(r => {
+        const snap = cumSnap && r && r.pid !== undefined ? cumSnap.b[String(r.pid)] : null;
+        if (!snap) return r;
+        return Object.assign({}, r, {
+          ba: hasVal(r.ba) ? r.ba : snap.ba,
+          obp: hasVal(r.obp) ? r.obp : snap.obp,
+          slg: hasVal(r.slg) ? r.slg : snap.slg,
+          ops: hasVal(r.ops) ? r.ops : snap.ops,
+        });
+      }) : arr;
+      const attachPitCum = (arr) => Array.isArray(arr) ? arr.map(r => {
+        const snap = cumSnap && r && r.pid !== undefined ? cumSnap.p[String(r.pid)] : null;
+        if (!snap) return r;
+        return Object.assign({}, r, { era: hasVal(r.era) ? r.era : snap.era });
+      }) : arr;
+      tablesHtml += renderBoxBattingTable(awayTm.name, attachBatCum(aBat), pidMap, fullGame.away_meta);
+      tablesHtml += renderBoxBattingTable(homeTm.name, attachBatCum(hBat), pidMap, fullGame.home_meta);
+      tablesHtml += renderBoxPitchingTable(awayTm.name, attachPitCum(aPit), pidMap);
+      tablesHtml += renderBoxPitchingTable(homeTm.name, attachPitCum(hPit), pidMap);
       tablesHtml += renderBoxFieldingTable(awayTm.name, aFld, pidMap);
       tablesHtml += renderBoxFieldingTable(homeTm.name, hFld, pidMap);
 
