@@ -1,0 +1,26 @@
+# Security & Local-Only Safety Net for Public GitHub Pages Repo
+cookie.txt
+*.cookie
+
+# Local SQLite database & WAL/SHM journal files
+*.db
+*.db-*
+data/boxscores.db
+
+# Oversized unsharded player profiles (use sharded data/history/player_profiles/)
+data/history/player_profiles.json
+
+# Local scripts, launchers, docs & archives
+*.py
+*.bat
+*.md
+*.zip
+*.log
+*.bak
+
+# Python / OS / Editor junk
+__pycache__/
+*.pyc
+.vscode/
+Thumbs.db
+desktop.ini
