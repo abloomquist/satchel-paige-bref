@@ -4482,7 +4482,10 @@
         const cName = resCTm.name || rawTm || "—";
         const cHref = cFid ? (hasVal(c.season) ? `#/teams/${cFid}/${c.season}` : `#/teams/${cFid}`) : "";
         const tmLbl = cHref ? `<a href="${cHref}">${esc(cName)}</a>` : esc(cName);
-        const ownerLbl = (c.owner && c.owner.toUpperCase() !== "NONE") ? esc(c.owner) : "—";
+        const rawOwner = String(c.owner || "").trim();
+        const hasOwn = Boolean(rawOwner && rawOwner !== "—" && rawOwner !== "-" && rawOwner.toUpperCase() !== "NONE");
+        const resolvedOwner = hasOwn ? rawOwner : resolveOwnerForTeamSeason(cFid, c.season);
+        const ownerLbl = resolvedOwner ? esc(resolvedOwner) : "—";
         const typeLbl = c.type ? esc(c.type) : "—";
         const dateLbl = c.date ? esc(c.date) : "—";
         return `<tr><td class="center"><strong>${esc(sLbl)}</strong></td><td class="left">${tmLbl}</td><td class="left">${ownerLbl}</td><td class="center">${typeLbl}</td><td>${fmtSal(c.amount)}</td><td class="center">${dateLbl}</td></tr>`;
@@ -4536,7 +4539,7 @@
         const awCell = isMilestone ? `<strong style="color:#8b0000;">${esc(a.award)}</strong>` : `<strong>${esc(a.award)}</strong>`;
         return `<tr>
           <td class="left">${tmLink}</td>
-          <td class="left">${esc(a.user || "—")}</td>
+          <td class="left">${esc((() => { const u = String(a.user || "").trim(); return (u && u !== "—" && u !== "-" && u.toUpperCase() !== "NONE") ? u : (resolveOwnerForTeamSeason(tmFid, a.season) || "—"); })())}</td>
           <td class="center"><a href="#/seasons/${a.season}"><strong>S${a.season}</strong></a></td>
           <td class="center">${esc(a.level || "ML")}</td>
           <td class="center">${esc(a.lg || "—")}</td>
@@ -9252,6 +9255,30 @@
     return { fid: fStr || null, name: getCanonicalTeamName(fStr, fallback) || fallback || "" };
   }
 
+  function resolveOwnerForTeamSeason(fid, seasonNum) {
+    const fStr = String(fid !== undefined && fid !== null ? fid : "").trim();
+    if (!fStr) return "";
+    const sNum = Number(seasonNum || 0);
+    const fh = STATE.history && STATE.history.franchises_history;
+    const list = fh && fh.franchises
+      ? (Array.isArray(fh.franchises) ? fh.franchises : Object.values(fh.franchises))
+      : [];
+    const fo = list.find(x => x && String(x.fid) === fStr);
+    if (!fo) return "";
+    if (sNum && fo.history_by_season) {
+      const hbs = fo.history_by_season[String(sNum)] || fo.history_by_season[sNum];
+      const ow = hbs && String(hbs.owner || "").trim();
+      if (ow && ow !== "—" && ow !== "-" && ow.toUpperCase() !== "NONE") return ow;
+    }
+    if (sNum && sNum <= 67 && fo.s67_owner) {
+      const ow67 = String(fo.s67_owner).trim();
+      if (ow67 && ow67 !== "—" && ow67 !== "-" && ow67.toUpperCase() !== "NONE") return ow67;
+    }
+    const curOw = String(fo.current_owner || fo.owner || fo.s67_owner || "").trim();
+    if (curOw && curOw !== "—" && curOw !== "-" && curOw.toUpperCase() !== "NONE") return curOw;
+    return "";
+  }
+
   function findPlayerRatings(p) {
     const rd = STATE.ratingsData;
     if (!rd || !rd.players || !p) return null;
@@ -9348,6 +9375,9 @@
         ht: pr.HT || (curR && curR.HT) || rec.height || "",
         wt: pr.WT || (curR && curR.WT) || rec.weight || "",
         r: pr,
+        ovPm: hasVal(projEntry.ov_pm) ? Number(projEntry.ov_pm) : 0,
+        ovLow: hasVal(projEntry.ov_low) ? Number(projEntry.ov_low) : null,
+        ovHigh: hasVal(projEntry.ov_high) ? Number(projEntry.ov_high) : null,
         cls: "rating-bbref-row",
       });
     }
@@ -9472,7 +9502,14 @@
     const genHead = `<tr><th class="left">Event</th><th class="center">Season</th>${rThClean("HT", "HT", "center")}${rThClean("WT", "WT", "center")}${genCols.map(k => rThClean(k, k)).join("")}</tr>`;
     const genBody = rows.map(row => {
       const r = row.r || {};
-      return `<tr class="${row.cls}"><td class="left">${esc(row.event)}</td><td class="center">${esc(row.season)}</td><td class="center">${fmtRatingVal(row.ht)}</td><td class="center">${fmtRatingVal(row.wt)}</td>${genCols.map(k => `<td>${fmtRatingVal(r[k])}</td>`).join("")}</tr>`;
+      const cells = genCols.map(k => {
+        if (k === "OV" && row.cls === "rating-bbref-row" && row.ovPm > 0) {
+          const tip = `Estimated range: ${row.ovLow}–${row.ovHigh} OV · Assumed league-average coaching baseline; injuries/health-budget recovery not modeled.`;
+          return `<td class="rating-th-tip" title="${esc(tip)}">${fmtRatingVal(r[k])} <span class="ov-pm-band">&plusmn;${row.ovPm}</span></td>`;
+        }
+        return `<td>${fmtRatingVal(r[k])}</td>`;
+      }).join("");
+      return `<tr class="${row.cls}"><td class="left">${esc(row.event)}</td><td class="center">${esc(row.season)}</td><td class="center">${fmtRatingVal(row.ht)}</td><td class="center">${fmtRatingVal(row.wt)}</td>${cells}</tr>`;
     }).join("");
 
     const bpHead = `<tr><th class="left">Event</th><th class="center">Season</th>${bpCols.map(([k, lbl]) => rThClean(k, lbl)).join("")}</tr>`;
@@ -9491,7 +9528,7 @@
     let compsHtml = "";
     if (projEntry && projEntry.pred_line) {
       const isP = projEntry.role === "P";
-      const modelTip = "Ridge regression (alpha=10) trained on qualified S60–S67 league lines; BBRef Predicted uses an age- & deceleration-aware curve from ST→ST pairs (injuries/health-budget recovery not modeled).";
+      const modelTip = "Ridge regression (alpha=10) trained on qualified S60–S67 league lines; BBRef Predicted uses an age- & deceleration-aware curve anchored to an assumed league-average coaching staff baseline, with 20th–80th pct ranges combining development variance and stat-line RMSE (injuries/health-budget recovery not modeled).";
       const mkRow = (label, ln, cls) => {
         if (!ln) return "";
         if (isP) {

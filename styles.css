@@ -1805,3 +1805,9 @@ tr.season-sep td {
   text-decoration: underline dotted rgba(0, 0, 0, 0.35);
   text-underline-offset: 2px;
 }
+
+.ov-pm-band {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #555;
+}
