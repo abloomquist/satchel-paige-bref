@@ -1799,3 +1799,9 @@ tr.season-sep td {
 .proj-meta-peek a:hover {
   text-decoration: underline;
 }
+
+.rating-th-tip {
+  cursor: help;
+  text-decoration: underline dotted rgba(0, 0, 0, 0.35);
+  text-underline-offset: 2px;
+}

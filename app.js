@@ -4579,14 +4579,7 @@
     const hasRatingsTab = Boolean(pRatings);
     const activePlayerTab = (hasRatingsTab && STATE.playerViewTab === "ratings") ? "ratings" : "stats";
     const ratingsHtml = hasRatingsTab ? buildPlayerRatingsSection(pRatings, pProj) : "";
-    let projPeekHtml = "";
-    if (hasRatingsTab && pProj && pProj.pred_line) {
-      const pl = pProj.pred_line;
-      const peekStat = pProj.role === "P"
-        ? `${Number(pl.ERA).toFixed(2)} ERA (${pl.ERA_PLUS} ERA+)`
-        : `${fmtRate(pl.OPS, 3)} OPS (${pl.OPS_PLUS} OPS+)`;
-      projPeekHtml = `<p class="proj-meta-peek"><strong>BBRef Predicted:</strong> ${esc(peekStat)} &nbsp;&middot;&nbsp; <a href="javascript:void(0)" data-player-view-tab="ratings">Ratings &amp; Projections &rarr;</a></p>`;
-    }
+
     const playerTabBarHtml = hasRatingsTab ? `
       <div class="pill-nav player-view-tabs" style="margin:10px 0 12px;">
         <button type="button" class="pill-btn${activePlayerTab === "stats" ? " active" : ""}" data-player-view-tab="stats">Overview &amp; Stats</button>
@@ -4712,7 +4705,6 @@
           ${statusParts.length ? `<p>${statusParts.join(" &nbsp;|&nbsp; ")}</p>` : ""}
           ${draftHeaderHtml}
           ${rPitchesEff ? `<p><strong>Pitches:</strong> ${esc(rPitchesEff)}</p>` : ""}
-          ${projPeekHtml}
         </div>
       </div>
       ${playerTabBarHtml}
@@ -9133,6 +9125,12 @@
     return fallback || abbr || fStr;
   }
 
+  const HIST_ABBR_TO_FID = {
+    col: "4784",
+    kan: "4778",
+    mex: "4790",
+  };
+
   function resolveCanonicalTeamForSeason(fid, seasonNum, fallback) {
     const fStr = String(fid !== undefined && fid !== null ? fid : "").trim();
     const sNum = Number(seasonNum || 0);
@@ -9144,51 +9142,90 @@
     if (fStr && list.length) {
       fo = list.find(x => x && String(x.fid) === fStr) || null;
     }
+    const getAllHistNames = (x) => {
+      const names = [];
+      if (!x) return names;
+      if (x.current_name) names.push(String(x.current_name).trim());
+      if (x.s67_name) names.push(String(x.s67_name).trim());
+      if (x.name) names.push(String(x.name).trim());
+      if (x.history_by_season && typeof x.history_by_season === "object") {
+        Object.values(x.history_by_season).forEach(hr => {
+          if (hr && hr.team_name) names.push(String(hr.team_name).trim());
+        });
+      }
+      return Array.from(new Set(names.filter(Boolean)));
+    };
     if (!fo && list.length && fallback) {
       const fb = String(fallback).trim().toLowerCase();
-      fo = list.find(x => {
-        if (!x) return false;
-        const abbr = String(x.current_abbr || x.abbr || "").toLowerCase();
-        const cn = String(x.current_name || x.s67_name || x.name || "").toLowerCase();
-        const hbs = x.history_by_season && sNum ? (x.history_by_season[String(sNum)] || x.history_by_season[sNum]) : null;
-        const hName = hbs ? String(hbs.team_name || "").toLowerCase() : "";
-        if (abbr && fb === abbr) return true;
-        if (cn && (fb === cn || cn.endsWith(" " + fb))) return true;
-        if (hName && (fb === hName || hName.endsWith(" " + fb))) return true;
-        return false;
-      }) || null;
-      if (!fo && fb.length >= 3) {
-        const prefixMatches = list.filter(x => {
+      // 1. Direct historical abbreviation alias lookup
+      if (HIST_ABBR_TO_FID[fb]) {
+        const aliasFid = HIST_ABBR_TO_FID[fb];
+        fo = list.find(x => x && String(x.fid) === aliasFid) || null;
+      }
+      // 2. Exact abbr / current / season name / historical names match
+      if (!fo) {
+        fo = list.find(x => {
           if (!x) return false;
+          const abbr = String(x.current_abbr || x.abbr || "").toLowerCase();
+          if (abbr && fb === abbr) return true;
+          const cn = String(x.current_name || x.s67_name || x.name || "").toLowerCase();
           const hbs = x.history_by_season && sNum ? (x.history_by_season[String(sNum)] || x.history_by_season[sNum]) : null;
           const hName = hbs ? String(hbs.team_name || "").toLowerCase() : "";
-          const cn = String(x.current_name || x.s67_name || x.name || "").toLowerCase();
-          return (hName && hName.startsWith(fb + " ")) || (cn && cn.startsWith(fb + " "));
-        });
-        if (prefixMatches.length === 1) fo = prefixMatches[0];
+          const hAbbr = hbs ? String(hbs.abbr || "").toLowerCase() : "";
+          if (hAbbr && fb === hAbbr) return true;
+          if (cn && (fb === cn || cn.endsWith(" " + fb))) return true;
+          if (hName && (fb === hName || hName.endsWith(" " + fb))) return true;
+          return false;
+        }) || null;
       }
+      // 3. Scan all historical season names (catches renamed teams like "Colorado Mountaineers" for S59-S66)
+      if (!fo && fb.length >= 3) {
+        const histExact = list.filter(x => getAllHistNames(x).some(nm => {
+          const nl = nm.toLowerCase();
+          return nl === fb || nl.endsWith(" " + fb);
+        }));
+        if (histExact.length === 1) fo = histExact[0];
+      }
+      // 4a. Unique city/state prefix match against active season name, then current_name
+      if (!fo && fb.length >= 3) {
+        const seasonPrefix = sNum ? list.filter(x => {
+          if (!x || !x.history_by_season) return false;
+          const hbs = x.history_by_season[String(sNum)] || x.history_by_season[sNum];
+          const hName = hbs ? String(hbs.team_name || "").toLowerCase() : "";
+          return Boolean(hName && hName.startsWith(fb + " "));
+        }) : [];
+        if (seasonPrefix.length === 1) fo = seasonPrefix[0];
+        if (!fo) {
+          const curOnly = list.filter(x => {
+            if (!x) return false;
+            const cn = String(x.current_name || x.name || "").toLowerCase();
+            return Boolean(cn && cn.startsWith(fb + " "));
+          });
+          if (curOnly.length === 1) fo = curOnly[0];
+        }
+      }
+      // 4b. Unique city/state prefix match across all historical names (catches renamed teams like "Colorado" -> 4784)
+      if (!fo && fb.length >= 3) {
+        const histPrefix = list.filter(x => getAllHistNames(x).some(nm => nm.toLowerCase().startsWith(fb + " ")));
+        if (histPrefix.length === 1) fo = histPrefix[0];
+      }
+      // 5. Mascot suffix fallback (excluding generic city/geographic words)
       if (!fo) {
         const GENERIC_CITY_SUFFIXES = new Set(["city", "bay", "beach", "state", "springs", "falls", "valley", "hill", "hills", "park", "port", "harbor", "island", "lake", "river", "heights", "town", "village"]);
         const fbTokens = fb.split(/\s+/).filter(Boolean);
         const mascot = fbTokens[fbTokens.length - 1];
         if (mascot && mascot.length >= 4 && !GENERIC_CITY_SUFFIXES.has(mascot)) {
-          const matches = list.filter(x => {
-            if (!x) return false;
-            const hbs = x.history_by_season && sNum ? (x.history_by_season[String(sNum)] || x.history_by_season[sNum]) : null;
-            const hName = hbs ? String(hbs.team_name || "").toLowerCase() : "";
-            const cn = String(x.current_name || x.s67_name || x.name || "").toLowerCase();
-            return (hName && hName.endsWith(" " + mascot)) || (cn && cn.endsWith(" " + mascot));
-          });
+          const matches = list.filter(x => getAllHistNames(x).some(nm => nm.toLowerCase().endsWith(" " + mascot)));
           if (matches.length === 1) fo = matches[0];
         }
       }
+      // 6. Fallback against STATE.index.franchises
       if (!fo) {
-        // Fallback: match against STATE.index.franchises
         const idxList = toFranchiseArray(STATE.index && STATE.index.franchises);
         const idxHit = idxList.find(x => {
           const ab = String(x.abbr || "").toLowerCase();
           const nm = String(x.name || "").toLowerCase();
-          return (ab && fb === ab) || (nm && (fb === nm || nm.endsWith(" " + fb)));
+          return (ab && fb === ab) || (nm && (fb === nm || nm.endsWith(" " + fb) || nm.startsWith(fb + " ")));
         });
         if (idxHit) {
           const hitFid = String(idxHit.fid);
@@ -9203,6 +9240,10 @@
         const hbs = fo.history_by_season[String(sNum)] || fo.history_by_season[sNum];
         if (hbs && hbs.team_name && String(hbs.team_name).trim() !== "") {
           return { fid: resolvedFid, name: String(hbs.team_name).trim() };
+        }
+        // If sNum <= 67 and s67_name exists (e.g. fid 4784 Colorado Mountaineers before S68 move to Tucson)
+        if (sNum <= 67 && fo.s67_name && String(fo.s67_name).trim() !== "") {
+          return { fid: resolvedFid, name: String(fo.s67_name).trim() };
         }
       }
       const cn = String(fo.current_name || fo.name || fo.s67_name || "").trim();
@@ -9388,13 +9429,53 @@
       ["P1", "P1"], ["P2", "P2"], ["P3", "P3"], ["P4", "P4"], ["P5", "P5"],
     ];
 
-    const genHead = `<tr><th class="left">Event</th><th class="center">Season</th><th class="center">HT</th><th class="center">WT</th>${genCols.map(k => `<th>${k}</th>`).join("")}</tr>`;
+    const RATING_TIPS = {
+      HT: "Height",
+      WT: "Weight (lbs)",
+      OV: "Overall player rating (0–100)",
+      RA: "Fielding Range",
+      GL: "Glove / Hands (error avoidance)",
+      AS: "Arm Strength",
+      AA: "Arm Accuracy",
+      PC: "Pitch Calling / Catcher defense",
+      DU: "Durability",
+      HE: "Health",
+      SP: "Speed",
+      PA: "Patience / Discipline",
+      TP: "Team Player / Chemistry",
+      MK: "Makeup (development & consistency)",
+      CN: "Contact (batting)",
+      PW: "Power (batting)",
+      bat_LH: "Batting vs. Left-Handed Pitching",
+      bat_RH: "Batting vs. Right-Handed Pitching",
+      BE: "Batting Eye (plate discipline / walks)",
+      BR: "Baserunning",
+      BU: "Bunting",
+      PP: "PP (pitching/batting profile rating)",
+      ST: "Stamina (pitching)",
+      CT: "Control (pitching)",
+      pit_LH: "Pitching vs. Left-Handed Batters",
+      pit_RH: "Pitching vs. Right-Handed Batters",
+      VE: "Velocity (pitching)",
+      GB: "Groundball tendency (pitching)",
+      P1: "Primary pitch rating",
+      P2: "Secondary pitch rating",
+      P3: "Third pitch rating",
+      P4: "Fourth pitch rating",
+      P5: "Fifth pitch rating",
+    };
+    const rThClean = (k, lbl, cls) => {
+      const classes = [cls || "", RATING_TIPS[k] ? "rating-th-tip" : ""].filter(Boolean).join(" ");
+      return `<th${classes ? ` class="${classes}"` : ""}${RATING_TIPS[k] ? ` title="${esc(RATING_TIPS[k])}"` : ""}>${esc(lbl)}</th>`;
+    };
+
+    const genHead = `<tr><th class="left">Event</th><th class="center">Season</th>${rThClean("HT", "HT", "center")}${rThClean("WT", "WT", "center")}${genCols.map(k => rThClean(k, k)).join("")}</tr>`;
     const genBody = rows.map(row => {
       const r = row.r || {};
       return `<tr class="${row.cls}"><td class="left">${esc(row.event)}</td><td class="center">${esc(row.season)}</td><td class="center">${fmtRatingVal(row.ht)}</td><td class="center">${fmtRatingVal(row.wt)}</td>${genCols.map(k => `<td>${fmtRatingVal(r[k])}</td>`).join("")}</tr>`;
     }).join("");
 
-    const bpHead = `<tr><th class="left">Event</th><th class="center">Season</th>${bpCols.map(([, lbl]) => `<th>${lbl}</th>`).join("")}</tr>`;
+    const bpHead = `<tr><th class="left">Event</th><th class="center">Season</th>${bpCols.map(([k, lbl]) => rThClean(k, lbl)).join("")}</tr>`;
     const bpBody = rows.map(row => {
       const r = row.r || {};
       return `<tr class="${row.cls}"><td class="left">${esc(row.event)}</td><td class="center">${esc(row.season)}</td>${bpCols.map(([k]) => `<td>${fmtRatingVal(r[k])}</td>`).join("")}</tr>`;
@@ -9410,7 +9491,7 @@
     let compsHtml = "";
     if (projEntry && projEntry.pred_line) {
       const isP = projEntry.role === "P";
-      const modelTip = "Ridge regression estimate (alpha=10) trained on qualified S60–S67 league player-seasons.";
+      const modelTip = "Ridge regression (alpha=10) trained on qualified S60–S67 league lines; BBRef Predicted uses an age- & deceleration-aware curve from ST→ST pairs (injuries/health-budget recovery not modeled).";
       const mkRow = (label, ln, cls) => {
         if (!ln) return "";
         if (isP) {
