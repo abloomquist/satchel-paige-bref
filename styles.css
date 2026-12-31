@@ -1773,3 +1773,29 @@ tr.season-sep td {
 .bref-cal-tbl td.cal-has.cal-active .cal-cnt {
   color: #ffe8e8;
 }
+
+/* Ratings & Projections tab */
+.rating-bbref-row td {
+  background: #eef5fc !important;
+  font-weight: 600;
+}
+.proj-card {
+  margin-top: 4px;
+}
+.proj-range-note {
+  font-size: 11.5px;
+  color: #555;
+  margin: 5px 0 2px;
+}
+.proj-meta-peek {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.proj-meta-peek a {
+  color: #0000cc;
+  text-decoration: none;
+  font-weight: 600;
+}
+.proj-meta-peek a:hover {
+  text-decoration: underline;
+}
