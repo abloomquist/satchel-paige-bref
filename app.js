@@ -9379,6 +9379,42 @@
     stl: "4776",
     "st. louis": "4776",
     "st louis": "4776",
+    van: "4799",
+    bos: "4779",
+    hou: "4776",
+    elp: "4793",
+    no: "4777",
+    tb: "4792",
+    cin: "4787",
+    cle: "4797",
+    was: "4797",
+    dur: "4778",
+    sal: "4799",
+    sco: "4782",
+    bur: "4773",
+    mad: "4770",
+    mem: "4793",
+    alb: "4800",
+    // Verified by owner + season overlap against franchises_history.json (v8)
+    sf: "4798",
+    swb: "4797",
+    csp: "4800",
+    mon: "4789",
+    cub: "4794",
+    tor: "4773",
+    hel: "4773",
+    ny2: "4772",
+    jac: "4775",
+    sj: "4785",
+    laa: "4798",
+    hun: "4779",
+    nas: "4775",
+    wic: "4795",
+    tre: "4779",
+    jax: "4792",
+    boi: "4782",
+    ch1: "4786",
+    dov: "4795",
   };
 
   function resolveCanonicalTeamForSeason(fid, seasonNum, fallback) {
@@ -9407,8 +9443,39 @@
     };
     if (!fo && list.length && fallback) {
       const fb = String(fallback).trim().toLowerCase();
+      // 0. Season-scoped disambiguation for shared historical names/abbreviations
+      let seasonAliasFid = null;
+      if (fb === "philadelphia phillies" && sNum > 0) {
+        if (sNum <= 2) seasonAliasFid = "4781";      // S1 BAL
+        else if (sNum <= 6) seasonAliasFid = "4796"; // S4 NOR
+      } else if (fb === "pit" && sNum > 0) {
+        seasonAliasFid = sNum >= 68 ? "4797" : "4795"; // S68 Pittsburgh Bridges vs <=S67 Crawfords
+      } else if (fb === "fla" && sNum > 0) {
+        seasonAliasFid = sNum >= 68 ? "4779" : "4797"; // S68 Florida Vice City vs <=S67 Side Winders
+      } else if (fb === "hon" && sNum > 0) {
+        seasonAliasFid = sNum >= 60 ? "4800" : "4798"; // S62-S66 CamdenGhost (OMA) vs S48 Booyah2011 (SAC)
+      } else if (fb === "lou" && sNum > 0) {
+        if (sNum <= 54) seasonAliasFid = "4795";      // S52-S53 lsutiger1972 (RIC)
+        else if (sNum <= 57) seasonAliasFid = "4792"; // S55-S57 awind (MNT)
+        else seasonAliasFid = "4774";                 // S58-S61 editor21 (AUS)
+      } else if (fb === "nb" && sNum > 0) {
+        seasonAliasFid = sNum <= 51 ? "4786" : "4794"; // S50 buddy996 (IA) vs S52-S53 russilini (PHI)
+      } else if (fb === "ok" && sNum > 0) {
+        seasonAliasFid = sNum <= 53 ? "4792" : "4798"; // S53 buddy996 (MNT) vs S54-S56 ampipe100 (SAC)
+      } else if (fb === "paw" && sNum > 0) {
+        seasonAliasFid = sNum <= 57 ? "4797" : "4779"; // S54-S57 aaron611 (PIT) vs S58-S60 Bizzart888 (FLA)
+      } else if (fb === "tol" && sNum > 0) {
+        seasonAliasFid = sNum <= 60 ? "4773" : "4771"; // S58-S60 eric1214 (HAR) vs S61-S62 thumper64 (NY1)
+      } else if (fb === "ari" && sNum > 0) {
+        seasonAliasFid = sNum <= 54 ? "4800" : "4785"; // S52-S54 phlsfan (OMA) vs S55-S58 peteskin/danknuggz (TAC)
+      } else if (fb === "cha" && sNum > 0) {
+        seasonAliasFid = sNum <= 58 ? "4774" : "4795"; // S48-S56 bigronnie (AUS) vs S61-S67 lfkbibanul (RIC)
+      }
+      if (seasonAliasFid) {
+        fo = list.find(x => x && String(x.fid) === seasonAliasFid) || null;
+      }
       // 1. Direct historical abbreviation alias lookup
-      if (HIST_ABBR_TO_FID[fb]) {
+      if (!fo && HIST_ABBR_TO_FID[fb]) {
         const aliasFid = HIST_ABBR_TO_FID[fb];
         fo = list.find(x => x && String(x.fid) === aliasFid) || null;
       }
