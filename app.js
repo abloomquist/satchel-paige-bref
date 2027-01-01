@@ -3901,6 +3901,7 @@
       loadPlayerProfileForPage(p, p.slug || slug),
       ensureProjectionsLoaded(),
       ensureRatingsLoaded(),
+      ensureBudgetsLoaded(),
     ]);
     const bio = (prof && (prof.bio || prof)) || {};
     const draft = (prof && prof.draft) || null;
@@ -10660,7 +10661,8 @@
 
   async function ensureBudgetsLoaded() {
     if (STATE.budgetsLoaded) return STATE.budgetsData;
-    STATE.budgetsLoaded = true;
+    if (STATE.budgetsPromise) return STATE.budgetsPromise;
+    STATE.budgetsPromise = (async () => {
     try {
       const resp = await fetch("data/budgets/budgets_history.json");
       if (!resp.ok) { STATE.budgetsData = null; return null; }
@@ -10700,8 +10702,13 @@
       STATE.budgetsData = Object.keys(byFid).length ? { byFid, bySeason } : null;
     } catch (_) {
       STATE.budgetsData = null;
+    } finally {
+      STATE.budgetsLoaded = true;
+      STATE.budgetsPromise = null;
     }
     return STATE.budgetsData;
+    })();
+    return STATE.budgetsPromise;
   }
 
   function getBudgetRow(fid, seasonNum) {
@@ -10970,10 +10977,10 @@
     return r.ae ? `<span class="age-est" title="Estimated age from snapshot history">${n}</span>` : String(n);
   }
 
-  function getIntlBudgetFromState() {
+  function getIntlBudgetInfo() {
     const manual = STATE.prospectFilters && STATE.prospectFilters.intlBudget;
     if (manual !== null && manual !== undefined && manual !== "" && !isNaN(Number(manual))) {
-      return Math.max(0, Math.min(30, Number(manual)));
+      return { budgetM: Math.max(0, Math.min(30, Number(manual))), season: null, source: "manual" };
     }
     const bd = STATE.budgetsData;
     if (bd && bd.byFid && bd.byFid["4778"]) {
@@ -10981,16 +10988,21 @@
       const seasons = Object.keys(fMap).map(Number).filter(n => !isNaN(n)).sort((a, b) => b - a);
       for (const s of seasons) {
         const row = fMap[s];
-        const v = row && (row.international_scouting_final !== null && row.international_scouting_final !== undefined
-          ? row.international_scouting_final
-          : row.international_scouting);
-        if (v !== null && v !== undefined && Number(v) >= 0) {
-          const n = Number(v);
-          return n > 1000 ? Math.round((n / 1e6) * 10) / 10 : n;
+        const rawF = row && row.international_scouting_final;
+        const rawO = row && row.international_scouting;
+        const v = (rawF !== null && rawF !== undefined && rawF !== "") ? rawF : rawO;
+        const n = parseBudgetNum(v);
+        if (n !== null && n >= 0) {
+          const budgetM = n > 1000 ? Math.round((n / 1e6) * 10) / 10 : n;
+          return { budgetM, season: s, source: "budget" };
         }
       }
     }
-    return 12; // fallback $12M (KC S68 INTL budget)
+    return { budgetM: 12, season: null, source: "fallback" }; // fallback $12M only when KC INTL budget unavailable
+  }
+
+  function getIntlBudgetFromState() {
+    return getIntlBudgetInfo().budgetM;
   }
 
   function computeIfaScoutingBand(intlBudgetM, isP) {
@@ -11194,7 +11206,11 @@
     const pageRows = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
     const isIfaPoolView = pf.level === "IFA_POOL" || pf.flagFilter === "IFA_POOL";
-    const intlBudgetM = getIntlBudgetFromState();
+    const intlInfo = getIntlBudgetInfo();
+    const intlBudgetM = intlInfo.budgetM;
+    const intlSrcLabel = intlInfo.source === "budget"
+      ? `Auto-loaded from KC S${intlInfo.season} budget`
+      : (intlInfo.source === "manual" ? "Manual override" : "Default $12M fallback — KC INTL budget unavailable");
     const ifaBand = computeIfaScoutingBand(intlBudgetM, isP);
     const ifaOpts = { showIfaCols: isIfaPoolView, intlBudgetM };
     const isFaView = isIfaPoolView || pf.level === "FA_ALL" || pf.level === "FA_ML" || pf.level === "FA_MILB" || pf.level === "FA_TC" || pf.flagFilter === "FA" || pf.flagFilter === "TC";
@@ -11227,7 +11243,7 @@
       ? `<div class="ifa-budget-bar">
           <label><strong>INTL Scouting Budget ($M):</strong> <input type="number" id="pr-intl-budget" min="0" max="30" step="0.5" value="${esc(intlBudgetM)}" style="width:62px;" /></label>
           <span>Est. ${isP ? "ERA+" : "OPS+"} scouting uncertainty: <strong>${esc(ifaBand.label)}</strong></span>
-          <span style="color:#666;font-size:11px;">(Auto-loaded from KC S68 budget; HBD does not publish exact scouting-variance coefficients, so this band &amp; max-bid verdict are calibrated heuristics. Unsigned IFA pool rows always display regardless of Exclude KC.)</span>
+          <span style="color:#666;font-size:11px;">(${esc(intlSrcLabel)}; HBD does not publish exact scouting-variance coefficients, so this band &amp; max-bid verdict are calibrated heuristics. Unsigned IFA pool rows always display regardless of Exclude KC.)</span>
         </div>`
       : "";
 
