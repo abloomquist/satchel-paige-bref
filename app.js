@@ -1682,7 +1682,6 @@
 
     return `
       <h1 class="page-title">Satchel Paige Franchises</h1>
-      <p style="margin:0 0 10px;color:#555;font-size:12px;">Click any franchise to view its year-by-year record and historical name/owner eras.</p>
       ${buildSortableTable("tbl-franchises", cols, rows)}
     `;
   }
@@ -3383,7 +3382,7 @@
     `;
 
     const pMode = STATE.playerMode || "reg";
-    const regNote = `<div class="bref-ink-legend"><strong>*</strong> Left-handed &nbsp;&middot;&nbsp; <strong>#</strong> Switch-hitter (when player profile loaded). Derived metrics: <strong>rOBA</strong> = linear-weight wOBA, <strong>Rbat+</strong> = 100 &times; (rOBA / lg rOBA), <strong>OPS+</strong> = 100 &times; (OBP/lgOBP + SLG/lgSLG &minus; 1), <strong>ERA+</strong>, <strong>FIP</strong>, <strong>WAR</strong>.</div>`;
+    const regNote = `<div class="bref-ink-legend"><strong>*</strong> Left-handed &nbsp;&middot;&nbsp; <strong>#</strong> Switch-hitter</div>`;
 
     let bodyHtml = "";
     const poRoundBadge = (pMode === "po" && poTeamTs && poTeamTs.rounds.length)
@@ -4452,7 +4451,7 @@
         });
       }
 
-      const fldFootnote = `<div class="bref-ink-legend">Derived fielding metrics: <strong>Ch</strong> = PO + A + E · <strong>Fld%</strong> = (PO + A) / Ch · <strong>RF/9</strong> = 9 &times; (PO + A) / Inn · <strong>RF/G</strong> = (PO + A) / G · <strong>DRS</strong> = 0.80 &times; Net +/- plays · <strong>dWAR</strong> = DRS / 10.</div>`;
+      const fldFootnote = "";
 
       sections += `<h2 class="section-title">Standard Fielding</h2>${renderModeTabs(pMode)}`;
       sections += buildSortableTable((pMode === "po" ? "pf-po-" : "pf-") + slug, fStdCols, fRows, { footerRows: fFoot }) + fldFootnote;
@@ -5058,7 +5057,6 @@
 
     return `
       <h1 class="page-title">Satchel Paige Seasons</h1>
-      <p style="margin:0 0 6px;color:#555;font-size:12px;">Click any year to view division standings, league averages, and full player statistics.</p>
       ${dhNote}
       <div class="table-wrap">
         <table class="bref-table" id="tbl-seasons">
@@ -5278,7 +5276,6 @@
       <h1 class="page-title">World Series and Satchel Paige Playoffs</h1>
       <div class="po-leader-links">
         <p><a href="#/playoffs/season/${latestPoYr}">Season ${latestPoYr} Postseason</a> Batting and Pitching Stats</p>
-        <p>Click any series below to view full postseason batting and pitching tables (${seasonsDesc.length} seasons &middot; ${fmtInt(rowsHtml.length)} series).</p>
       </div>
       <h2 class="section-title">Postseason Series</h2>
       <div class="table-wrap" style="border:none;background:transparent;">
@@ -5402,10 +5399,7 @@
       </tr>`;
     }).join("");
 
-    const fmSeasonCount = list.filter(r => r.fireman && (r.fireman.AL || r.fireman.NL)).length;
-    const firemanNote = hasAnyFireman
-      ? `<p style="margin:0 0 8px;color:#555;font-size:12px;">Hover any team abbreviation for the full team name. Fireman of the Year populated for ${fmSeasonCount} of ${list.length} seasons (S1–S66 backfilled from player awards; remaining gaps fill once S40–S67 player awards finish scraping).</p>`
-      : `<p style="margin:0 0 8px;color:#555;font-size:12px;">Hover any team abbreviation for the full team name.</p>`;
+    const firemanNote = "";
 
     return `
       <h1 class="page-title">Major Awards History (S1–S${list.length ? list[0].season : 67})</h1>
@@ -5966,7 +5960,7 @@
       bodyHtml += ts.fldRows.length
         ? `<h2 class="section-title">Team Standard Fielding (${lgLabel})</h2>${buildTeamStatsTable(`tmfld-${s}-${lf}`, tmFldCols, ts.fldRows, ts.fldTotal)}`
         : `<h2 class="section-title">Team Standard Fielding (${lgLabel})</h2><div class="empty-note">Fielding totals not yet loaded for Season ${s}.</div>`;
-      bodyHtml += `<div class="bref-ink-legend"><strong>Bold</strong> indicates league leader in that category. Team totals are aggregated live from player rows.</div>`;
+      bodyHtml += `<div class="bref-ink-legend"><strong>Bold</strong> indicates league leader in that category.</div>`;
     } else if (STATE.seasonTab === "batting") {
       bodyHtml += `<h2 class="section-title">Standard Batting (${lf === "ALL" ? "MLB" : lf})</h2>${buildSortableTable(`sb-${s}-${lf}`, batStdCols(true), batAll)}`;
     } else if (STATE.seasonTab === "pitching") {
@@ -9956,7 +9950,7 @@
       const rowAge = resolveRowAge(row);
       const cells = genCols.map(k => {
         if (k === "OV" && row.cls === "rating-bbref-row" && row.ovPm > 0) {
-          const tip = `Estimated range: ${row.ovLow}–${row.ovHigh} OV · Assumed league-average coaching baseline; injuries/health-budget recovery not modeled.`;
+          const tip = `Est. range: ${row.ovLow}–${row.ovHigh} OV`;
           return `<td class="rating-th-tip" title="${esc(tip)}">${fmtRatingVal(r[k])} <span class="ov-pm-band">&plusmn;${row.ovPm}</span></td>`;
         }
         return `<td>${fmtRatingVal(r[k])}</td>`;
@@ -9981,7 +9975,7 @@
     let compsHtml = "";
     if (projEntry && projEntry.pred_line) {
       const isP = projEntry.role === "P";
-      const modelTip = "Ridge regression (alpha=10) trained on qualified S60–S67 league lines; BBRef Predicted uses an age- & deceleration-aware curve anchored to an assumed league-average coaching staff baseline, with 20th–80th pct ranges combining development variance and stat-line RMSE (injuries/health-budget recovery not modeled).";
+      const modelTip = "";
       const mkRow = (label, ln, cls) => {
         if (!ln) return "";
         if (isP) {
@@ -10006,7 +10000,7 @@
               ${mkRow("In-Game Projected", projEntry.proj_line, "rating-proj-row")}
             </tbody>
           </table></div>
-          ${rangeText ? `<div class="proj-range-note">${rangeText} &nbsp;&middot;&nbsp; <span title="${esc(modelTip)}" style="cursor:help;text-decoration:underline dotted;">Ridge regression est.</span></div>` : ""}
+          ${rangeText ? `<div class="proj-range-note">${rangeText}</div>` : ""}
         </div>`;
 
       if (Array.isArray(projEntry.comps) && projEntry.comps.length) {
@@ -10761,7 +10755,6 @@
           <a class="ratings-csv-link" href="data/budgets/budgets_flat.csv" download="budgets_flat.csv">Download CSV</a>
         </div>
         ${buildSortableTable(`tbl-budget-${fid}`, cols, rows)}
-        <div class="bref-ink-legend">Hover any cell for exact dollar figure. <strong>*</strong> indicates post-transfer final value differs from opening allocation.</div>
       </div>
     `;
   }
@@ -11012,7 +11005,7 @@
     const pm = isP
       ? Math.round(Math.max(6, Math.min(28, 24 - b * 1.25)))
       : Math.round(Math.max(5, Math.min(26, 22 - b * 1.15)));
-    const note = `Calibrated heuristic at $${b.toFixed(b % 1 ? 1 : 0)}M INTL scouting budget (HBD does not publish exact scouting-variance coefficients).`;
+    const note = `Est. uncertainty at $${b.toFixed(b % 1 ? 1 : 0)}M INTL budget`;
     return { pm, budgetM: b, label: `±${pm}`, note };
   }
 
@@ -11208,9 +11201,6 @@
     const isIfaPoolView = pf.level === "IFA_POOL" || pf.flagFilter === "IFA_POOL";
     const intlInfo = getIntlBudgetInfo();
     const intlBudgetM = intlInfo.budgetM;
-    const intlSrcLabel = intlInfo.source === "budget"
-      ? `Auto-loaded from KC S${intlInfo.season} budget`
-      : (intlInfo.source === "manual" ? "Manual override" : "Default $12M fallback — KC INTL budget unavailable");
     const ifaBand = computeIfaScoutingBand(intlBudgetM, isP);
     const ifaOpts = { showIfaCols: isIfaPoolView, intlBudgetM };
     const isFaView = isIfaPoolView || pf.level === "FA_ALL" || pf.level === "FA_ML" || pf.level === "FA_MILB" || pf.level === "FA_TC" || pf.flagFilter === "FA" || pf.flagFilter === "TC";
@@ -11242,14 +11232,12 @@
     const ifaBudgetBar = isIfaPoolView
       ? `<div class="ifa-budget-bar">
           <label><strong>INTL Scouting Budget ($M):</strong> <input type="number" id="pr-intl-budget" min="0" max="30" step="0.5" value="${esc(intlBudgetM)}" style="width:62px;" /></label>
-          <span>Est. ${isP ? "ERA+" : "OPS+"} scouting uncertainty: <strong>${esc(ifaBand.label)}</strong></span>
-          <span style="color:#666;font-size:11px;">(${esc(intlSrcLabel)}; HBD does not publish exact scouting-variance coefficients, so this band &amp; max-bid verdict are calibrated heuristics. Unsigned IFA pool rows always display regardless of Exclude KC.)</span>
+          <span>Est. ${isP ? "ERA+" : "OPS+"} uncertainty: <strong>${esc(ifaBand.label)}</strong></span>
         </div>`
       : "";
 
     return `
       <h1 class="page-title">Prospects &amp; Trade Targets</h1>
-      <p style="font-size:12px;color:#444;margin:2px 0 8px;">All <strong>${fmtInt(pIdx.rows.length)}</strong> players scored by Ridge regression on <strong>BBRef Predicted</strong> ratings (default sort: Predicted MLB <strong>${isP ? "ERA+" : "OPS+"}</strong>, not raw OV). Positive <strong>Sleeper</strong> scores flag players outperforming typical ${isP ? "ERA+" : "OPS+"} for their OV.</p>
       <div class="prospects-filter-bar">
         <label>Level:
           <select id="pr-level">${levels.map(([k, lbl]) => `<option value="${k}"${pf.level === k ? " selected" : ""}>${lbl}</option>`).join("")}</select>
