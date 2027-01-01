@@ -4572,17 +4572,31 @@
     // Parse player_profiles.json card KV rows + contract history rows (handles live capitalized HBD keys)
     const pCard = parseProfileCard(prof);
     const kv = pCard.kv || {};
+    const _earlyProj = findPlayerProjections(p, findPlayerRatings(p));
+    const _projContractsRaw = (_earlyProj && Array.isArray(_earlyProj.contracts) && _earlyProj.contracts.length) ? _earlyProj.contracts : [];
+    const _normProjContractRows = _projContractsRaw.map(c => ({
+      season: c.Season !== undefined ? c.Season : c.season,
+      team: c.Franchise || c.team || c.abbr || "",
+      fid: c.fid || null,
+      owner: c.Owner || c.owner || "",
+      type: c.Type || c.type || "",
+      amount: c.Amount || c.amount || c.salary || "",
+      date: c.Date || c.date || "",
+    }));
+    const _allContractRows = (pCard && Array.isArray(pCard.contractRows) && pCard.contractRows.length)
+      ? pCard.contractRows
+      : _normProjContractRows;
 
     // Salaries / Contract History table
     let contractsHtml = "";
-    if (pCard && Array.isArray(pCard.contractRows) && pCard.contractRows.length) {
+    if (_allContractRows.length) {
       const fmtSal = (v) => {
         if (!hasVal(v)) return "—";
         if (typeof v === "string" && v.includes("$")) return esc(v);
         const n = Number(String(v).replace(/[^0-9.-]/g, ""));
         return !isNaN(n) ? `$${Math.round(n).toLocaleString()}` : esc(v);
       };
-      const sortedContracts = pCard.contractRows.slice().sort((a, b) => Number(a.season || 0) - Number(b.season || 0));
+      const sortedContracts = _allContractRows.slice().sort((a, b) => Number(a.season || 0) - Number(b.season || 0));
       const cRows = sortedContracts.map(c => {
         const sLbl = hasVal(c.season) ? `S${c.season}` : "—";
         const rawTm = String(c.team || "").trim();
@@ -4753,7 +4767,9 @@
     const rBorn = (pRatings && (pRatings.born || pRatings.birthplace))
       || pRatingsSnap.born || pRatingsSnap.birthplace || bio.born || bio.birthplace || (pProj && pProj.born) || kv["born"] || "";
     const rPitches = (pRatings && pRatings.pitches) ? (Array.isArray(pRatings.pitches) ? pRatings.pitches.join(", ") : pRatings.pitches)
-      : (bio.pitch_mix ? (Array.isArray(bio.pitch_mix) ? bio.pitch_mix.join(", ") : bio.pitch_mix) : "");
+      : (bio.pitches ? (Array.isArray(bio.pitches) ? bio.pitches.join(", ") : bio.pitches)
+      : (bio.pitch_mix ? (Array.isArray(bio.pitch_mix) ? bio.pitch_mix.join(", ") : bio.pitch_mix)
+      : ((pProj && Array.isArray(pProj.pitches) && pProj.pitches.length) ? pProj.pitches.join(", ") : "")));
     const rBtEff = rBt;
     const htWtParts = (kv["ht/wt"] || "").split("/");
     const rHtEff = rHt || (htWtParts[0] ? htWtParts[0].trim() : "");
@@ -4761,13 +4777,19 @@
     const rBornEff = rBorn;
     const rAgeEff = hasVal(rAge) ? rAge : "";
     const rPitchesEff = rPitches || kv["pitches"] || "";
+    const _projSt = (pProj && pProj.status && typeof pProj.status === "object") ? pProj.status : {};
     const rSal = (pRatings && hasVal(pRatings.salary)) ? pRatings.salary
       : (hasVal(pRatingsStatus.salary) && pRatingsStatus.salary !== "-" ? pRatingsStatus.salary
-      : (kv["salary"] && kv["salary"] !== "-" ? kv["salary"] : ""));
+      : (hasVal(pProj && pProj.salary) && String(pProj.salary) !== "-" ? pProj.salary
+      : (hasVal(_projSt.salary) && String(_projSt.salary) !== "-" ? _projSt.salary
+      : (kv["salary"] && kv["salary"] !== "-" ? kv["salary"] : ""))));
     const rMlYrs = (pRatings && hasVal(pRatings.ml_years)) ? pRatings.ml_years
-      : (hasVal(pRatingsStatus.ml_years) ? pRatingsStatus.ml_years : (kv["ml years"] || ""));
+      : (hasVal(pRatingsStatus.ml_years) ? pRatingsStatus.ml_years
+      : (hasVal(pProj && pProj.ml_years) ? pProj.ml_years
+      : (hasVal(_projSt.ml_years) ? _projSt.ml_years : (kv["ml years"] || ""))));
     const effContracts = (Array.isArray(contracts) && contracts.length) ? contracts
-      : ((pRatings && (pRatings.contracts || pRatings.salaries || pRatings.salary_history)) || []);
+      : ((pRatings && (pRatings.contracts || pRatings.salaries || pRatings.salary_history))
+      || _allContractRows || []);
     const effDraft = draft || (prof && prof.ifa) || (pRatings && (pRatings.draft || pRatings.ifa)) || (pProj && pProj.draft) || null;
     const effContractsNorm = (pCard && Array.isArray(pCard.contractRows) && pCard.contractRows.length) ? pCard.contractRows : effContracts;
     const latestContractObj = (Array.isArray(effContractsNorm) && effContractsNorm.length)
@@ -4779,16 +4801,21 @@
     const rContractSummary = (!rSal && latestContractObj && typeof latestContractObj === "object")
       ? [_cS ? `S${String(_cS).replace(/^S/i, "")}` : "", _cAmt, _cType ? `(${_cType})` : ""].filter(Boolean).join(" ")
       : "";
-    const rProYrs = kv["pro years"] || "";
-    const rStatus = kv["status"] || "";
+    const rProYrs = kv["pro years"] || (hasVal(_projSt.pro_years) ? _projSt.pro_years : "");
+    const rStatus = kv["status"] || _projSt.status || "";
+    const rYrsTeam = kv["years w/team"] || (hasVal(_projSt.years_with_team) ? _projSt.years_with_team : "");
+    const rInj = kv["injury"] || _projSt.injury || "";
+    const rOpt = kv["milb options"] || (hasVal(_projSt.milb_options) ? _projSt.milb_options : "");
+    const r40 = kv["40-man roster"] || _projSt["40_man_roster"] || "";
+    const rNtc = kv["no trade clause"] || _projSt.no_trade_clause || "";
     const statusParts = [];
     if (rStatus) statusParts.push(`<strong>Status:</strong> ${esc(rStatus)}`);
-    if (rProYrs) statusParts.push(`<strong>Pro Yrs:</strong> ${esc(rProYrs)}`);
-    if (kv["years w/team"]) statusParts.push(`<strong>Yrs w/Team:</strong> ${esc(kv["years w/team"])}`);
-    if (kv["injury"] && kv["injury"].toLowerCase() !== "none") statusParts.push(`<strong>Injury:</strong> ${esc(kv["injury"])}`);
-    if (kv["milb options"]) statusParts.push(`<strong>Options:</strong> ${esc(kv["milb options"])}`);
-    if (kv["40-man roster"]) statusParts.push(`<strong>40-Man:</strong> ${esc(kv["40-man roster"])}`);
-    if (kv["no trade clause"] && kv["no trade clause"] !== "N") statusParts.push(`<strong>NTC:</strong> ${esc(kv["no trade clause"])}`);
+    if (hasVal(rProYrs)) statusParts.push(`<strong>Pro Yrs:</strong> ${esc(rProYrs)}`);
+    if (hasVal(rYrsTeam)) statusParts.push(`<strong>Yrs w/Team:</strong> ${esc(rYrsTeam)}`);
+    if (rInj && String(rInj).toLowerCase() !== "none") statusParts.push(`<strong>Injury:</strong> ${esc(rInj)}`);
+    if (hasVal(rOpt)) statusParts.push(`<strong>Options:</strong> ${esc(rOpt)}`);
+    if (r40) statusParts.push(`<strong>40-Man:</strong> ${esc(r40)}`);
+    if (rNtc && rNtc !== "N") statusParts.push(`<strong>NTC:</strong> ${esc(rNtc)}`);
     const parseDraftInfo = (dr) => {
       const info = { season: "", round: "", pick: "", fid: "", franchise: "", school: "", bonus: "", dateSigned: "", contractType: "" };
       if (!dr || typeof dr !== "object") return info;
@@ -4867,11 +4894,11 @@
         <div class="meta-main">
           <h1 class="page-title">${esc(p.name)}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}${(pProj && pProj.is_tryout_camper) ? ` <span class="status-badge badge-tc">Tryout Camper</span>` : ((pProj && pProj.ever_tryout_camper) ? ` <span class="status-badge badge-ever-tc">Tryout Camp Signee</span>` : "")}${(pProj && Array.isArray(pProj.ditr_seasons) && pProj.ditr_seasons.length) ? ` <span class="status-badge badge-ditr">Diamond in the Rough (${esc(pProj.ditr_seasons.map(x => `S${x}`).join(", "))})</span>` : ""}</h1>
           <p><strong>Position(s):</strong> ${esc(bio.position || kv["pos"] || posStr)}${rBtEff ? ` &nbsp;|&nbsp; <strong>B/T:</strong> ${esc(rBtEff)}` : ((bio.bats || bio.throws) ? ` &nbsp;|&nbsp; <strong>Bats:</strong> ${esc(bio.bats || "—")} &middot; <strong>Throws:</strong> ${esc(bio.throws || "—")}` : "")}${(rHtEff || rWtEff) ? ` &nbsp;|&nbsp; ${esc([rHtEff, rWtEff ? (String(rWtEff).toLowerCase().includes("lb") ? rWtEff : `${rWtEff} lb`) : ""].filter(Boolean).join(", "))}` : ""}</p>
-          ${(rBornEff || hasVal(rAgeEff) || rSal || rContractSummary || rMlYrs) ? `<p>${[
+          ${(rBornEff || hasVal(rAgeEff) || rSal || rContractSummary || hasVal(rMlYrs)) ? `<p>${[
             rBornEff ? `<strong>Born:</strong> ${esc(rBornEff)}` : "",
             hasVal(rAgeEff) ? `<strong>Age:</strong> ${rAgeIsEst ? `<span class="age-est" title="Estimated age from snapshot history">${esc(rAgeEff)}</span>` : esc(rAgeEff)}` : "",
             rSal ? `<strong>Salary:</strong> ${esc(String(rSal).startsWith("$") ? rSal : "$" + rSal)}` : (rContractSummary ? `<strong>Contract:</strong> ${esc(rContractSummary)}` : ""),
-            rMlYrs ? `<strong>ML Years:</strong> ${esc(rMlYrs)}` : "",
+            hasVal(rMlYrs) ? `<strong>ML Years:</strong> ${esc(rMlYrs)}` : "",
           ].filter(Boolean).join(" &nbsp;|&nbsp; ")}</p>` : ""}
           <p><strong>Team(s):</strong> ${teamLinks || "—"} &nbsp;|&nbsp; <strong>Seasons:</strong> ${sList.length ? (sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`) : "—"} (${sList.length} yr${sList.length === 1 ? "" : "s"})${combinedAwards.length ? ` &nbsp;|&nbsp; <strong>Awards:</strong> ${combinedAwards.length}` : ""}</p>
           ${statusParts.length ? `<p>${statusParts.join(" &nbsp;|&nbsp; ")}</p>` : ""}
@@ -4884,7 +4911,22 @@
       ${playerTabBarHtml}
       ${activePlayerTab === "ratings"
         ? ratingsHtml
-        : `${hasMlbStats ? pullout : `<div class="empty-note" style="margin-bottom:10px;">No Major League statistics recorded yet${(pRatings && pRatings.level) ? ` — currently at <strong>${esc(pRatings.level)}</strong>` : ""}. See the <strong>Ratings &amp; Projections</strong> tab for scouting tools, predicted MLB stat line, and comps.</div>`}${honorsHtml}${contractsHtml}${hasMlbStats ? sections : ""}${bsPlayerHtml}${pbpPhase1Html}`
+        : `${(() => {
+            if (hasMlbStats) return `${pullout}${honorsHtml}${contractsHtml}${sections}${bsPlayerHtml}${pbpPhase1Html}`;
+            const isPitcherRole = Boolean((pProj && pProj.role === "P") || (p.pos && /(SP|RP|P|CL)/i.test(String(Array.isArray(p.pos) ? p.pos.join(" ") : p.pos))));
+            const lvlRaw = (pProj && pProj.is_tryout_camper) ? "Tryout Camp" : ((pProj && pProj.is_fa) ? "FA" : ((pRatings && pRatings.level) || (pProj && pProj.level) || ""));
+            const emptyMsg = lvlRaw ? `No MLB stats yet &mdash; currently at <strong>${esc(lvlRaw)}</strong>.` : "No MLB stats yet.";
+            const emptyPullout = isPitcherRole
+              ? `<div class="career-strip"><div class="cs-label">CAREER<br>PITCHING</div>${[["WAR","—"],["W","0"],["L","0"],["ERA","—"],["G","0"],["GS","0"],["SV","0"],["IP","0.0"],["SO","0"],["WHIP","—"]].map(([l,v])=>`<div class="cs-item"><div class="cs-k">${l}</div><div class="cs-v">${v}</div></div>`).join("")}</div>`
+              : `<div class="career-strip"><div class="cs-label">CAREER<br>BATTING</div>${[["WAR","—"],["G","0"],["AB","0"],["H","0"],["HR","0"],["BA","—"],["R","0"],["RBI","0"],["SB","0"],["OPS","—"]].map(([l,v])=>`<div class="cs-item"><div class="cs-k">${l}</div><div class="cs-v">${v}</div></div>`).join("")}</div>`;
+            const emptyContracts = contractsHtml || `<h2 class="section-title">Salaries &amp; Contract History</h2><div class="table-wrap"><table class="stats"><thead><tr><th class="center">Season</th><th class="left">Team</th><th class="left">Owner</th><th class="center">Type</th><th>Amount</th><th class="center">Date</th></tr></thead><tbody><tr><td colspan="6" class="center" style="color:#666;padding:8px;">No contract history recorded yet.</td></tr></tbody></table></div>`;
+            const stdHeaders = isPitcherRole
+              ? ["Season","Age","Team","Lg","WAR","W","L","W-L%","ERA","G","GS","GF","CG","SHO","SV","IP","H","R","ER","HR","BB","IBB","SO","HBP","BK","WP","BF","ERA+","FIP","WHIP"]
+              : ["Season","Age","Team","Lg","WAR","G","PA","AB","R","H","2B","3B","HR","RBI","SB","CS","BB","SO","BA","OBP","SLG","OPS","OPS+","TB","HBP","SH","SF","IBB"];
+            const stdTitle = isPitcherRole ? "Standard Pitching" : "Standard Batting";
+            const emptyStd = `<h2 class="section-title">${stdTitle}</h2>${renderModeTabs(pMode)}<div class="table-wrap"><table class="stats"><thead><tr>${stdHeaders.map((h,i)=>`<th${i<4?' class="center"':""}>${h}</th>`).join("")}</tr></thead><tbody><tr><td colspan="${stdHeaders.length}" class="center" style="color:#666;padding:10px;">${emptyMsg}</td></tr></tbody></table></div>`;
+            return `${emptyPullout}${honorsHtml}${emptyContracts}${emptyStd}${bsPlayerHtml}${pbpPhase1Html}`;
+          })()}`
       }
     `;
   }
@@ -9855,9 +9897,33 @@
       return `<th${classes ? ` class="${classes}"` : ""}${RATING_TIPS[k] ? ` title="${esc(RATING_TIPS[k])}"` : ""}>${esc(lbl)}</th>`;
     };
 
-    const genHead = `<tr><th class="left">Event</th><th class="center">Season</th>${rThClean("HT", "HT", "center")}${rThClean("WT", "WT", "center")}${genCols.map(k => rThClean(k, k)).join("")}</tr>`;
+    // Compute season-aligned Age for every Ratings History row
+    const _baseAgeRaw = (projEntry && hasVal(projEntry.age) && Number(projEntry.age) > 0)
+      ? Number(projEntry.age)
+      : (hasVal(rec.age) && Number(rec.age) > 0 ? Number(rec.age)
+      : (snapCur && hasVal(snapCur.age) && Number(snapCur.age) > 0 ? Number(snapCur.age) : null));
+    const _allSNums = rows
+      .map(rw => { const m = String(rw.season || "").match(/(\d+)/); return m ? Number(m[1]) : 0; })
+      .filter(n => n > 0);
+    const _curSNum = (snapCur && Number(snapCur.season) > 0)
+      ? Number(snapCur.season)
+      : (_allSNums.length ? Math.max(..._allSNums) : Number(STATE.activeSeason || 68));
+    const resolveRowAge = (rw) => {
+      if (rw.cls === "rating-bbref-row" || rw.cls === "rating-proj-row") return "—";
+      if (hasVal(rw.age) && Number(rw.age) > 0) return String(Math.round(Number(rw.age)));
+      if (rw.cls === "rating-current-row") return _baseAgeRaw !== null ? String(Math.round(_baseAgeRaw)) : "—";
+      const m = String(rw.season || "").match(/(\d+)/);
+      if (m && _baseAgeRaw !== null) {
+        const derived = Math.round(_baseAgeRaw) - (_curSNum - Number(m[1]));
+        if (derived >= 14 && derived <= 65) return String(derived);
+      }
+      return "—";
+    };
+
+    const genHead = `<tr><th class="left">Event</th><th class="center">Season</th><th class="center">Age</th>${rThClean("HT", "HT", "center")}${rThClean("WT", "WT", "center")}${genCols.map(k => rThClean(k, k)).join("")}</tr>`;
     const genBody = rows.map(row => {
       const r = row.r || {};
+      const rowAge = resolveRowAge(row);
       const cells = genCols.map(k => {
         if (k === "OV" && row.cls === "rating-bbref-row" && row.ovPm > 0) {
           const tip = `Estimated range: ${row.ovLow}–${row.ovHigh} OV · Assumed league-average coaching baseline; injuries/health-budget recovery not modeled.`;
@@ -9865,13 +9931,14 @@
         }
         return `<td>${fmtRatingVal(r[k])}</td>`;
       }).join("");
-      return `<tr class="${row.cls}"><td class="left">${esc(row.event)}</td><td class="center">${esc(row.season)}</td><td class="center">${fmtRatingVal(row.ht)}</td><td class="center">${fmtRatingVal(row.wt)}</td>${cells}</tr>`;
+      return `<tr class="${row.cls}"><td class="left">${esc(row.event)}</td><td class="center">${esc(row.season)}</td><td class="center">${esc(rowAge)}</td><td class="center">${fmtRatingVal(row.ht)}</td><td class="center">${fmtRatingVal(row.wt)}</td>${cells}</tr>`;
     }).join("");
 
-    const bpHead = `<tr><th class="left">Event</th><th class="center">Season</th>${bpCols.map(([k, lbl]) => rThClean(k, lbl)).join("")}</tr>`;
+    const bpHead = `<tr><th class="left">Event</th><th class="center">Season</th><th class="center">Age</th>${bpCols.map(([k, lbl]) => rThClean(k, lbl)).join("")}</tr>`;
     const bpBody = rows.map(row => {
       const r = row.r || {};
-      return `<tr class="${row.cls}"><td class="left">${esc(row.event)}</td><td class="center">${esc(row.season)}</td>${bpCols.map(([k]) => `<td>${fmtRatingVal(r[k])}</td>`).join("")}</tr>`;
+      const rowAge = resolveRowAge(row);
+      return `<tr class="${row.cls}"><td class="left">${esc(row.event)}</td><td class="center">${esc(row.season)}</td><td class="center">${esc(rowAge)}</td>${bpCols.map(([k]) => `<td>${fmtRatingVal(r[k])}</td>`).join("")}</tr>`;
     }).join("");
 
     const toggleHtml = `
