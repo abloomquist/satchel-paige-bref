@@ -9376,6 +9376,9 @@
     col: "4784",
     kan: "4778",
     mex: "4790",
+    stl: "4776",
+    "st. louis": "4776",
+    "st louis": "4776",
   };
 
   function resolveCanonicalTeamForSeason(fid, seasonNum, fallback) {
@@ -10707,11 +10710,98 @@
     return `<div class="pbp-phase1-wrap"><h2 class="section-title">Advanced Play-by-Play Metrics (S68+)</h2>${blocks.join("")}</div>`;
   }
 
-  function renderProspectRowCells(r, isP, showTeam, showDemand) {
+  const PROSPECT_TOOL_META = {
+    DU: ["DU", "Durability — determines recovery cycle length between appearances/starts"],
+    MK: ["MK", "Makeup (development & consistency)"],
+    HE: ["HE", "Health / injury risk"],
+    PA: ["PA", "Patience / Discipline"],
+    TP: ["TP", "Team Player / Chemistry"],
+    PW: ["PW", "Power (batting)"],
+    CN: ["CN", "Contact (batting)"],
+    BE: ["BE", "Batting Eye (plate discipline / walks)"],
+    bat_RH: ["bRH", "Batting vs. Right-Handed Pitching"],
+    bat_LH: ["bLH", "Batting vs. Left-Handed Pitching"],
+    SP: ["SP", "Speed"],
+    BR: ["BR", "Baserunning"],
+    RA: ["RA", "Fielding Range"],
+    GL: ["GL", "Glove / Hands (error avoidance)"],
+    AS: ["AS", "Arm Strength"],
+    AA: ["AA", "Arm Accuracy"],
+    PC: ["PC", "Pitch Calling / Catcher defense"],
+    VE: ["VE", "Velocity (pitching)"],
+    CT: ["CT", "Control (pitching)"],
+    ST: ["ST", "Stamina — determines how long a pitcher can pitch in a single game"],
+    P1: ["P1", "Primary pitch rating"],
+    P2: ["P2", "Secondary pitch rating"],
+    P3: ["P3", "Third pitch rating"],
+    pit_RH: ["pRH", "Pitching vs. Right-Handed Batters"],
+    pit_LH: ["pLH", "Pitching vs. Left-Handed Batters"],
+    GB: ["GB", "Groundball tendency (pitching)"],
+    PP: ["PP", "PP (pitching profile rating)"],
+  };
+
+  const DEFAULT_H_TOOL_KEYS = ["DU", "MK", "HE", "PA", "TP", "PW", "CN", "BE", "bat_RH", "bat_LH", "SP", "BR", "RA", "GL", "AS", "AA", "PC"];
+  const DEFAULT_P_TOOL_KEYS = ["DU", "MK", "HE", "PA", "TP", "VE", "CT", "ST", "P1", "P2", "P3", "pit_RH", "pit_LH", "GB", "PP"];
+  const LEGACY_H_TOOL_SPEC = [
+    [0, "PW", "PW"], [1, "CN", "CN"], [2, "BE", "BE"], [3, "bat_RH", "bRH"],
+    [4, "SP", "SP"], [5, "RA", "RA"], [6, "GL", "GL"], [8, "MK", "MK"], [9, "HE", "HE"],
+  ];
+  const LEGACY_P_TOOL_SPEC = [
+    [0, "pit_RH", "pRH"], [1, "pit_LH", "pLH"], [2, "CT", "CT"], [3, "P1", "P1"],
+    [4, "P2", "P2"], [5, "P3", "P3"], [6, "ST", "ST"], [7, "DU", "DU"],
+    [8, "VE", "VE"], [9, "GB", "GB"], [10, "MK", "MK"], [11, "HE", "HE"],
+  ];
+
+  function getProspectToolSpec(pIdx, isP) {
+    const keys = pIdx && (isP ? pIdx.p_tool_keys : pIdx.h_tool_keys);
+    if (Array.isArray(keys) && keys.length > 0) {
+      return keys.map((k, idx) => {
+        const meta = PROSPECT_TOOL_META[k] || [k, k];
+        return { idx, key: k, label: meta[0], tip: meta[1] };
+      });
+    }
+    const legacy = isP ? LEGACY_P_TOOL_SPEC : LEGACY_H_TOOL_SPEC;
+    return legacy.map(([idx, key, label]) => {
+      const meta = PROSPECT_TOOL_META[key] || [label, key];
+      return { idx, key, label: meta[0], tip: meta[1] };
+    });
+  }
+
+  function cleanPosLabel(raw) {
+    if (raw === null || raw === undefined) return "";
+    if (Array.isArray(raw)) {
+      const parts = raw.map(x => String(x || "").replace(/['"\[\]]/g, "").trim()).filter(Boolean);
+      return parts.join("/");
+    }
+    let s = String(raw).trim();
+    if (!s) return "";
+    if (s.startsWith("[") || s.includes("'")) {
+      const inner = s.replace(/^\[+|\]+$/g, "");
+      const parts = inner.split(",").map(x => x.replace(/['"\[\]\s]+/g, "").trim()).filter(Boolean);
+      if (parts.length) return parts.join("/");
+    }
+    return s.replace(/^\[+|\]+$/g, "").replace(/['"]/g, "").trim();
+  }
+
+  function hasRealAge(age) {
+    if (age === null || age === undefined || age === "") return false;
+    const n = Number(age);
+    return Number.isFinite(n) && n > 0;
+  }
+
+  function fmtProspectAge(r) {
+    if (!r || !hasRealAge(r.age)) return `<span title="Age unavailable">&mdash;</span>`;
+    const n = Number(r.age);
+    return r.ae ? `<span class="age-est" title="Estimated age from snapshot history">${n}</span>` : String(n);
+  }
+
+  function renderProspectRowCells(r, isP, showTeam, showDemand, toolSpec) {
     const t = r.t || [];
+    const spec = Array.isArray(toolSpec) && toolSpec.length ? toolSpec : getProspectToolSpec(null, isP);
     const predOv = `${r.pred_ov}${r.pm > 0 ? ` <span class="pm-band">&plusmn;${r.pm}</span>` : ""}`;
     const projStr = r.proj_ov !== null && r.proj_ov !== undefined ? String(r.proj_ov) : "—";
-    const ageHtml = r.ae ? `<span class="age-est" title="Estimated age from snapshot history">${r.age}</span>` : String(r.age);
+    const ageHtml = fmtProspectAge(r);
+    const posStr = cleanPosLabel(r.pos) || "—";
     const discCls = r.disc >= 15 ? "disc-strong" : (r.disc > 0 ? "disc-pos" : (r.disc < 0 ? "disc-neg" : ""));
     const discStr = r.disc > 0 ? `+${r.disc}` : String(r.disc);
     const teamAbbr = r.fid ? getCanonicalAbbr(r.fid, r.fid) : (r.prev_team || (r.prev_fid ? getCanonicalAbbr(r.prev_fid, r.prev_fid) : ""));
@@ -10730,13 +10820,14 @@
       const ds = Array.isArray(r.ditr_s) && r.ditr_s.length ? r.ditr_s.map(s => `S${s}`).join(", ") : "";
       badges.push(`<span class="status-badge badge-ditr" title="Diamond in the Rough${ds ? ` (${ds})` : ""} — excluded from projection training">DITR${ds ? ` ${esc(ds)}` : ""}</span>`);
     }
-    const toolCells = isP
-      ? `<td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${t[4]}</td><td>${t[5]}</td><td>${t[6]}</td><td>${t[7]}</td><td>${t[8]}</td><td>${t[9]}</td><td>${t[10]}</td><td>${t[11]}</td>`
-      : `<td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${t[4]}</td><td>${t[5]}</td><td>${t[6]}</td><td>${t[8]}</td><td>${t[9]}</td>`;
+    const toolCells = spec.map(sp => {
+      const v = t[sp.idx];
+      return `<td>${v !== null && v !== undefined && v !== "" ? esc(v) : "—"}</td>`;
+    }).join("");
     const estCell = isP
       ? `<td><strong>${r.era_plus}</strong> <span class="pm-band">(${fmtDec(r.era, 2)})</span></td>`
       : `<td><strong>${r.ops_plus}</strong> <span class="pm-band">(${fmtRate(r.ops, 3)})</span></td>`;
-    return `<td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.name)}</strong></a>${badges.join("")}</td>${teamCell}<td class="center">${levelBadgeHtml(r.level)}</td><td class="center">${esc(r.pos)}</td><td class="center">${ageHtml}</td><td>${r.cur_ov}</td><td><strong>${predOv}</strong></td><td>${projStr}</td>${demandCell}${toolCells}${estCell}<td class="${discCls}">${discStr}</td>`;
+    return `<td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.name)}</strong></a>${badges.join("")}</td>${teamCell}<td class="center">${levelBadgeHtml(r.level)}</td><td class="center">${esc(posStr)}</td><td class="center">${ageHtml}</td><td>${r.cur_ov}</td><td><strong>${predOv}</strong></td><td>${projStr}</td>${demandCell}${toolCells}${estCell}<td class="${discCls}">${discStr}</td>`;
   }
 
   function renderTeamMilbSection(fid, pIdx) {
@@ -10747,23 +10838,22 @@
     const lv = STATE.teamMilbLevel || "ALL";
     const role = STATE.teamMilbRole || "B";
     const isP = role === "P" || role === "SP" || role === "RP";
+    const toolSpec = getProspectToolSpec(pIdx, isP);
     const rows = pIdx.rows.filter(r => {
       if (String(r.fid) !== fStr) return false;
       if (r.level === "ML") return false;
       if (lv !== "ALL" && r.level !== lv) return false;
       if (role === "B" && r.role !== "B") return false;
       if (role === "P" && r.role !== "P") return false;
-      if (role === "SP" && !(r.role === "P" && r.pos === "SP")) return false;
-      if (role === "RP" && !(r.role === "P" && r.pos === "RP")) return false;
+      const pClean = cleanPosLabel(r.pos);
+      if (role === "SP" && !(r.role === "P" && pClean === "SP")) return false;
+      if (role === "RP" && !(r.role === "P" && pClean === "RP")) return false;
       return true;
     });
     rows.sort((a, b) => isP ? (b.era_plus - a.era_plus) : (b.ops_plus - a.ops_plus));
 
-    const toolHead = isP
-      ? `<th title="Pitching vs. RHB">pRH</th><th title="Pitching vs. LHB">pLH</th><th title="Control">CT</th><th title="Primary pitch">P1</th><th title="Secondary pitch">P2</th><th title="Third pitch">P3</th><th title="Stamina — determines how long a pitcher can pitch in a single game">ST</th><th title="Durability — determines recovery cycle length between appearances/starts">DU</th><th title="Velocity">VE</th><th title="Groundball %">GB</th><th title="Makeup">MK</th><th title="Health">HE</th>`
-      : `<th title="Power">PW</th><th title="Contact">CN</th><th title="Batting Eye">BE</th><th title="Batting vs. RHP">bRH</th><th title="Speed">SP</th><th title="Range">RA</th><th title="Glove">GL</th><th title="Makeup">MK</th><th title="Health">HE</th>`;
-
-    const trs = rows.map(r => `<tr>${renderProspectRowCells(r, isP, false)}</tr>`).join("");
+    const toolHead = toolSpec.map(sp => `<th title="${esc(sp.tip)}">${esc(sp.label)}</th>`).join("");
+    const trs = rows.map(r => `<tr>${renderProspectRowCells(r, isP, false, false, toolSpec)}</tr>`).join("");
     const allLevels = ["ALL", "AAA", "AA", "High A", "Low A", "Rookie"];
     return `
       <h2 class="section-title">Minor League System (${rows.length})</h2>
@@ -10780,7 +10870,7 @@
         </div>
         <span style="margin-left:auto;font-size:11px;color:#666;">Sorted by Predicted MLB ${isP ? "ERA+" : "OPS+"} &middot; <a href="#/prospects">League-wide Prospects &rarr;</a></span>
       </div>
-      ${rows.length ? `<div class="table-wrap"><table class="stats"><thead><tr><th class="left">Player</th><th class="center">Level</th><th class="center">Pos</th><th class="center">Age</th><th>Cur OV</th><th>Pred OV</th><th>Proj OV</th>${toolHead}<th>Est ${isP ? "ERA+" : "OPS+"}</th><th title="OV Discount / Sleeper Score: predicted MLB output minus typical output for this OV">Sleeper</th></tr></thead><tbody>${trs}</tbody></table></div>` : `<div class="empty-note">No players match these filters.</div>`}
+      ${rows.length ? `<div class="table-wrap prospects-table-wrap"><table class="stats prospects-table"><thead><tr><th class="left">Player</th><th class="center">Level</th><th class="center">Pos</th><th class="center">Age</th><th>Cur OV</th><th>Pred OV</th><th>Proj OV</th>${toolHead}<th>Est ${isP ? "ERA+" : "OPS+"}</th><th title="OV Discount / Sleeper Score: predicted MLB output minus typical output for this OV">Sleeper</th></tr></thead><tbody>${trs}</tbody></table></div>` : `<div class="empty-note">No players match these filters.</div>`}
     `;
   }
 
@@ -10792,21 +10882,23 @@
     }
     const pf = STATE.prospectFilters;
     const isP = pf.role === "P" || pf.role === "SP" || pf.role === "RP";
+    const toolSpec = getProspectToolSpec(pIdx, isP);
     const maxAgeNum = pf.maxAge !== "" ? Number(pf.maxAge) : null;
 
     const filtered = pIdx.rows.filter(r => {
       const isFaLv = r.level === "FA_ML" || r.level === "FA_MILB" || r.level === "FA_TC";
+      const pClean = cleanPosLabel(r.pos);
       if (pf.level === "MILB" && (r.level === "ML" || isFaLv)) return false;
       if (pf.level === "FA_ALL" && !isFaLv) return false;
       if (pf.level !== "MILB" && pf.level !== "ALL" && pf.level !== "FA_ALL" && r.level !== pf.level) return false;
       if (pf.role === "B" && r.role !== "B") return false;
       if (pf.role === "P" && r.role !== "P") return false;
-      if (pf.role === "SP" && !(r.role === "P" && r.pos === "SP")) return false;
-      if (pf.role === "RP" && !(r.role === "P" && r.pos === "RP")) return false;
+      if (pf.role === "SP" && !(r.role === "P" && pClean === "SP")) return false;
+      if (pf.role === "RP" && !(r.role === "P" && pClean === "RP")) return false;
       if (pf.excludeKC && String(r.fid) === "4778") return false;
       if (pf.fid !== "ALL" && String(r.fid) !== String(pf.fid)) return false;
-      if (pf.pos !== "ALL" && r.pos !== pf.pos) return false;
-      if (maxAgeNum && !isNaN(maxAgeNum) && r.age > maxAgeNum) return false;
+      if (pf.pos !== "ALL" && pClean !== pf.pos) return false;
+      if (maxAgeNum && !isNaN(maxAgeNum) && (!hasRealAge(r.age) || Number(r.age) > maxAgeNum)) return false;
       if (pf.flagFilter === "DITR" && !r.is_ditr) return false;
       if (pf.flagFilter === "TC" && !r.is_tc) return false;
       if (pf.flagFilter === "EVER_TC" && !r.ever_tc) return false;
@@ -10817,8 +10909,8 @@
     const sortKey = pf.sortKey || (isP ? "era_plus" : "ops_plus");
     const dir = pf.sortDir || -1;
     const getSortVal = (r, k) => {
-      if (k === "name") return r.name;
-      if (k === "age") return r.age;
+      if (k === "name") return r.name || "";
+      if (k === "age") return hasRealAge(r.age) ? Number(r.age) : null;
       if (k === "cur_ov") return r.cur_ov;
       if (k === "pred_ov") return r.pred_ov;
       if (k === "proj_ov") return r.proj_ov === null ? -1 : r.proj_ov;
@@ -10831,6 +10923,13 @@
     };
     filtered.sort((a, b) => {
       const va = getSortVal(a, sortKey), vb = getSortVal(b, sortKey);
+      if (sortKey === "age") {
+        const aMissing = va === null, bMissing = vb === null;
+        if (aMissing && bMissing) return 0;
+        if (aMissing) return 1;
+        if (bMissing) return -1;
+        return dir * (va - vb);
+      }
       if (typeof va === "string") return dir * va.localeCompare(vb);
       return dir * (va - vb);
     });
@@ -10841,11 +10940,15 @@
     pf.page = page;
     const pageRows = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
+    const isFaView = pf.level === "FA_ALL" || pf.level === "FA_ML" || pf.level === "FA_MILB" || pf.level === "FA_TC" || pf.flagFilter === "FA" || pf.flagFilter === "TC";
+    const showDemand = isFaView || pageRows.some(r => r.fa_demand !== null && r.fa_demand !== undefined && Number(r.fa_demand) > 0);
+
     const teamsSet = new Set();
     const posSet = new Set();
     pIdx.rows.forEach(r => {
       if (r.fid) teamsSet.add(String(r.fid));
-      if (r.pos && ((isP && r.role === "P") || (!isP && r.role === "B"))) posSet.add(r.pos);
+      const pClean = cleanPosLabel(r.pos);
+      if (pClean && ((isP && r.role === "P") || (!isP && r.role === "B"))) posSet.add(pClean);
     });
     const teamOpts = Array.from(teamsSet).sort((a, b) => getCanonicalTeamName(a, a).localeCompare(getCanonicalTeamName(b, b)));
     const posOpts = Array.from(posSet).sort();
@@ -10854,11 +10957,11 @@
       const arrow = sortKey === k ? (dir < 0 ? " &darr;" : " &uarr;") : "";
       return `<th class="sortable-th${cls ? " " + cls : ""}" data-prospect-sort="${k}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(lbl)}${arrow}</th>`;
     };
-    const toolHead = isP
-      ? `${sTh("t0", "pRH", "Pitching vs. RHB")}${sTh("t1", "pLH", "Pitching vs. LHB")}${sTh("t2", "CT", "Control")}${sTh("t3", "P1", "Primary pitch")}${sTh("t4", "P2", "Secondary pitch")}${sTh("t5", "P3", "Third pitch")}${sTh("t6", "ST", "Stamina — determines how long a pitcher can pitch in a single game")}${sTh("t7", "DU", "Durability — determines recovery cycle length between appearances/starts")}${sTh("t8", "VE", "Velocity")}${sTh("t9", "GB", "Groundball %")}${sTh("t10", "MK", "Makeup (dev & consistency)")}${sTh("t11", "HE", "Health / injury risk")}`
-      : `${sTh("t0", "PW", "Power")}${sTh("t1", "CN", "Contact")}${sTh("t2", "BE", "Batting Eye")}${sTh("t3", "bRH", "Batting vs. RHP")}${sTh("t4", "SP", "Speed")}${sTh("t5", "RA", "Fielding Range")}${sTh("t6", "GL", "Glove / Hands")}${sTh("t8", "MK", "Makeup (dev & consistency)")}${sTh("t9", "HE", "Health / injury risk")}`;
+    const toolHead = toolSpec.map(sp => sTh(`t${sp.idx}`, sp.label, sp.tip)).join("");
+    const askHead = showDemand ? sTh("fa_demand", "Ask", "Free Agent asking salary", "right") : "";
+    const totalCols = 9 + (showDemand ? 1 : 0) + toolSpec.length;
 
-    const trs = pageRows.map(r => `<tr>${renderProspectRowCells(r, isP, true, true)}</tr>`).join("");
+    const trs = pageRows.map(r => `<tr>${renderProspectRowCells(r, isP, true, showDemand, toolSpec)}</tr>`).join("");
     const levels = [["MILB", "MiLB Only"], ["ALL", "All Levels"], ["FA_ALL", "All FAs + TC"], ["FA_ML", "FA - ML"], ["FA_MILB", "FA - MiLB"], ["FA_TC", "Tryout Camp"], ["AAA", "AAA"], ["AA", "AA"], ["High A", "High A"], ["Low A", "Low A"], ["Rookie", "Rookie"], ["ML", "ML"]];
 
     return `
@@ -10895,7 +10998,7 @@
         <span>Showing <strong>${filtered.length ? page * pageSize + 1 : 0}–${Math.min(filtered.length, (page + 1) * pageSize)}</strong> of <strong>${fmtInt(filtered.length)}</strong></span>
         ${totalPages > 1 ? `<button type="button" class="btn" data-prospect-page="${page - 1}"${page <= 0 ? " disabled" : ""}>&larr; Prev</button><span>Page ${page + 1} / ${totalPages}</span><button type="button" class="btn" data-prospect-page="${page + 1}"${page >= totalPages - 1 ? " disabled" : ""}>Next &rarr;</button>` : ""}
       </div>
-      <div class="table-wrap"><table class="stats"><thead><tr>${sTh("name", "Player", "", "left")}<th class="center">Team</th><th class="center">Level</th><th class="center">Pos</th>${sTh("age", "Age", "Dotted underline = estimated from snapshot history", "center")}${sTh("cur_ov", "Cur OV")}${sTh("pred_ov", "Pred OV", "BBRef Predicted OV with ± uncertainty band")}${sTh("proj_ov", "Proj OV", "In-game Projected OV")}${sTh("fa_demand", "Ask", "Free Agent asking salary", "right")}${toolHead}${sTh(isP ? "era_plus" : "ops_plus", isP ? "Est ERA+" : "Est OPS+", "Predicted MLB output from BBRef Predicted ratings")}${sTh("disc", "Sleeper", "OV Discount / Sleeper Score: predicted MLB output minus typical output for this OV")}</tr></thead><tbody>${trs || `<tr><td colspan="22" class="center" style="padding:14px;color:#666;">No matching players.</td></tr>`}</tbody></table></div>
+      <div class="table-wrap prospects-table-wrap"><table class="stats prospects-table"><thead><tr>${sTh("name", "Player", "", "left")}<th class="center">Team</th><th class="center">Level</th><th class="center">Pos</th>${sTh("age", "Age", "Dotted underline = estimated from snapshot history; — = unavailable", "center")}${sTh("cur_ov", "Cur OV")}${sTh("pred_ov", "Pred OV", "BBRef Predicted OV with ± uncertainty band")}${sTh("proj_ov", "Proj OV", "In-game Projected OV")}${askHead}${toolHead}${sTh(isP ? "era_plus" : "ops_plus", isP ? "Est ERA+" : "Est OPS+", "Predicted MLB output from BBRef Predicted ratings")}${sTh("disc", "Sleeper", "OV Discount / Sleeper Score: predicted MLB output minus typical output for this OV")}</tr></thead><tbody>${trs || `<tr><td colspan="${totalCols}" class="center" style="padding:14px;color:#666;">No matching players.</td></tr>`}</tbody></table></div>
     `;
   }
 
