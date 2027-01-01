@@ -5159,7 +5159,7 @@
       <h1 class="page-title">Satchel Paige Seasons</h1>
       ${dhNote}
       <div class="table-wrap">
-        <table class="bref-table" id="tbl-seasons" style="white-space:nowrap;">
+        <table class="stats" id="tbl-seasons" style="white-space:nowrap;">
           <thead><tr>${theadHtml}</tr></thead>
           <tbody>${tableRowsHtml}</tbody>
         </table>
@@ -5596,7 +5596,11 @@
         const lgRaw = String(a.league || "").toUpperCase();
         const lg = lgRaw.includes("AL") ? "AL" : (lgRaw.includes("NL") ? "NL" : "");
         const tm = resolveAwTeam({ team: a.franchise || a.team || "", fid: a.fid });
-        const pos = String(a.pos || a.position || "").trim();
+        let pos = String(a.pos || a.position || "").trim().toUpperCase();
+        if (!pos && a.award) {
+          const pm = String(a.award).match(/\b(P|C|1B|2B|3B|SS|LF|CF|RF|DH|OF)\b/i);
+          if (pm) pos = pm[1].toUpperCase();
+        }
         const entry = { player: pName, slug: pSlug, lg, pos, team: tm.abbr, teamFull: tm.full, fid: tm.fid, award: a.award, season: sn };
 
         if (awLow.includes("fireman") && sn && lg) {
@@ -5657,7 +5661,7 @@
       }).join("");
       return `${titleHdr}
         <div class="table-wrap">
-          <table class="bref-table" id="tbl-awards">
+          <table class="stats" id="tbl-awards">
             <thead><tr>
               <th class="center">Year</th>
               <th class="left">MVP</th>
@@ -5679,22 +5683,127 @@
       const selSeason = (STATE.awardsSeason && seasonalAwards[STATE.awardsSeason]) ? Number(STATE.awardsSeason) : awSeasonsDesc[0];
       STATE.awardsSeason = selSeason;
       const sData = seasonalAwards[selSeason];
+
+      // Load selected season's stats (gracefully ignoring missing seasons) to resolve missing positions
+      try { await ensureSeasonLoaded(selSeason); } catch (_) {}
+      const sStats = (STATE.seasonsCache && STATE.seasonsCache[selSeason]) ? STATE.seasonsCache[selSeason] : {};
+      const pIdxMap = buildPlayerIndex() || {};
+
+      const POS_ORDER = ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH", "OF", "IF", "UTIL"];
+      const posRank = (p) => {
+        const up = String(p || "").trim().toUpperCase();
+        const i = POS_ORDER.indexOf(up);
+        return i >= 0 ? i : 99;
+      };
+      const parseInn = (v) => {
+        if (v === null || v === undefined || v === "") return 0;
+        const s = String(v).trim();
+        const parts = s.split(".");
+        const whole = parseInt(parts[0], 10) || 0;
+        const frac = parts[1] ? (parseInt(parts[1], 10) || 0) : 0;
+        return whole + (frac / 3);
+      };
+
+      // Build best-fielding / batting / pitching position lookup for selSeason
+      const fldBest = {};     // slug -> { pos, inn, gs, g, fid }
+      const fldBestFid = {};  // slug|fid -> { pos, inn, gs, g }
+      const batPos = {};      // slug -> pos
+      const batPosFid = {};   // slug|fid -> pos
+      const pitSet = new Set();
+
+      if (Array.isArray(sStats.fielding)) {
+        sStats.fielding.forEach(fr => {
+          const sl = slugify(fr.player || fr.name || "");
+          const pos = String(fr.pos || fr.Pos || "").trim().toUpperCase();
+          if (!sl || !pos) return;
+          const inn = parseInn(fr.Inn !== undefined ? fr.Inn : fr.inn);
+          const gs = Number(fr.GS !== undefined ? fr.GS : (fr.gs || 0)) || 0;
+          const g = Number(fr.GP !== undefined ? fr.GP : (fr.G !== undefined ? fr.G : (fr.g || 0))) || 0;
+          const fkey = fr.fid ? `${sl}|${fr.fid}` : "";
+          const better = (cur) => !cur || inn > cur.inn || (inn === cur.inn && gs > cur.gs) || (inn === cur.inn && gs === cur.gs && g > cur.g);
+          if (better(fldBest[sl])) fldBest[sl] = { pos, inn, gs, g };
+          if (fkey && better(fldBestFid[fkey])) fldBestFid[fkey] = { pos, inn, gs, g };
+        });
+      }
+      if (Array.isArray(sStats.batting)) {
+        sStats.batting.forEach(br => {
+          const sl = slugify(br.player || br.name || "");
+          const pos = String(br.Pos || br.pos || "").trim().toUpperCase();
+          if (!sl || !pos) return;
+          if (!batPos[sl]) batPos[sl] = pos;
+          if (br.fid && !batPosFid[`${sl}|${br.fid}`]) batPosFid[`${sl}|${br.fid}`] = pos;
+        });
+      }
+      if (Array.isArray(sStats.pitching)) {
+        sStats.pitching.forEach(pr => {
+          const sl = slugify(pr.player || pr.name || "");
+          if (sl) pitSet.add(sl);
+        });
+      }
+
+      const resolveAwPos = (r) => {
+        if (r.pos) return String(r.pos).trim().toUpperCase();
+        const sl = r.slug || slugify(r.player || "");
+        const fkey = (sl && r.fid) ? `${sl}|${r.fid}` : "";
+        if (fkey && fldBestFid[fkey]) return fldBestFid[fkey].pos;
+        if (sl && fldBest[sl]) return fldBest[sl].pos;
+        if (fkey && batPosFid[fkey]) return batPosFid[fkey];
+        if (sl && batPos[sl]) return batPos[sl];
+        if (sl && pitSet.has(sl)) return "P";
+        const bio = pIdxMap[sl];
+        if (bio && bio.pos) {
+          const bp = String(bio.pos).split(/[\/,\s]+/)[0].trim().toUpperCase();
+          if (bp) return bp;
+        }
+        return "";
+      };
+
       const picker = `<div class="milb-filter-bar" style="margin-bottom:10px;">
         <label>Season:
           <select id="aw-season-sel">${awSeasonsDesc.map(s => `<option value="${s}"${s === selSeason ? " selected" : ""}>Season ${s}</option>`).join("")}</select>
         </label>
       </div>`;
+
+      const renderLeagueTable = (lgLabel, rows) => {
+        const sorted = rows.slice().sort((a, b) =>
+          (posRank(a._pos) - posRank(b._pos)) ||
+          (a._pos || "ZZZ").localeCompare(b._pos || "ZZZ") ||
+          (a.player || "").localeCompare(b.player || "")
+        );
+        const trs = sorted.map(r => `<tr>
+          <td class="center" style="width:42px;font-weight:700;">${esc(r._pos || "—")}</td>
+          <td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.player)}</strong></a></td>
+          <td class="center" style="width:70px;">${r.fid ? `<a href="#/teams/${esc(r.fid)}/${selSeason}" title="${esc(r.teamFull || r.team || "")}">${esc(r.team || r.fid)}</a>` : esc(r.team || "—")}</td>
+        </tr>`).join("");
+        return `<div class="aw-lg-col">
+          <div class="aw-lg-subhead">${esc(lgLabel)} (${sorted.length})</div>
+          <div class="table-wrap" style="margin-bottom:0;">
+            <table class="stats">
+              <thead><tr><th class="center">Pos</th><th class="left">Player</th><th class="center">Team</th></tr></thead>
+              <tbody>${trs}</tbody>
+            </table>
+          </div>
+        </div>`;
+      };
+
       const renderGridSection = (heading, rows) => {
         if (!rows || !rows.length) return "";
-        const sorted = rows.slice().sort((a, b) => (a.lg || "").localeCompare(b.lg || "") || (a.pos || "").localeCompare(b.pos || "") || (a.player || "").localeCompare(b.player || ""));
-        const trs = sorted.map(r => `<tr>
-          <td class="center">${esc(r.lg || "—")}</td>
-          <td class="center">${esc(r.pos || "—")}</td>
-          <td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.player)}</strong></a></td>
-          <td class="center">${r.fid ? `<a href="#/teams/${esc(r.fid)}/${selSeason}">${esc(r.team || r.fid)}</a>` : esc(r.team || "—")}</td>
-        </tr>`).join("");
-        return `<h2 class="section-title">${esc(heading)} (${sorted.length})</h2>
-          <div class="table-wrap"><table class="bref-table"><thead><tr><th class="center">Lg</th><th class="center">Pos</th><th class="left">Player</th><th class="center">Team</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+        const enriched = rows.map(r => Object.assign({}, r, { _pos: resolveAwPos(r) }));
+        const alRows = enriched.filter(r => r.lg === "AL");
+        const nlRows = enriched.filter(r => r.lg === "NL");
+        const otherRows = enriched.filter(r => r.lg !== "AL" && r.lg !== "NL");
+        let body = "";
+        if (alRows.length && nlRows.length) {
+          body = `<div class="aw-lg-grid">${renderLeagueTable("American League", alRows)}${renderLeagueTable("National League", nlRows)}</div>`;
+        } else {
+          const singleRows = alRows.length ? alRows : (nlRows.length ? nlRows : enriched);
+          const lbl = alRows.length ? "American League" : (nlRows.length ? "National League" : "All");
+          body = renderLeagueTable(lbl, singleRows);
+        }
+        if (otherRows.length && (alRows.length || nlRows.length)) {
+          body += `<div style="margin-top:10px;">${renderLeagueTable("Other", otherRows)}</div>`;
+        }
+        return `<section class="aw-seasonal-sec"><h2 class="section-title">${esc(heading)} (${enriched.length})</h2>${body}</section>`;
       };
       return `${titleHdr}${picker}
         ${renderGridSection(`Season ${selSeason} Gold Gloves`, sData.gg)}
@@ -5714,29 +5823,29 @@
         .filter(x => x.total > 0 || x.ws > 0)
         .sort((a, b) => (b[fSort] - a[fSort]) || (b.ws - a.ws) || (b.total - a.total) || a.name.localeCompare(b.name));
 
-      const pTh = (k, lbl) => `<th class="sortable-th center" data-aw-pl-sort="${k}">${lbl}${pSort === k ? " &darr;" : ""}</th>`;
-      const fTh = (k, lbl) => `<th class="sortable-th center" data-aw-fr-sort="${k}">${lbl}${fSort === k ? " &darr;" : ""}</th>`;
+      const pTh = (k, lbl) => `<th class="sortable-th" data-aw-pl-sort="${k}">${lbl}${pSort === k ? " &darr;" : ""}</th>`;
+      const fTh = (k, lbl) => `<th class="sortable-th" data-aw-fr-sort="${k}">${lbl}${fSort === k ? " &darr;" : ""}</th>`;
 
       const pTrs = plRows.map(r => `<tr>
         <td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.name)}</strong></a></td>
-        <td class="center">${r.mvp || "—"}</td><td class="center">${r.cy || "—"}</td><td class="center">${r.roy || "—"}</td><td class="center">${r.fm || "—"}</td>
-        <td class="center">${r.gg || "—"}</td><td class="center">${r.ss || "—"}</td><td class="center">${r.as || "—"}</td>
-        <td class="center"><strong>${r.total}</strong></td>
+        <td${r.mvp ? "" : ' class="num-muted"'}>${r.mvp || "—"}</td><td${r.cy ? "" : ' class="num-muted"'}>${r.cy || "—"}</td><td${r.roy ? "" : ' class="num-muted"'}>${r.roy || "—"}</td><td${r.fm ? "" : ' class="num-muted"'}>${r.fm || "—"}</td>
+        <td${r.gg ? "" : ' class="num-muted"'}>${r.gg || "—"}</td><td${r.ss ? "" : ' class="num-muted"'}>${r.ss || "—"}</td><td${r.as ? "" : ' class="num-muted"'}>${r.as || "—"}</td>
+        <td class="bold">${r.total}</td>
       </tr>`).join("");
 
       const fTrs = frRows.map(r => `<tr>
         <td class="left"><a href="#/teams/${esc(r.fid)}"><strong>${esc(r.name)}</strong></a></td>
-        <td class="center"><strong>${r.ws || "—"}</strong></td>
-        <td class="center">${r.mvp || "—"}</td><td class="center">${r.cy || "—"}</td><td class="center">${r.roy || "—"}</td><td class="center">${r.fm || "—"}</td>
-        <td class="center">${r.gg || "—"}</td><td class="center">${r.ss || "—"}</td><td class="center">${r.as || "—"}</td>
-        <td class="center"><strong>${r.total}</strong></td>
+        <td class="${r.ws ? "bold" : "num-muted"}">${r.ws || "—"}</td>
+        <td${r.mvp ? "" : ' class="num-muted"'}>${r.mvp || "—"}</td><td${r.cy ? "" : ' class="num-muted"'}>${r.cy || "—"}</td><td${r.roy ? "" : ' class="num-muted"'}>${r.roy || "—"}</td><td${r.fm ? "" : ' class="num-muted"'}>${r.fm || "—"}</td>
+        <td${r.gg ? "" : ' class="num-muted"'}>${r.gg || "—"}</td><td${r.ss ? "" : ' class="num-muted"'}>${r.ss || "—"}</td><td${r.as ? "" : ' class="num-muted"'}>${r.as || "—"}</td>
+        <td class="bold">${r.total}</td>
       </tr>`).join("");
 
       return `${titleHdr}
         <h2 class="section-title">Multi-Time Winners</h2>
-        <div class="table-wrap"><table class="bref-table"><thead><tr><th class="left">Player</th>${pTh("mvp","MVP")}${pTh("cy","Cy")}${pTh("roy","ROY")}${pTh("fm","FM")}${pTh("gg","GG")}${pTh("ss","SS")}${pTh("as","AS")}${pTh("total","Total")}</tr></thead><tbody>${pTrs || `<tr><td colspan="9" class="center">No awards recorded.</td></tr>`}</tbody></table></div>
+        <div class="table-wrap"><table class="stats"><thead><tr><th class="left">Player</th>${pTh("mvp","MVP")}${pTh("cy","Cy")}${pTh("roy","ROY")}${pTh("fm","FM")}${pTh("gg","GG")}${pTh("ss","SS")}${pTh("as","AS")}${pTh("total","Total")}</tr></thead><tbody>${pTrs || `<tr><td colspan="9" class="center">No awards recorded.</td></tr>`}</tbody></table></div>
         <h2 class="section-title" style="margin-top:16px;">Franchise Award Totals</h2>
-        <div class="table-wrap"><table class="bref-table"><thead><tr><th class="left">Franchise</th>${fTh("ws","WS")}${fTh("mvp","MVP")}${fTh("cy","Cy")}${fTh("roy","ROY")}${fTh("fm","FM")}${fTh("gg","GG")}${fTh("ss","SS")}${fTh("as","AS")}${fTh("total","Total")}</tr></thead><tbody>${fTrs || `<tr><td colspan="10" class="center">No franchise awards recorded.</td></tr>`}</tbody></table></div>`;
+        <div class="table-wrap"><table class="stats"><thead><tr><th class="left">Franchise</th>${fTh("ws","WS")}${fTh("mvp","MVP")}${fTh("cy","Cy")}${fTh("roy","ROY")}${fTh("fm","FM")}${fTh("gg","GG")}${fTh("ss","SS")}${fTh("as","AS")}${fTh("total","Total")}</tr></thead><tbody>${fTrs || `<tr><td colspan="10" class="center">No franchise awards recorded.</td></tr>`}</tbody></table></div>`;
     }
 
     // ---- TAB 5: Hall of Fame ----
@@ -5768,21 +5877,24 @@
           <td class="center">${esc(h.pos || "—")}</td>
           <td class="center">${tmHtml}</td>
           <td class="left" style="white-space:nowrap;">${esc(fmtHofStatsLine(h.stats))}</td>
-          <td class="left" style="font-size:11.5px;">${esc(h.awards_line || "—")}</td>
+          <td class="left aw-wrap-cell">${esc(h.awards_line || "—")}</td>
         </tr>`;
       }).join("");
       return `${titleHdr}
         <h2 class="section-title">Hardball Hall of Fame (${inductees.length})</h2>
-        <div class="table-wrap"><table class="bref-table"><thead><tr>${hTh("season","Inducted","center")}${hTh("name","Player","left")}${hTh("pos","Pos","center")}${hTh("team","Franchise","center")}<th class="left">Headline Stats</th><th class="left">Honors</th></tr></thead><tbody>${hRows}</tbody></table></div>`;
+        <div class="table-wrap"><table class="stats"><thead><tr>${hTh("season","Inducted","center")}${hTh("name","Player","left")}${hTh("pos","Pos","center")}${hTh("team","Franchise","center")}<th class="left">Headline Stats</th><th class="left">Honors</th></tr></thead><tbody>${hRows}</tbody></table></div>`;
     }
 
     // ---- TAB 4: Triple Crown & Yearly Stat Titles ----
     await ensureAllSeasonsLoaded();
     const lgFilter = STATE.awardsTitleLg || "MLB";
-    if (!STATE.awardsTitlesCache) {
-      const seasonsDesc = getLoadedSeasonsDesc();
+    const seasonsDesc = getLoadedSeasonsDesc();
+    const cacheKey = seasonsDesc.join(",");
+    if (!STATE.awardsTitlesCache || STATE.awardsTitlesCache.key !== cacheKey) {
       const byLg = { MLB: [], AL: [], NL: [] };
       const tripleCrowns = [];
+      let hasAnyOpsPlus = false;
+      let hasAnyWar = false;
       const rowLg = (r) => {
         const s = String(r.lg || r.league || "").toUpperCase();
         return s.includes("AL") ? "AL" : (s.includes("NL") ? "NL" : "");
@@ -5798,7 +5910,7 @@
         return best ? { player: best.player || best.name || "", slug: slugify(best.player || best.name || ""), val: bestV } : null;
       };
       seasonsDesc.forEach(sn => {
-        const sd = STATE.seasonsCache[sn] || {};
+        const sd = (STATE.seasonsCache && STATE.seasonsCache[sn]) || {};
         const batAll = Array.isArray(sd.batting) ? sd.batting : [];
         const pitAll = Array.isArray(sd.pitching) ? sd.pitching : [];
         if (!batAll.length && !pitAll.length) return;
@@ -5814,11 +5926,13 @@
           const rbiL = bestOf(bats, r => num(r.RBI), null, false);
           const sbL = bestOf(bats, r => num(r.SB), null, false);
           const opsL = bestOf(bats, r => hasVal(r.OPS_PLUS) ? num(r.OPS_PLUS) : (hasVal(r.OPS) ? num(r.OPS) : null), r => (num(r.PA) || num(r.AB)) >= minPA, false);
+          if (opsL && opsL.val > 5) hasAnyOpsPlus = true;
           const eraL = bestOf(pits, r => { const ip = ipToThirds(r.IP, r.IP_str) / 3; return ip > 0 ? (num(r.ER) * 9) / ip : null; }, r => (ipToThirds(r.IP, r.IP_str) / 3) >= minIP, true);
           const soL = bestOf(pits, r => num(r.SO), null, false);
           const wL = bestOf(pits, r => num(r.W), null, false);
           const svL = bestOf(pits, r => num(r.SV), null, false);
           const warL = bestOf(bats.concat(pits), r => hasVal(r.WAR) ? num(r.WAR) : null, null, false);
+          if (warL) hasAnyWar = true;
           byLg[lg].push({ season: sn, baL, hrL, rbiL, sbL, opsL, eraL, soL, wL, svL, warL });
           if (lg !== "MLB") {
             if (baL && hrL && rbiL && baL.slug && baL.slug === hrL.slug && hrL.slug === rbiL.slug) {
@@ -5830,7 +5944,7 @@
           }
         });
       });
-      STATE.awardsTitlesCache = { byLg, tripleCrowns };
+      STATE.awardsTitlesCache = { key: cacheKey, byLg, tripleCrowns, hasAnyOpsPlus, hasAnyWar };
     }
     const tcData = STATE.awardsTitlesCache;
     const fmtLeader = (o, mode) => {
@@ -5839,10 +5953,13 @@
       return `<a href="#/players/${esc(o.slug)}">${esc(o.player)}</a> <span class="pm-band">${valStr}</span>`;
     };
     const tcHtml = tcData.tripleCrowns.length
-      ? `<div class="table-wrap"><table class="bref-table"><thead><tr><th class="center">Year</th><th class="center">Lg</th><th class="center">Type</th><th class="left">Player</th><th class="left">Line</th></tr></thead><tbody>${tcData.tripleCrowns.map(t => `<tr><td class="center"><a href="#/seasons/${t.season}"><strong>S${t.season}</strong></a></td><td class="center">${t.lg}</td><td class="center">${t.kind}</td><td class="left"><a href="#/players/${esc(t.slug)}"><strong>${esc(t.player)}</strong></a></td><td class="left">${esc(t.line)}</td></tr>`).join("")}</tbody></table></div>`
-      : `<p style="font-size:12px;color:#555;margin:4px 0 12px;">No Triple Crown winners found.</p>`;
+      ? `<div class="table-wrap"><table class="stats"><thead><tr><th class="center">Year</th><th class="center">Lg</th><th class="center">Type</th><th class="left">Player</th><th class="left">Line</th></tr></thead><tbody>${tcData.tripleCrowns.map(t => `<tr><td class="center"><a href="#/seasons/${t.season}"><strong>S${t.season}</strong></a></td><td class="center">${t.lg}</td><td class="center">${t.kind}</td><td class="left"><a href="#/players/${esc(t.slug)}"><strong>${esc(t.player)}</strong></a></td><td class="left">${esc(t.line)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty-note" style="margin-bottom:12px;">No Triple Crown winners in loaded seasons (${seasonsDesc.length ? `S${seasonsDesc[seasonsDesc.length - 1]}–S${seasonsDesc[0]}` : "none"}).</div>`;
 
-    const tRows = (tcData.byLg[lgFilter] || []).map(r => `<tr>
+    const opsHdr = tcData.hasAnyOpsPlus ? "OPS+" : "OPS";
+    const showWar = tcData.hasAnyWar;
+    const activeRows = tcData.byLg[lgFilter] || [];
+    const tRows = activeRows.length ? activeRows.map(r => `<tr>
       <td class="center"><a href="#/seasons/${r.season}"><strong>S${r.season}</strong></a></td>
       <td class="left">${fmtLeader(r.baL, "rate")}</td>
       <td class="left">${fmtLeader(r.hrL, "int")}</td>
@@ -5853,8 +5970,8 @@
       <td class="left">${fmtLeader(r.soL, "int")}</td>
       <td class="left">${fmtLeader(r.wL, "int")}</td>
       <td class="left">${fmtLeader(r.svL, "int")}</td>
-      <td class="left">${fmtLeader(r.warL, "dec1")}</td>
-    </tr>`).join("");
+      ${showWar ? `<td class="left">${fmtLeader(r.warL, "dec1")}</td>` : ""}
+    </tr>`).join("") : `<tr><td colspan="${showWar ? 11 : 10}" class="center">No season stat leaders available.</td></tr>`;
 
     return `${titleHdr}
       <h2 class="section-title">Triple Crown Tracker</h2>
@@ -5865,7 +5982,7 @@
           ${["MLB", "AL", "NL"].map(lg => `<button type="button" class="pill-btn${lgFilter === lg ? " active" : ""}" data-aw-title-lg="${lg}">${lg}</button>`).join("")}
         </div>
       </div>
-      <div class="table-wrap"><table class="bref-table" style="white-space:nowrap;"><thead><tr><th class="center">Year</th><th class="left">BA</th><th class="left">HR</th><th class="left">RBI</th><th class="left">SB</th><th class="left">OPS+</th><th class="left">ERA</th><th class="left">SO</th><th class="left">W</th><th class="left">SV</th><th class="left">WAR</th></tr></thead><tbody>${tRows}</tbody></table></div>`;
+      <div class="table-wrap"><table class="stats" style="white-space:nowrap;"><thead><tr><th class="center">Year</th><th class="left">BA</th><th class="left">HR</th><th class="left">RBI</th><th class="left">SB</th><th class="left">${opsHdr}</th><th class="left">ERA</th><th class="left">SO</th><th class="left">W</th><th class="left">SV</th>${showWar ? `<th class="left">WAR</th>` : ""}</tr></thead><tbody>${tRows}</tbody></table></div>`;
   }
 
   async function renderBallparks() {

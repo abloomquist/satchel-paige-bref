@@ -2005,3 +2005,27 @@ tr.ifa-bonus-row td { background: #f0fdfa; font-weight: 600; }
 
 /* v23: Hall of Fame badge */
 .status-badge.badge-hof { background: #fef3c7; border: 1px solid #b45309; color: #78350f; font-weight: 700; }
+
+/* v24: Awards sub-tabs & GG/SS/All-Stars side-by-side layout */
+.aw-seasonal-sec { margin-bottom: 16px; }
+.aw-lg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.aw-lg-col { min-width: 0; }
+.aw-lg-subhead {
+  font-size: 12px;
+  font-weight: 700;
+  color: #222;
+  background: #f0f0f0;
+  border: 1px solid #d9d9d9;
+  border-bottom: none;
+  padding: 4px 8px;
+}
+table.stats td.aw-wrap-cell { white-space: normal; min-width: 220px; line-height: 1.3; }
+table.stats thead th.sortable-th:hover { background: #dfdfdf; color: var(--bref-red); }
+@media (max-width: 780px) {
+  .aw-lg-grid { grid-template-columns: 1fr; }
+}
