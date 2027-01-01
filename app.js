@@ -4590,7 +4590,7 @@
 
     // Salaries / Contract History table
     let contractsHtml = "";
-    const _knownIfaBonus = (pProj && pProj.ifa_signing_bonus && Number(pProj.ifa_signing_bonus) > 0) ? Number(pProj.ifa_signing_bonus) : 0;
+    const _knownIfaBonus = (_earlyProj && _earlyProj.ifa_signing_bonus && Number(_earlyProj.ifa_signing_bonus) > 0) ? Number(_earlyProj.ifa_signing_bonus) : 0;
     const _bonusAlreadyInRows = _knownIfaBonus > 0 && _allContractRows.some(c => {
       const tLow = String(c.type || "").toLowerCase();
       return (tLow.includes("ifa") || tLow.includes("bonus") || tLow.includes("sti"));
@@ -4605,8 +4605,8 @@
       const sortedContracts = _allContractRows.slice().sort((a, b) => Number(a.season || 0) - Number(b.season || 0));
       if (_knownIfaBonus > 0 && !_bonusAlreadyInRows) {
         sortedContracts.unshift({
-          season: (pProj && pProj.ifa_signed_season) ? pProj.ifa_signed_season : "",
-          fid: (pProj && pProj.ifa_signed_fid) ? pProj.ifa_signed_fid : "",
+          season: (_earlyProj && _earlyProj.ifa_signed_season) ? _earlyProj.ifa_signed_season : "",
+          fid: (_earlyProj && _earlyProj.ifa_signed_fid) ? _earlyProj.ifa_signed_fid : "",
           team: "",
           owner: "",
           type: "IFA Signing Bonus",
@@ -10912,7 +10912,7 @@
     pit_RH: ["pRH", "Pitching vs. Right-Handed Batters"],
     pit_LH: ["pLH", "Pitching vs. Left-Handed Batters"],
     GB: ["GB", "Groundball tendency (pitching)"],
-    PP: ["PP", "PP (pitching profile rating)"],
+    PP: ["PP", "Push Pull Tendency"],
   };
 
   const DEFAULT_H_TOOL_KEYS = ["DU", "MK", "HE", "PA", "TP", "PW", "CN", "BE", "bat_RH", "bat_LH", "SP", "BR", "RA", "GL", "AS", "AA", "PC"];
