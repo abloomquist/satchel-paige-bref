@@ -1048976,7 +1048976,11 @@
             "p5": 39
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4801
     },
     "14314698": {
       "pid": 14314698,
@@ -1049068,7 +1049072,11 @@
             "p5": 50
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4786
     },
     "14314700": {
       "pid": 14314700,
@@ -1049160,7 +1049168,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4790
     },
     "14314701": {
       "pid": 14314701,
@@ -1049252,7 +1049264,11 @@
             "p5": 71
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4771
     },
     "14314702": {
       "pid": 14314702,
@@ -1049344,7 +1049360,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4770
     },
     "14314704": {
       "pid": 14314704,
@@ -1049436,7 +1049456,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4773
     },
     "14314705": {
       "pid": 14314705,
@@ -1049528,7 +1049552,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4773
     },
     "14314708": {
       "pid": 14314708,
@@ -1049620,7 +1049648,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4777
     },
     "14314709": {
       "pid": 14314709,
@@ -1049712,7 +1049744,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4789
     },
     "14314710": {
       "pid": 14314710,
@@ -1049804,7 +1049840,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4786
     },
     "14314711": {
       "pid": 14314711,
@@ -1049896,7 +1049936,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4786
     },
     "14314712": {
       "pid": 14314712,
@@ -1049988,7 +1050032,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4801
     },
     "14314715": {
       "pid": 14314715,
@@ -1050080,7 +1050128,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4777
     },
     "14314717": {
       "pid": 14314717,
@@ -1050172,7 +1050224,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4801
     },
     "14314719": {
       "pid": 14314719,
@@ -1050264,7 +1050320,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4777
     },
     "14314721": {
       "pid": 14314721,
@@ -1050356,7 +1050416,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4773
     },
     "14314722": {
       "pid": 14314722,
@@ -1050448,7 +1050512,11 @@
             "p5": 18
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4777
     },
     "14314723": {
       "pid": 14314723,
@@ -1050540,7 +1050608,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4773
     },
     "14314724": {
       "pid": 14314724,
@@ -1050632,7 +1050704,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4770
     },
     "14314725": {
       "pid": 14314725,
@@ -1050724,7 +1050800,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4790
     },
     "14314726": {
       "pid": 14314726,
@@ -1050816,7 +1050896,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4797
     },
     "14314727": {
       "pid": 14314727,
@@ -1050908,7 +1050992,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4791
     },
     "14314730": {
       "pid": 14314730,
@@ -1051000,7 +1051088,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4777
     },
     "14314731": {
       "pid": 14314731,
@@ -1051092,7 +1051184,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4792
     },
     "14314732": {
       "pid": 14314732,
@@ -1051184,7 +1051280,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4773
     },
     "14314733": {
       "pid": 14314733,
@@ -1051276,7 +1051376,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4783
     },
     "14314734": {
       "pid": 14314734,
@@ -1051368,7 +1051472,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4790
     },
     "14314736": {
       "pid": 14314736,
@@ -1051460,7 +1051568,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4790
     },
     "14314739": {
       "pid": 14314739,
@@ -1051552,7 +1051664,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4792
     },
     "14314742": {
       "pid": 14314742,
@@ -1051644,7 +1051760,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4773
     },
     "14314754": {
       "pid": 14314754,
@@ -1051736,7 +1051856,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4773
     },
     "14314758": {
       "pid": 14314758,
@@ -1051828,7 +1051952,11 @@
             "p5": 0
           }
         }
-      ]
+      ],
+      "is_ifa": true,
+      "origin": "ifa",
+      "ifa_signed_season": 68,
+      "ifa_signed_fid": 4797
     },
     "14327459": {
       "pid": 14327459,
@@ -1253673,7 +1253801,7 @@
       "origin": "tryout_camp"
     }
   },
-  "updated_at": "2027-01-01T04:39:37+00:00",
+  "updated_at": "2027-01-01T06:55:38+00:00",
   "season": 68,
   "player_count": 5269
 }

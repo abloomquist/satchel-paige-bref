@@ -50,7 +50,8 @@
       pos: "ALL",
       fid: "ALL",
       excludeKC: true,
-      flagFilter: "ALL",        // ALL | DITR | TC | EVER_TC | FA
+      flagFilter: "ALL",        // ALL | DITR | TC | EVER_TC | FA | IFA | IFA_POOL
+      intlBudget: null,         // null = auto-read KC INTL scouting budget (M$), fallback 12
       sortKey: null,
       sortDir: -1,
       page: 0,
@@ -4589,7 +4590,12 @@
 
     // Salaries / Contract History table
     let contractsHtml = "";
-    if (_allContractRows.length) {
+    const _knownIfaBonus = (pProj && pProj.ifa_signing_bonus && Number(pProj.ifa_signing_bonus) > 0) ? Number(pProj.ifa_signing_bonus) : 0;
+    const _bonusAlreadyInRows = _knownIfaBonus > 0 && _allContractRows.some(c => {
+      const tLow = String(c.type || "").toLowerCase();
+      return (tLow.includes("ifa") || tLow.includes("bonus") || tLow.includes("sti"));
+    });
+    if (_allContractRows.length || (_knownIfaBonus > 0 && !_bonusAlreadyInRows)) {
       const fmtSal = (v) => {
         if (!hasVal(v)) return "—";
         if (typeof v === "string" && v.includes("$")) return esc(v);
@@ -4597,6 +4603,18 @@
         return !isNaN(n) ? `$${Math.round(n).toLocaleString()}` : esc(v);
       };
       const sortedContracts = _allContractRows.slice().sort((a, b) => Number(a.season || 0) - Number(b.season || 0));
+      if (_knownIfaBonus > 0 && !_bonusAlreadyInRows) {
+        sortedContracts.unshift({
+          season: (pProj && pProj.ifa_signed_season) ? pProj.ifa_signed_season : "",
+          fid: (pProj && pProj.ifa_signed_fid) ? pProj.ifa_signed_fid : "",
+          team: "",
+          owner: "",
+          type: "IFA Signing Bonus",
+          amount: _knownIfaBonus,
+          date: "",
+          _isIfaBonus: true,
+        });
+      }
       const cRows = sortedContracts.map(c => {
         const sLbl = hasVal(c.season) ? `S${c.season}` : "—";
         const rawTm = String(c.team || "").trim();
@@ -4611,7 +4629,7 @@
         const ownerLbl = resolvedOwner ? esc(resolvedOwner) : "—";
         const typeLbl = c.type ? esc(c.type) : "—";
         const dateLbl = c.date ? esc(c.date) : "—";
-        return `<tr><td class="center"><strong>${esc(sLbl)}</strong></td><td class="left">${tmLbl}</td><td class="left">${ownerLbl}</td><td class="center">${typeLbl}</td><td>${fmtSal(c.amount)}</td><td class="center">${dateLbl}</td></tr>`;
+        return `<tr${c._isIfaBonus ? ` class="ifa-bonus-row"` : ""}><td class="center"><strong>${esc(sLbl)}</strong></td><td class="left">${tmLbl}</td><td class="left">${ownerLbl}</td><td class="center">${typeLbl}</td><td>${fmtSal(c.amount)}</td><td class="center">${dateLbl}</td></tr>`;
       }).join("");
       contractsHtml = `<h2 class="section-title">Salaries &amp; Contract History</h2>
         <div class="table-wrap"><table class="stats"><thead><tr><th class="center">Season</th><th class="left">Team</th><th class="left">Owner</th><th class="center">Type</th><th>Amount</th><th class="center">Date</th></tr></thead><tbody>${cRows}</tbody></table></div>`;
@@ -4862,15 +4880,26 @@
     const dInfo = parseDraftInfo(effDraft);
     const hasDraftPick = (dInfo.round && /^\d+$/.test(dInfo.round) && Number(dInfo.round) > 0) || (dInfo.pick && /^\d+$/.test(dInfo.pick) && Number(dInfo.pick) > 0);
     const hasBonus = Boolean(dInfo.bonus && dInfo.bonus !== "$0" && dInfo.bonus !== "0" && dInfo.bonus !== "-");
-    const isIfa = !hasDraftPick && (hasBonus || /ifa|international/i.test(dInfo.contractType));
+    const projIfaPool = Boolean(pProj && (pProj.ifa_status === "pool" || String(pProj.level || "").toUpperCase() === "IFA_POOL"));
+    const projIfaSigned = Boolean(pProj && pProj.is_ifa && !projIfaPool);
+    const projIfaBonus = (pProj && pProj.ifa_signing_bonus && Number(pProj.ifa_signing_bonus) > 0) ? fmtFaDemand(pProj.ifa_signing_bonus) : "";
+    const isIfa = projIfaSigned || (!hasDraftPick && (hasBonus || /ifa|international/i.test(dInfo.contractType)));
+    const effBonusStr = projIfaBonus || (hasBonus ? dInfo.bonus : "");
     let draftHeaderHtml = "";
-    if (hasDraftPick || isIfa) {
-      const tmRes = (dInfo.fid || dInfo.franchise) ? resolveCanonicalTeamForSeason(dInfo.fid || null, Number(dInfo.season || 0), dInfo.franchise) : { fid: null, name: "" };
+    if (projIfaPool) {
+      const intlB = getIntlBudgetFromState();
+      const isP_pl = Boolean(pProj && pProj.role === "P");
+      const band = computeIfaScoutingBand(intlB, isP_pl);
+      draftHeaderHtml = `<p><strong>Acquisition:</strong> IFA Pool${pProj && pProj.fa_demand ? ` &middot; <strong>Ask:</strong> ${esc(fmtFaDemand(pProj.fa_demand))}` : ""} &middot; <span class="pm-band" title="${esc(band.note)}">Est. scouting range ${esc(band.label)} ${isP_pl ? "ERA+" : "OPS+"} at $${esc(intlB)}M INTL</span></p>`;
+    } else if (hasDraftPick || isIfa) {
+      const effSeason = dInfo.season || (pProj && pProj.ifa_signed_season ? String(pProj.ifa_signed_season) : "");
+      const effFid = dInfo.fid || (pProj && pProj.ifa_signed_fid ? String(pProj.ifa_signed_fid) : "");
+      const tmRes = (effFid || dInfo.franchise) ? resolveCanonicalTeamForSeason(effFid || null, Number(effSeason || 0), dInfo.franchise) : { fid: null, name: "" };
       const tmLabel = tmRes.name || dInfo.franchise || "";
       const tmHtml = tmLabel
-        ? (tmRes.fid ? `<a href="#/teams/${tmRes.fid}${dInfo.season ? `/${dInfo.season}` : ""}">${esc(tmLabel)}</a>` : esc(tmLabel))
+        ? (tmRes.fid ? `<a href="#/teams/${tmRes.fid}${effSeason ? `/${effSeason}` : ""}">${esc(tmLabel)}</a>` : esc(tmLabel))
         : "";
-      const sNumStr = dInfo.season ? `S${dInfo.season.replace(/^S/i, "")}` : "";
+      const sNumStr = effSeason ? `S${String(effSeason).replace(/^S/i, "")}` : "";
       if (hasDraftPick) {
         const rdPick = [
           dInfo.round ? `Round ${dInfo.round}` : "",
@@ -4879,12 +4908,12 @@
         const segs = [sNumStr, rdPick, tmHtml].filter(Boolean).join(", ");
         const extras = [
           dInfo.school ? esc(String(dInfo.school).replace(/\s*\(--\)\s*$/, "").trim()) : "",
-          hasBonus ? `Bonus: ${esc(dInfo.bonus)}` : "",
+          effBonusStr ? `Bonus: ${esc(effBonusStr)}` : "",
         ].filter(Boolean);
         draftHeaderHtml = `<p><strong>Draft:</strong> ${segs}${extras.length ? ` &middot; ${extras.join(" &middot; ")}` : ""}</p>`;
       } else {
         const segs = ["IFA", sNumStr, tmHtml].filter(Boolean).join(", ");
-        const extras = [hasBonus ? `Bonus: ${esc(dInfo.bonus)}` : ""].filter(Boolean);
+        const extras = [effBonusStr ? `Bonus: ${esc(effBonusStr)}` : ""].filter(Boolean);
         draftHeaderHtml = `<p><strong>Signed:</strong> ${segs}${extras.length ? ` &middot; ${extras.join(" &middot; ")}` : ""}</p>`;
       }
     }
@@ -4892,7 +4921,7 @@
     return `
       <div id="meta">
         <div class="meta-main">
-          <h1 class="page-title">${esc(p.name)}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}${(pProj && pProj.is_tryout_camper) ? ` <span class="status-badge badge-tc">Tryout Camper</span>` : ((pProj && pProj.ever_tryout_camper) ? ` <span class="status-badge badge-ever-tc">Tryout Camp Signee</span>` : "")}${(pProj && Array.isArray(pProj.ditr_seasons) && pProj.ditr_seasons.length) ? ` <span class="status-badge badge-ditr">Diamond in the Rough (${esc(pProj.ditr_seasons.map(x => `S${x}`).join(", "))})</span>` : ""}</h1>
+          <h1 class="page-title">${esc(p.name)}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}${projIfaPool ? ` <span class="status-badge badge-ifa-pool">IFA Pool</span>` : (projIfaSigned ? ` <span class="status-badge badge-ifa">IFA${pProj && pProj.ifa_signed_season ? ` (S${esc(pProj.ifa_signed_season)})` : ""}</span>` : "")}${(pProj && pProj.is_tryout_camper) ? ` <span class="status-badge badge-tc">Tryout Camper</span>` : ((pProj && pProj.ever_tryout_camper) ? ` <span class="status-badge badge-ever-tc">Tryout Camp Signee</span>` : "")}${(pProj && Array.isArray(pProj.ditr_seasons) && pProj.ditr_seasons.length) ? ` <span class="status-badge badge-ditr">Diamond in the Rough (${esc(pProj.ditr_seasons.map(x => `S${x}`).join(", "))})</span>` : ""}</h1>
           <p><strong>Position(s):</strong> ${esc(bio.position || kv["pos"] || posStr)}${rBtEff ? ` &nbsp;|&nbsp; <strong>B/T:</strong> ${esc(rBtEff)}` : ((bio.bats || bio.throws) ? ` &nbsp;|&nbsp; <strong>Bats:</strong> ${esc(bio.bats || "—")} &middot; <strong>Throws:</strong> ${esc(bio.throws || "—")}` : "")}${(rHtEff || rWtEff) ? ` &nbsp;|&nbsp; ${esc([rHtEff, rWtEff ? (String(rWtEff).toLowerCase().includes("lb") ? rWtEff : `${rWtEff} lb`) : ""].filter(Boolean).join(", "))}` : ""}</p>
           ${(rBornEff || hasVal(rAgeEff) || rSal || rContractSummary || hasVal(rMlYrs)) ? `<p>${[
             rBornEff ? `<strong>Born:</strong> ${esc(rBornEff)}` : "",
@@ -4917,8 +4946,8 @@
             const lvlRaw = (pProj && pProj.is_tryout_camper) ? "Tryout Camp" : ((pProj && pProj.is_fa) ? "FA" : ((pRatings && pRatings.level) || (pProj && pProj.level) || ""));
             const emptyMsg = lvlRaw ? `No MLB stats yet &mdash; currently at <strong>${esc(lvlRaw)}</strong>.` : "No MLB stats yet.";
             const emptyPullout = isPitcherRole
-              ? `<div class="career-strip"><div class="cs-label">CAREER<br>PITCHING</div>${[["WAR","—"],["W","0"],["L","0"],["ERA","—"],["G","0"],["GS","0"],["SV","0"],["IP","0.0"],["SO","0"],["WHIP","—"]].map(([l,v])=>`<div class="cs-item"><div class="cs-k">${l}</div><div class="cs-v">${v}</div></div>`).join("")}</div>`
-              : `<div class="career-strip"><div class="cs-label">CAREER<br>BATTING</div>${[["WAR","—"],["G","0"],["AB","0"],["H","0"],["HR","0"],["BA","—"],["R","0"],["RBI","0"],["SB","0"],["OPS","—"]].map(([l,v])=>`<div class="cs-item"><div class="cs-k">${l}</div><div class="cs-v">${v}</div></div>`).join("")}</div>`;
+              ? `<div class="stats-pullout"><div class="sp-label">Career<br>Pitching</div><div class="sp-items">${[["WAR","—"],["W","0"],["L","0"],["ERA","—"],["G","0"],["GS","0"],["SV","0"],["IP","0.0"],["SO","0"],["WHIP","—"]].map(([l,v])=>`<div class="sp-cell"><div class="sp-k">${l}</div><div class="sp-v">${v}</div></div>`).join("")}</div></div>`
+              : `<div class="stats-pullout"><div class="sp-label">Career<br>Batting</div><div class="sp-items">${[["WAR","—"],["G","0"],["AB","0"],["H","0"],["HR","0"],["BA","—"],["R","0"],["RBI","0"],["SB","0"],["OPS","—"]].map(([l,v])=>`<div class="sp-cell"><div class="sp-k">${l}</div><div class="sp-v">${v}</div></div>`).join("")}</div></div>`;
             const emptyContracts = contractsHtml || `<h2 class="section-title">Salaries &amp; Contract History</h2><div class="table-wrap"><table class="stats"><thead><tr><th class="center">Season</th><th class="left">Team</th><th class="left">Owner</th><th class="center">Type</th><th>Amount</th><th class="center">Date</th></tr></thead><tbody><tr><td colspan="6" class="center" style="color:#666;padding:8px;">No contract history recorded yet.</td></tr></tbody></table></div>`;
             const stdHeaders = isPitcherRole
               ? ["Season","Age","Team","Lg","WAR","W","L","W-L%","ERA","G","GS","GF","CG","SHO","SV","IP","H","R","ER","HR","BB","IBB","SO","HBP","BK","WP","BF","ERA+","FIP","WHIP"]
@@ -9375,7 +9404,7 @@
     const s = String(lv || "").trim();
     if (!s) return "";
     const u = s.toUpperCase();
-    const labelMap = { "FA_ML": "FA - ML", "FA_MILB": "FA - MiLB", "FA_TC": "Tryout Camp" };
+    const labelMap = { "FA_ML": "FA - ML", "FA_MILB": "FA - MiLB", "FA_TC": "Tryout Camp", "IFA_POOL": "IFA Pool" };
     const disp = labelMap[u] || s;
     const cls = "lv-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     return `<span class="level-badge ${esc(cls)}">${esc(disp)}</span>`;
@@ -10941,7 +10970,62 @@
     return r.ae ? `<span class="age-est" title="Estimated age from snapshot history">${n}</span>` : String(n);
   }
 
-  function renderProspectRowCells(r, isP, showTeam, showDemand, toolSpec) {
+  function getIntlBudgetFromState() {
+    const manual = STATE.prospectFilters && STATE.prospectFilters.intlBudget;
+    if (manual !== null && manual !== undefined && manual !== "" && !isNaN(Number(manual))) {
+      return Math.max(0, Math.min(30, Number(manual)));
+    }
+    const bd = STATE.budgetsData;
+    if (bd && bd.byFid && bd.byFid["4778"]) {
+      const fMap = bd.byFid["4778"];
+      const seasons = Object.keys(fMap).map(Number).filter(n => !isNaN(n)).sort((a, b) => b - a);
+      for (const s of seasons) {
+        const row = fMap[s];
+        const v = row && (row.international_scouting_final !== null && row.international_scouting_final !== undefined
+          ? row.international_scouting_final
+          : row.international_scouting);
+        if (v !== null && v !== undefined && Number(v) >= 0) {
+          const n = Number(v);
+          return n > 1000 ? Math.round((n / 1e6) * 10) / 10 : n;
+        }
+      }
+    }
+    return 12; // fallback $12M (KC S68 INTL budget)
+  }
+
+  function computeIfaScoutingBand(intlBudgetM, isP) {
+    const b = Math.max(0, Math.min(25, Number(intlBudgetM) || 0));
+    // Calibrated heuristic: HBD does not publish exact scouting-variance coefficients.
+    // Higher INTL budget tightens uncertainty; lower budget widens it.
+    const pm = isP
+      ? Math.round(Math.max(6, Math.min(28, 24 - b * 1.25)))
+      : Math.round(Math.max(5, Math.min(26, 22 - b * 1.15)));
+    const note = `Calibrated heuristic at $${b.toFixed(b % 1 ? 1 : 0)}M INTL scouting budget (HBD does not publish exact scouting-variance coefficients).`;
+    return { pm, budgetM: b, label: `±${pm}`, note };
+  }
+
+  function computeIfaBidGuidance(r, intlBudgetM, isP) {
+    const band = computeIfaScoutingBand(intlBudgetM, isP);
+    const metric = Number(isP ? (r.era_plus || 0) : (r.ops_plus || 0));
+    const adjMetric = Math.max(60, metric - band.pm * 0.45);
+    const ageNum = hasRealAge(r.age) ? Number(r.age) : 18;
+    const ageFactor = ageNum <= 17 ? 1.25 : (ageNum <= 19 ? 1.15 : (ageNum <= 21 ? 1.0 : 0.85));
+    const aboveRepl = Math.max(0, adjMetric - 85);
+    const rawMax = Math.pow(aboveRepl, 1.35) * 14500 * ageFactor;
+    const maxBid = Math.max(0, Math.round(rawMax / 25000) * 25000);
+    const ask = Number(r.fa_demand || 0);
+    let verdict = "Watch";
+    let cls = "ifa-verdict-value";
+    if (ask > 0) {
+      if (maxBid >= ask * 1.35) { verdict = "Strong Bid"; cls = "ifa-verdict-strong"; }
+      else if (maxBid >= ask * 0.90) { verdict = "Value Bid"; cls = "ifa-verdict-value"; }
+      else { verdict = "Pass"; cls = "ifa-verdict-pass"; }
+    }
+    const tip = `Risk-adjusted est. ${isP ? "ERA+" : "OPS+"}: ${Math.round(adjMetric)} (after ${band.label} uncertainty discount), age factor ${ageFactor.toFixed(2)}×. ${band.note}`;
+    return { maxBid, ask, verdict, cls, band, tip };
+  }
+
+    function renderProspectRowCells(r, isP, showTeam, showDemand, toolSpec, ifaOpts) {
     const t = r.t || [];
     const spec = Array.isArray(toolSpec) && toolSpec.length ? toolSpec : getProspectToolSpec(null, isP);
     const predOv = `${r.pred_ov}${r.pm > 0 ? ` <span class="pm-band">&plusmn;${r.pm}</span>` : ""}`;
@@ -10962,6 +11046,14 @@
     const badges = [];
     if (r.is_tc) badges.push(`<span class="status-badge badge-tc" title="Active Tryout Camp player">TC</span>`);
     else if (r.ever_tc) badges.push(`<span class="status-badge badge-ever-tc" title="Signed from Tryout Camp">Ever TC</span>`);
+    if (r.is_ifa) {
+      if (r.ifa_status === "pool" || r.level === "IFA_POOL") {
+        badges.push(`<span class="status-badge badge-ifa-pool" title="Unsigned International Free Agent pool prospect">IFA Pool</span>`);
+      } else {
+        const sLbl = r.ifa_signed_season ? ` S${r.ifa_signed_season}` : "";
+        badges.push(`<span class="status-badge badge-ifa" title="Signed International Free Agent${sLbl}">IFA${esc(sLbl)}</span>`);
+      }
+    }
     if (r.is_ditr) {
       const ds = Array.isArray(r.ditr_s) && r.ditr_s.length ? r.ditr_s.map(s => `S${s}`).join(", ") : "";
       badges.push(`<span class="status-badge badge-ditr" title="Diamond in the Rough${ds ? ` (${ds})` : ""} — excluded from projection training">DITR${ds ? ` ${esc(ds)}` : ""}</span>`);
@@ -10973,7 +11065,15 @@
     const estCell = isP
       ? `<td><strong>${r.era_plus}</strong> <span class="pm-band">(${fmtDec(r.era, 2)})</span></td>`
       : `<td><strong>${r.ops_plus}</strong> <span class="pm-band">(${fmtRate(r.ops, 3)})</span></td>`;
-    return `<td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.name)}</strong></a>${badges.join("")}</td>${teamCell}<td class="center">${levelBadgeHtml(r.level)}</td><td class="center">${esc(posStr)}</td><td class="center">${ageHtml}</td><td>${r.cur_ov}</td><td><strong>${predOv}</strong></td><td>${projStr}</td>${demandCell}${toolCells}${estCell}<td class="${discCls}">${discStr}</td>`;
+    let ifaExtraCells = "";
+    if (ifaOpts && ifaOpts.showIfaCols) {
+      const g = computeIfaBidGuidance(r, ifaOpts.intlBudgetM, isP);
+      const baseMetric = Number(isP ? (r.era_plus || 0) : (r.ops_plus || 0));
+      const lo = Math.max(40, baseMetric - g.band.pm);
+      const hi = baseMetric + g.band.pm;
+      ifaExtraCells = `<td class="center" title="${esc(g.band.note)}"><span class="pm-band">${lo}–${hi} (${g.band.label})</span></td><td class="right" title="${esc(g.tip)}"><strong>${g.maxBid > 0 ? esc(fmtFaDemand(g.maxBid)) : "$0"}</strong> <span class="ifa-verdict-pill ${g.cls}">${esc(g.verdict)}</span></td>`;
+    }
+    return `<td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.name)}</strong></a>${badges.join("")}</td>${teamCell}<td class="center">${levelBadgeHtml(r.level)}</td><td class="center">${esc(posStr)}</td><td class="center">${ageHtml}</td><td>${r.cur_ov}</td><td><strong>${predOv}</strong></td><td>${projStr}</td>${demandCell}${toolCells}${estCell}${ifaExtraCells}<td class="${discCls}">${discStr}</td>`;
   }
 
   function renderTeamMilbSection(fid, pIdx) {
@@ -11023,6 +11123,7 @@
   async function renderProspects() {
     const pIdx = await ensureProspectsLoaded();
     await ensureHistoryLoaded("franchises_history");
+    await ensureBudgetsLoaded();
     if (!pIdx || !Array.isArray(pIdx.rows)) {
       return `<h1 class="page-title">Prospects &amp; Trade Targets</h1><div class="empty-note">Could not load <code>data/ratings/prospects_index.json</code>.</div>`;
     }
@@ -11033,15 +11134,19 @@
 
     const filtered = pIdx.rows.filter(r => {
       const isFaLv = r.level === "FA_ML" || r.level === "FA_MILB" || r.level === "FA_TC";
+      const isIfaPoolRow = r.level === "IFA_POOL" || r.ifa_status === "pool";
+      const isIfaSignedRow = Boolean(r.is_ifa) && !isIfaPoolRow;
       const pClean = cleanPosLabel(r.pos);
-      if (pf.level === "MILB" && (r.level === "ML" || isFaLv)) return false;
+      if (pf.level === "MILB" && (r.level === "ML" || isFaLv || isIfaPoolRow)) return false;
       if (pf.level === "FA_ALL" && !isFaLv) return false;
-      if (pf.level !== "MILB" && pf.level !== "ALL" && pf.level !== "FA_ALL" && r.level !== pf.level) return false;
+      if (pf.level === "IFA_POOL" && !isIfaPoolRow) return false;
+      if (pf.level === "IFA_SIGNED" && !isIfaSignedRow) return false;
+      if (pf.level !== "MILB" && pf.level !== "ALL" && pf.level !== "FA_ALL" && pf.level !== "IFA_POOL" && pf.level !== "IFA_SIGNED" && r.level !== pf.level) return false;
       if (pf.role === "B" && r.role !== "B") return false;
       if (pf.role === "P" && r.role !== "P") return false;
       if (pf.role === "SP" && !(r.role === "P" && pClean === "SP")) return false;
       if (pf.role === "RP" && !(r.role === "P" && pClean === "RP")) return false;
-      if (pf.excludeKC && String(r.fid) === "4778") return false;
+      if (pf.excludeKC && String(r.fid) === "4778" && !isIfaPoolRow) return false;
       if (pf.fid !== "ALL" && String(r.fid) !== String(pf.fid)) return false;
       if (pf.pos !== "ALL" && pClean !== pf.pos) return false;
       if (maxAgeNum && !isNaN(maxAgeNum) && (!hasRealAge(r.age) || Number(r.age) > maxAgeNum)) return false;
@@ -11049,6 +11154,8 @@
       if (pf.flagFilter === "TC" && !r.is_tc) return false;
       if (pf.flagFilter === "EVER_TC" && !r.ever_tc) return false;
       if (pf.flagFilter === "FA" && !r.is_fa) return false;
+      if (pf.flagFilter === "IFA" && !r.is_ifa) return false;
+      if (pf.flagFilter === "IFA_POOL" && !isIfaPoolRow) return false;
       return true;
     });
 
@@ -11086,7 +11193,11 @@
     pf.page = page;
     const pageRows = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
-    const isFaView = pf.level === "FA_ALL" || pf.level === "FA_ML" || pf.level === "FA_MILB" || pf.level === "FA_TC" || pf.flagFilter === "FA" || pf.flagFilter === "TC";
+    const isIfaPoolView = pf.level === "IFA_POOL" || pf.flagFilter === "IFA_POOL";
+    const intlBudgetM = getIntlBudgetFromState();
+    const ifaBand = computeIfaScoutingBand(intlBudgetM, isP);
+    const ifaOpts = { showIfaCols: isIfaPoolView, intlBudgetM };
+    const isFaView = isIfaPoolView || pf.level === "FA_ALL" || pf.level === "FA_ML" || pf.level === "FA_MILB" || pf.level === "FA_TC" || pf.flagFilter === "FA" || pf.flagFilter === "TC";
     const showDemand = isFaView || pageRows.some(r => r.fa_demand !== null && r.fa_demand !== undefined && Number(r.fa_demand) > 0);
 
     const teamsSet = new Set();
@@ -11104,11 +11215,21 @@
       return `<th class="sortable-th${cls ? " " + cls : ""}" data-prospect-sort="${k}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(lbl)}${arrow}</th>`;
     };
     const toolHead = toolSpec.map(sp => sTh(`t${sp.idx}`, sp.label, sp.tip)).join("");
-    const askHead = showDemand ? sTh("fa_demand", "Ask", "Free Agent asking salary", "right") : "";
-    const totalCols = 9 + (showDemand ? 1 : 0) + toolSpec.length;
+    const askHead = showDemand ? sTh("fa_demand", "Ask", isIfaPoolView ? "IFA signing ask / demand" : "Free Agent asking salary", "right") : "";
+    const ifaHeads = isIfaPoolView
+      ? `<th class="center" title="${esc(ifaBand.note)}">Range (${esc(ifaBand.label)})</th><th class="right" title="Heuristic max recommended signing bonus &amp; verdict vs. Ask, adjusted for age and INTL scouting budget">Rec. Max Bid</th>`
+      : "";
+    const totalCols = 9 + (showDemand ? 1 : 0) + (isIfaPoolView ? 2 : 0) + toolSpec.length;
 
-    const trs = pageRows.map(r => `<tr>${renderProspectRowCells(r, isP, true, showDemand, toolSpec)}</tr>`).join("");
-    const levels = [["MILB", "MiLB Only"], ["ALL", "All Levels"], ["FA_ALL", "All FAs + TC"], ["FA_ML", "FA - ML"], ["FA_MILB", "FA - MiLB"], ["FA_TC", "Tryout Camp"], ["AAA", "AAA"], ["AA", "AA"], ["High A", "High A"], ["Low A", "Low A"], ["Rookie", "Rookie"], ["ML", "ML"]];
+    const trs = pageRows.map(r => `<tr>${renderProspectRowCells(r, isP, true, showDemand, toolSpec, ifaOpts)}</tr>`).join("");
+    const levels = [["MILB", "MiLB Only"], ["ALL", "All Levels"], ["IFA_POOL", "IFA Pool"], ["IFA_SIGNED", "Signed IFAs"], ["FA_ALL", "All FAs + TC"], ["FA_ML", "FA - ML"], ["FA_MILB", "FA - MiLB"], ["FA_TC", "Tryout Camp"], ["AAA", "AAA"], ["AA", "AA"], ["High A", "High A"], ["Low A", "Low A"], ["Rookie", "Rookie"], ["ML", "ML"]];
+    const ifaBudgetBar = isIfaPoolView
+      ? `<div class="ifa-budget-bar">
+          <label><strong>INTL Scouting Budget ($M):</strong> <input type="number" id="pr-intl-budget" min="0" max="30" step="0.5" value="${esc(intlBudgetM)}" style="width:62px;" /></label>
+          <span>Est. ${isP ? "ERA+" : "OPS+"} scouting uncertainty: <strong>${esc(ifaBand.label)}</strong></span>
+          <span style="color:#666;font-size:11px;">(Auto-loaded from KC S68 budget; HBD does not publish exact scouting-variance coefficients, so this band &amp; max-bid verdict are calibrated heuristics. Unsigned IFA pool rows always display regardless of Exclude KC.)</span>
+        </div>`
+      : "";
 
     return `
       <h1 class="page-title">Prospects &amp; Trade Targets</h1>
@@ -11133,18 +11254,19 @@
         </label>
         <label>Flag:
           <select id="pr-flag">
-            ${[["ALL", "All"], ["DITR", "DITR Only"], ["TC", "Tryout Campers"], ["EVER_TC", "Ever TC"], ["FA", "Free Agents"]].map(([k, lbl]) => `<option value="${k}"${pf.flagFilter === k ? " selected" : ""}>${lbl}</option>`).join("")}
+            ${[["ALL", "All"], ["DITR", "DITR Only"], ["IFA", "All IFAs"], ["IFA_POOL", "IFA Pool"], ["TC", "Tryout Campers"], ["EVER_TC", "Ever TC"], ["FA", "Free Agents"]].map(([k, lbl]) => `<option value="${k}"${pf.flagFilter === k ? " selected" : ""}>${lbl}</option>`).join("")}
           </select>
         </label>
         <label style="font-weight:700;cursor:pointer;">
           <input type="checkbox" id="pr-exclude-kc"${pf.excludeKC ? " checked" : ""} /> Exclude KC
         </label>
       </div>
+      ${ifaBudgetBar}
       <div class="prospects-pager">
         <span>Showing <strong>${filtered.length ? page * pageSize + 1 : 0}–${Math.min(filtered.length, (page + 1) * pageSize)}</strong> of <strong>${fmtInt(filtered.length)}</strong></span>
         ${totalPages > 1 ? `<button type="button" class="btn" data-prospect-page="${page - 1}"${page <= 0 ? " disabled" : ""}>&larr; Prev</button><span>Page ${page + 1} / ${totalPages}</span><button type="button" class="btn" data-prospect-page="${page + 1}"${page >= totalPages - 1 ? " disabled" : ""}>Next &rarr;</button>` : ""}
       </div>
-      <div class="table-wrap prospects-table-wrap"><table class="stats prospects-table"><thead><tr>${sTh("name", "Player", "", "left")}<th class="center">Team</th><th class="center">Level</th><th class="center">Pos</th>${sTh("age", "Age", "Dotted underline = estimated from snapshot history; — = unavailable", "center")}${sTh("cur_ov", "Cur OV")}${sTh("pred_ov", "Pred OV", "BBRef Predicted OV with ± uncertainty band")}${sTh("proj_ov", "Proj OV", "In-game Projected OV")}${askHead}${toolHead}${sTh(isP ? "era_plus" : "ops_plus", isP ? "Est ERA+" : "Est OPS+", "Predicted MLB output from BBRef Predicted ratings")}${sTh("disc", "Sleeper", "OV Discount / Sleeper Score: predicted MLB output minus typical output for this OV")}</tr></thead><tbody>${trs || `<tr><td colspan="${totalCols}" class="center" style="padding:14px;color:#666;">No matching players.</td></tr>`}</tbody></table></div>
+      <div class="table-wrap prospects-table-wrap"><table class="stats prospects-table"><thead><tr>${sTh("name", "Player", "", "left")}<th class="center">Team</th><th class="center">Level</th><th class="center">Pos</th>${sTh("age", "Age", "Dotted underline = estimated from snapshot history; — = unavailable", "center")}${sTh("cur_ov", "Cur OV")}${sTh("pred_ov", "Pred OV", "BBRef Predicted OV with ± uncertainty band")}${sTh("proj_ov", "Proj OV", "In-game Projected OV")}${askHead}${toolHead}${sTh(isP ? "era_plus" : "ops_plus", isP ? "Est ERA+" : "Est OPS+", "Predicted MLB output from BBRef Predicted ratings")}${ifaHeads}${sTh("disc", "Sleeper", "OV Discount / Sleeper Score: predicted MLB output minus typical output for this OV")}</tr></thead><tbody>${trs || `<tr><td colspan="${totalCols}" class="center" style="padding:14px;color:#666;">No matching players.</td></tr>`}</tbody></table></div>
     `;
   }
 
@@ -11287,6 +11409,13 @@
       }
       if (e.target && e.target.id === "pr-exclude-kc") {
         STATE.prospectFilters.excludeKC = Boolean(e.target.checked);
+        STATE.prospectFilters.page = 0;
+        handleRoute();
+        return;
+      }
+      if (e.target && e.target.id === "pr-intl-budget") {
+        const v = e.target.value;
+        STATE.prospectFilters.intlBudget = (v === "" || isNaN(Number(v))) ? null : Math.max(0, Math.min(30, Number(v)));
         STATE.prospectFilters.page = 0;
         handleRoute();
         return;
