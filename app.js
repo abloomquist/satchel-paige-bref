@@ -3872,10 +3872,12 @@
       bat: [],
       pit: [],
       fld: [],
+      fex: [],
+      awards: [],
+      teams: new Set(),
+      fids: new Set(finalFid ? [finalFid] : []),
       seasons: new Set(),
       pos: new Set(posVal ? [posVal] : []),
-      fids: new Set(finalFid ? [finalFid] : []),
-      awards: [],
       _synthetic: true,
     };
   }
@@ -4453,7 +4455,7 @@
       sections += `<h2 class="section-title">Standard Fielding</h2>${renderModeTabs(pMode)}`;
       sections += buildSortableTable((pMode === "po" ? "pf-po-" : "pf-") + slug, fStdCols, fRows, { footerRows: fFoot }) + fldFootnote;
     }
-    if (p.fex.length && pMode === "reg") {
+    if ((p.fex || []).length && pMode === "reg") {
       const feRows = p.fex.slice().sort((a, b) => a.season - b.season).map(r => {
         const posVal = String(r.pos || r.Pos || r.POS || r.position || r.Position || "").trim();
         const gVal = hasVal(r.GP) ? num(r.GP) : num(r.G);
@@ -4573,7 +4575,7 @@
 
     // Salaries / Contract History table
     let contractsHtml = "";
-    if (pCard.contractRows.length) {
+    if (pCard && Array.isArray(pCard.contractRows) && pCard.contractRows.length) {
       const fmtSal = (v) => {
         if (!hasVal(v)) return "—";
         if (typeof v === "string" && v.includes("$")) return esc(v);
@@ -4824,7 +4826,7 @@
     return `
       <div id="meta">
         <div class="meta-main">
-          <h1 class="page-title">${esc(p.name)}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}${(pProj && pProj.is_tryout_camper) ? ` <span class="status-badge badge-tc">Tryout Camper</span>` : ((pProj && pProj.ever_tryout_camper) ? ` <span class="status-badge badge-ever-tc">Tryout Camp Signee</span>` : "")}${(pProj && pProj.ditr_seasons && pProj.ditr_seasons.length) ? ` <span class="status-badge badge-ditr">Diamond in the Rough (${esc(pProj.ditr_seasons.map(x => `S${x}`).join(", "))})</span>` : ""}</h1>
+          <h1 class="page-title">${esc(p.name)}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}${(pProj && pProj.is_tryout_camper) ? ` <span class="status-badge badge-tc">Tryout Camper</span>` : ((pProj && pProj.ever_tryout_camper) ? ` <span class="status-badge badge-ever-tc">Tryout Camp Signee</span>` : "")}${(pProj && Array.isArray(pProj.ditr_seasons) && pProj.ditr_seasons.length) ? ` <span class="status-badge badge-ditr">Diamond in the Rough (${esc(pProj.ditr_seasons.map(x => `S${x}`).join(", "))})</span>` : ""}</h1>
           <p><strong>Position(s):</strong> ${esc(bio.position || kv["pos"] || posStr)}${rBtEff ? ` &nbsp;|&nbsp; <strong>B/T:</strong> ${esc(rBtEff)}` : ((bio.bats || bio.throws) ? ` &nbsp;|&nbsp; <strong>Bats:</strong> ${esc(bio.bats || "—")} &middot; <strong>Throws:</strong> ${esc(bio.throws || "—")}` : "")}${(rHtEff || rWtEff) ? ` &nbsp;|&nbsp; ${esc([rHtEff, rWtEff ? (String(rWtEff).toLowerCase().includes("lb") ? rWtEff : `${rWtEff} lb`) : ""].filter(Boolean).join(", "))}` : ""}</p>
           ${(rBornEff || hasVal(rAgeEff) || rSal || rMlYrs) ? `<p>${rBornEff ? `<strong>Born:</strong> ${esc(rBornEff)}` : ""}${hasVal(rAgeEff) ? `${rBornEff ? " &nbsp;|&nbsp; " : ""}<strong>Age:</strong> ${esc(rAgeEff)}` : ""}${rSal ? ` &nbsp;|&nbsp; <strong>Salary:</strong> ${esc(String(rSal).startsWith("$") ? rSal : "$" + rSal)}` : ""}${rMlYrs ? ` &nbsp;|&nbsp; <strong>ML Years:</strong> ${esc(rMlYrs)}` : ""}</p>` : ""}
           <p><strong>Team(s):</strong> ${teamLinks || "—"} &nbsp;|&nbsp; <strong>Seasons:</strong> ${sList.length ? (sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`) : "—"} (${sList.length} yr${sList.length === 1 ? "" : "s"})${combinedAwards.length ? ` &nbsp;|&nbsp; <strong>Awards:</strong> ${combinedAwards.length}` : ""}</p>
