@@ -1,0 +1,711 @@
+{
+  "world": "Satchel Paige",
+  "season": 68,
+  "updated_at": "2027-01-01T01:00:18+00:00",
+  "franchises": {
+    "4770": {
+      "fid": 4770,
+      "name": "Syracuse Salt",
+      "league": "AL",
+      "owner": "emorust",
+      "owner_uid": 538832,
+      "ballpark": "NBT Bank Stadium",
+      "records": {
+        "ML": "19-26",
+        "AAA": "24-20",
+        "AA": "23-21",
+        "Hi A": "24-20",
+        "Lo A": "13-31",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$106.4M",
+        "prospects": "$1.1M",
+        "coaches": "$14.1M"
+      },
+      "updated_at": "2027-01-01T00:23:48+00:00"
+    },
+    "4771": {
+      "fid": 4771,
+      "name": "New York Slice",
+      "league": "AL",
+      "owner": "stephennesbi",
+      "owner_uid": 1009493,
+      "ballpark": "Yankee Stadium",
+      "records": {
+        "ML": "29-16",
+        "AAA": "23-21",
+        "AA": "12-32",
+        "Hi A": "16-28",
+        "Lo A": "27-17",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$92.3M",
+        "prospects": "$2.3M",
+        "coaches": "$10.0M"
+      },
+      "updated_at": "2027-01-01T00:23:53+00:00"
+    },
+    "4772": {
+      "fid": 4772,
+      "name": "Milwaukee Wallbangers",
+      "league": "AL",
+      "owner": "njcomet",
+      "owner_uid": 280548,
+      "ballpark": "Miller Park",
+      "records": {
+        "ML": "24-21",
+        "AAA": "15-29",
+        "AA": "24-20",
+        "Hi A": "20-24",
+        "Lo A": "19-25",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$39.0M",
+        "prospects": "$0",
+        "coaches": "$7.5M"
+      },
+      "updated_at": "2027-01-01T00:23:57+00:00"
+    },
+    "4773": {
+      "fid": 4773,
+      "name": "Hartford Heartland",
+      "league": "AL",
+      "owner": "finsrcool",
+      "owner_uid": 509738,
+      "ballpark": "Dunkin Donuts Park",
+      "records": {
+        "ML": "28-17",
+        "AAA": "27-17",
+        "AA": "28-16",
+        "Hi A": "24-20",
+        "Lo A": "31-13",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$88.4M",
+        "prospects": "$7.4M",
+        "coaches": "$9.1M"
+      },
+      "updated_at": "2027-01-01T00:24:00+00:00"
+    },
+    "4774": {
+      "fid": 4774,
+      "name": "Austin 00's",
+      "league": "AL",
+      "owner": "mikeg740",
+      "owner_uid": 551776,
+      "ballpark": "Dell Diamond",
+      "records": {
+        "ML": "30-16",
+        "AAA": "21-23",
+        "AA": "21-23",
+        "Hi A": "19-25",
+        "Lo A": "16-28",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$80.3M",
+        "prospects": "$0",
+        "coaches": "$12.7M"
+      },
+      "updated_at": "2027-01-01T00:24:05+00:00"
+    },
+    "4775": {
+      "fid": 4775,
+      "name": "San Antonio Banderas",
+      "league": "AL",
+      "owner": "dlaflamme",
+      "owner_uid": 998063,
+      "ballpark": "Nelson W. Wolff Municipal Stadium",
+      "records": {
+        "ML": "24-22",
+        "AAA": "29-15",
+        "AA": "27-17",
+        "Hi A": "28-16",
+        "Lo A": "30-14",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$100.4M",
+        "prospects": "$0",
+        "coaches": "$15.0M"
+      },
+      "updated_at": "2027-01-01T00:24:09+00:00"
+    },
+    "4776": {
+      "fid": 4776,
+      "name": "Little Rock Paper Scissors",
+      "league": "AL",
+      "owner": "jimt14120",
+      "owner_uid": 586178,
+      "ballpark": "Dickey-Stephens Park",
+      "records": {
+        "ML": "21-25",
+        "AAA": "21-23",
+        "AA": "18-26",
+        "Hi A": "14-30",
+        "Lo A": "20-24",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$93.8M",
+        "prospects": "$0",
+        "coaches": "$7.2M"
+      },
+      "updated_at": "2027-01-01T00:24:13+00:00"
+    },
+    "4777": {
+      "fid": 4777,
+      "name": "Texas Ft. Worth Rattlers",
+      "league": "AL",
+      "owner": "lonniemc",
+      "owner_uid": 213170,
+      "ballpark": "Globe Life Field",
+      "records": {
+        "ML": "9-37",
+        "AAA": "16-28",
+        "AA": "25-19",
+        "Hi A": "30-14",
+        "Lo A": "22-22",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$40.0M",
+        "prospects": "$21.8M",
+        "coaches": "$8.5M"
+      },
+      "updated_at": "2027-01-01T00:24:17+00:00"
+    },
+    "4778": {
+      "fid": 4778,
+      "name": "Kansas City Kings",
+      "league": "AL",
+      "owner": "bigal888",
+      "owner_uid": 104422,
+      "ballpark": "Kauffman Stadium",
+      "records": {
+        "ML": "24-22",
+        "AAA": "14-31",
+        "AA": "12-33",
+        "Hi A": "17-28",
+        "Lo A": "22-23",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$76.4M",
+        "prospects": "$0",
+        "coaches": "$4.9M"
+      },
+      "updated_at": "2027-01-01T00:24:21+00:00"
+    },
+    "4779": {
+      "fid": 4779,
+      "name": "Florida Vice City",
+      "league": "AL",
+      "owner": "david575",
+      "owner_uid": 205401,
+      "ballpark": "Dolphins Stadium",
+      "records": {
+        "ML": "17-29",
+        "AAA": "22-23",
+        "AA": "17-28",
+        "Hi A": "25-20",
+        "Lo A": "25-20",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$96.6M",
+        "prospects": "$0",
+        "coaches": "$7.7M"
+      },
+      "updated_at": "2027-01-01T00:24:25+00:00"
+    },
+    "4780": {
+      "fid": 4780,
+      "name": "San Juan Cangrejeros",
+      "league": "AL",
+      "owner": "Knudervalve",
+      "owner_uid": 863514,
+      "ballpark": "Hiram Bithorn Stadium",
+      "records": {
+        "ML": "30-16",
+        "AAA": "30-15",
+        "AA": "21-24",
+        "Hi A": "14-31",
+        "Lo A": "17-28",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$52.2M",
+        "prospects": "$0",
+        "coaches": "$8.9M"
+      },
+      "updated_at": "2027-01-01T00:24:30+00:00"
+    },
+    "4781": {
+      "fid": 4781,
+      "name": "Baltimore Revolution",
+      "league": "AL",
+      "owner": "the_oat",
+      "owner_uid": 314663,
+      "ballpark": "Oriole Park at Camden Yards",
+      "records": {
+        "ML": "21-25",
+        "AAA": "19-26",
+        "AA": "26-19",
+        "Hi A": "21-24",
+        "Lo A": "20-25",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$88.4M",
+        "prospects": "$0",
+        "coaches": "$7.6M"
+      },
+      "updated_at": "2027-01-01T00:24:35+00:00"
+    },
+    "4782": {
+      "fid": 4782,
+      "name": "Tokyo Yakuza",
+      "league": "AL",
+      "owner": "Malcolmx1414",
+      "owner_uid": 938539,
+      "ballpark": "Tokyo Dome",
+      "records": {
+        "ML": "17-29",
+        "AAA": "26-19",
+        "AA": "23-22",
+        "Hi A": "22-23",
+        "Lo A": "21-24",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$90.9M",
+        "prospects": "$0",
+        "coaches": "$11.7M"
+      },
+      "updated_at": "2027-01-01T00:24:40+00:00"
+    },
+    "4783": {
+      "fid": 4783,
+      "name": "Santa Cruz Sand Gnats",
+      "league": "AL",
+      "owner": "nycguy11",
+      "owner_uid": 664177,
+      "ballpark": "Vaniglia Stadium",
+      "records": {
+        "ML": "31-15",
+        "AAA": "28-17",
+        "AA": "25-20",
+        "Hi A": "31-14",
+        "Lo A": "29-16",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$88.9M",
+        "prospects": "$3.0M",
+        "coaches": "$13.4M"
+      },
+      "updated_at": "2027-01-01T00:24:45+00:00"
+    },
+    "4784": {
+      "fid": 4784,
+      "name": "Tucson Saguaros",
+      "league": "AL",
+      "owner": "Officialism4",
+      "owner_uid": 891875,
+      "ballpark": "Kino Sports Complex",
+      "records": {
+        "ML": "15-31",
+        "AAA": "16-29",
+        "AA": "29-16",
+        "Hi A": "23-22",
+        "Lo A": "12-33",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$51.9M",
+        "prospects": "$0",
+        "coaches": "$4.9M"
+      },
+      "updated_at": "2027-01-01T00:24:50+00:00"
+    },
+    "4785": {
+      "fid": 4785,
+      "name": "Tacoma Triceratops",
+      "league": "AL",
+      "owner": "tlobraco",
+      "owner_uid": 940822,
+      "ballpark": "Cheney Stadium",
+      "records": {
+        "ML": "26-20",
+        "AAA": "25-20",
+        "AA": "26-19",
+        "Hi A": "26-19",
+        "Lo A": "32-13",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$104.6M",
+        "prospects": "$0",
+        "coaches": "$8.0M"
+      },
+      "updated_at": "2027-01-01T00:24:54+00:00"
+    },
+    "4786": {
+      "fid": 4786,
+      "name": "Iowa City Derecho",
+      "league": "NL",
+      "owner": "nato6869",
+      "owner_uid": 1045147,
+      "ballpark": "Principle Park",
+      "records": {
+        "ML": "22-24",
+        "AAA": "20-25",
+        "AA": "10-35",
+        "Hi A": "23-22",
+        "Lo A": "16-29",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$99.0M",
+        "prospects": "$11.3M",
+        "coaches": "$7.0M"
+      },
+      "updated_at": "2027-01-01T00:24:59+00:00"
+    },
+    "4787": {
+      "fid": 4787,
+      "name": "Buffalo Wings",
+      "league": "NL",
+      "owner": "yanks21",
+      "owner_uid": 470976,
+      "ballpark": "Sahlen Field",
+      "records": {
+        "ML": "24-22",
+        "AAA": "13-32",
+        "AA": "18-27",
+        "Hi A": "16-29",
+        "Lo A": "23-22",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$72.4M",
+        "prospects": "$0",
+        "coaches": "$7.9M"
+      },
+      "updated_at": "2027-01-01T00:25:03+00:00"
+    },
+    "4788": {
+      "fid": 4788,
+      "name": "Detroit Ghetto",
+      "league": "NL",
+      "owner": "gnocc",
+      "owner_uid": 118617,
+      "ballpark": "Comerica Park",
+      "records": {
+        "ML": "26-20",
+        "AAA": "16-29",
+        "AA": "11-34",
+        "Hi A": "4-41",
+        "Lo A": "11-34",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$103.7M",
+        "prospects": "$0",
+        "coaches": "$5.7M"
+      },
+      "updated_at": "2027-01-01T00:25:08+00:00"
+    },
+    "4789": {
+      "fid": 4789,
+      "name": "Augusta A’s",
+      "league": "NL",
+      "owner": "mg050369",
+      "owner_uid": 153149,
+      "ballpark": "Cobb Park",
+      "records": {
+        "ML": "20-26",
+        "AAA": "34-11",
+        "AA": "38-7",
+        "Hi A": "39-6",
+        "Lo A": "32-13",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$21.9M",
+        "prospects": "$0.1M",
+        "coaches": "$5.3M"
+      },
+      "updated_at": "2027-01-01T00:25:13+00:00"
+    },
+    "4790": {
+      "fid": 4790,
+      "name": "Mexico City Migrant Caravan",
+      "league": "NL",
+      "owner": "Torsten120",
+      "owner_uid": 929244,
+      "ballpark": "Alfredo Harp Helu Stadium",
+      "records": {
+        "ML": "21-25",
+        "AAA": "24-21",
+        "AA": "28-17",
+        "Hi A": "34-11",
+        "Lo A": "31-14",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$15.7M",
+        "prospects": "$0.2M",
+        "coaches": "$11.5M"
+      },
+      "updated_at": "2027-01-01T00:25:17+00:00"
+    },
+    "4791": {
+      "fid": 4791,
+      "name": "Atlanta Soda Poppers",
+      "league": "NL",
+      "owner": "woodseal",
+      "owner_uid": 709324,
+      "ballpark": "Turner Field",
+      "records": {
+        "ML": "27-19",
+        "AAA": "29-16",
+        "AA": "29-16",
+        "Hi A": "34-11",
+        "Lo A": "30-15",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$66.8M",
+        "prospects": "$0.4M",
+        "coaches": "$12.8M"
+      },
+      "updated_at": "2027-01-01T00:25:22+00:00"
+    },
+    "4792": {
+      "fid": 4792,
+      "name": "Montgomery Crackers",
+      "league": "NL",
+      "owner": "donbrenner56",
+      "owner_uid": 1037403,
+      "ballpark": "Montgomery Riverwalk Stadium",
+      "records": {
+        "ML": "33-13",
+        "AAA": "15-30",
+        "AA": "18-27",
+        "Hi A": "24-21",
+        "Lo A": "24-21",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$100.2M",
+        "prospects": "$4.7M",
+        "coaches": "$11.6M"
+      },
+      "updated_at": "2027-01-01T00:25:27+00:00"
+    },
+    "4793": {
+      "fid": 4793,
+      "name": "Charleston Chew",
+      "league": "NL",
+      "owner": "goldglove69",
+      "owner_uid": 905862,
+      "ballpark": "Joseph P. Rily Jr. Park",
+      "records": {
+        "ML": "36-10",
+        "AAA": "28-17",
+        "AA": "27-18",
+        "Hi A": "8-37",
+        "Lo A": "11-34",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$117.7M",
+        "prospects": "$0",
+        "coaches": "$11.9M"
+      },
+      "updated_at": "2027-01-01T00:25:31+00:00"
+    },
+    "4794": {
+      "fid": 4794,
+      "name": "Philadelphia Stars",
+      "league": "NL",
+      "owner": "ewells54",
+      "owner_uid": 659866,
+      "ballpark": "Citizens Bank Park",
+      "records": {
+        "ML": "16-30",
+        "AAA": "24-21",
+        "AA": "28-17",
+        "Hi A": "32-13",
+        "Lo A": "24-21",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$88.3M",
+        "prospects": "$0.1M",
+        "coaches": "$7.2M"
+      },
+      "updated_at": "2027-01-01T00:25:37+00:00"
+    },
+    "4795": {
+      "fid": 4795,
+      "name": "Richmond Raccoons",
+      "league": "NL",
+      "owner": "Rikipedia",
+      "owner_uid": 1052487,
+      "ballpark": "The Diamond",
+      "records": {
+        "ML": "24-22",
+        "AAA": "26-19",
+        "AA": "30-15",
+        "Hi A": "14-31",
+        "Lo A": "19-26",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$92.1M",
+        "prospects": "$0",
+        "coaches": "$12.0M"
+      },
+      "updated_at": "2027-01-01T00:25:41+00:00"
+    },
+    "4796": {
+      "fid": 4796,
+      "name": "Norfolk Tars",
+      "league": "NL",
+      "owner": "cavone",
+      "owner_uid": 324064,
+      "ballpark": "Harbor Park",
+      "records": {
+        "ML": "25-21",
+        "AAA": "20-25",
+        "AA": "23-22",
+        "Hi A": "22-23",
+        "Lo A": "26-19",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$108.0M",
+        "prospects": "$0",
+        "coaches": "$8.8M"
+      },
+      "updated_at": "2027-01-01T00:25:46+00:00"
+    },
+    "4797": {
+      "fid": 4797,
+      "name": "Pittsburgh Bridges",
+      "league": "NL",
+      "owner": "toddemayer",
+      "owner_uid": 774895,
+      "ballpark": "PNC Park",
+      "records": {
+        "ML": "15-31",
+        "AAA": "11-34",
+        "AA": "1-44",
+        "Hi A": "14-31",
+        "Lo A": "23-22",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$85.4M",
+        "prospects": "$6.6M",
+        "coaches": "$9.2M"
+      },
+      "updated_at": "2027-01-01T00:25:51+00:00"
+    },
+    "4798": {
+      "fid": 4798,
+      "name": "Sacramento Bees",
+      "league": "NL",
+      "owner": "mmeier",
+      "owner_uid": 355121,
+      "ballpark": "Sutter Health Park",
+      "records": {
+        "ML": "19-27",
+        "AAA": "24-21",
+        "AA": "23-22",
+        "Hi A": "23-22",
+        "Lo A": "19-26",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$85.2M",
+        "prospects": "$0",
+        "coaches": "$9.9M"
+      },
+      "updated_at": "2027-01-01T00:25:57+00:00"
+    },
+    "4799": {
+      "fid": 4799,
+      "name": "Vancouver Tragedy Twins",
+      "league": "NL",
+      "owner": "tragedy",
+      "owner_uid": 697434,
+      "ballpark": "Nat Bailey Stadium",
+      "records": {
+        "ML": "21-25",
+        "AAA": "26-19",
+        "AA": "20-25",
+        "Hi A": "21-24",
+        "Lo A": "28-17",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$45.6M",
+        "prospects": "$0",
+        "coaches": "$11.1M"
+      },
+      "updated_at": "2027-01-01T00:26:01+00:00"
+    },
+    "4800": {
+      "fid": 4800,
+      "name": "Omaha Mutual",
+      "league": "NL",
+      "owner": "pbsilver11",
+      "owner_uid": 552824,
+      "ballpark": "TD Ameritrade Park",
+      "records": {
+        "ML": "22-24",
+        "AAA": "24-21",
+        "AA": "28-17",
+        "Hi A": "25-20",
+        "Lo A": "21-24",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$99.1M",
+        "prospects": "$0",
+        "coaches": "$10.5M"
+      },
+      "updated_at": "2027-01-01T00:26:06+00:00"
+    },
+    "4801": {
+      "fid": 4801,
+      "name": "San Diego Wiley Coyotes",
+      "league": "NL",
+      "owner": "andyr104",
+      "owner_uid": 707916,
+      "ballpark": "Petco Park",
+      "records": {
+        "ML": "17-29",
+        "AAA": "26-19",
+        "AA": "28-17",
+        "Hi A": "27-18",
+        "Lo A": "22-23",
+        "RL": "0-0"
+      },
+      "payroll": {
+        "players": "$33.2M",
+        "prospects": "$0.2M",
+        "coaches": "$6.1M"
+      },
+      "updated_at": "2027-01-01T00:26:11+00:00"
+    }
+  }
+}
