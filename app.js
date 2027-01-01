@@ -50,6 +50,7 @@
       pos: "ALL",
       fid: "ALL",
       excludeKC: true,
+      flagFilter: "ALL",        // ALL | DITR | TC | EVER_TC | FA
       sortKey: null,
       sortDir: -1,
       page: 0,
@@ -4742,12 +4743,14 @@
     return `
       <div id="meta">
         <div class="meta-main">
-          <h1 class="page-title">${esc(p.name)}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}</h1>
+          <h1 class="page-title">${esc(p.name)}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}${(pProj && pProj.is_tryout_camper) ? ` <span class="status-badge badge-tc">Tryout Camper</span>` : ((pProj && pProj.ever_tryout_camper) ? ` <span class="status-badge badge-ever-tc">Tryout Camp Signee</span>` : "")}${(pProj && pProj.ditr_seasons && pProj.ditr_seasons.length) ? ` <span class="status-badge badge-ditr">Diamond in the Rough (${esc(pProj.ditr_seasons.map(x => `S${x}`).join(", "))})</span>` : ""}</h1>
           <p><strong>Position(s):</strong> ${esc(bio.position || kv["pos"] || posStr)}${rBtEff ? ` &nbsp;|&nbsp; <strong>B/T:</strong> ${esc(rBtEff)}` : ((bio.bats || bio.throws) ? ` &nbsp;|&nbsp; <strong>Bats:</strong> ${esc(bio.bats || "—")} &middot; <strong>Throws:</strong> ${esc(bio.throws || "—")}` : "")}${(rHtEff || rWtEff) ? ` &nbsp;|&nbsp; ${esc([rHtEff, rWtEff ? (String(rWtEff).toLowerCase().includes("lb") ? rWtEff : `${rWtEff} lb`) : ""].filter(Boolean).join(", "))}` : ""}</p>
           ${(rBornEff || hasVal(rAgeEff) || rSal || rMlYrs) ? `<p>${rBornEff ? `<strong>Born:</strong> ${esc(rBornEff)}` : ""}${hasVal(rAgeEff) ? `${rBornEff ? " &nbsp;|&nbsp; " : ""}<strong>Age:</strong> ${esc(rAgeEff)}` : ""}${rSal ? ` &nbsp;|&nbsp; <strong>Salary:</strong> ${esc(String(rSal).startsWith("$") ? rSal : "$" + rSal)}` : ""}${rMlYrs ? ` &nbsp;|&nbsp; <strong>ML Years:</strong> ${esc(rMlYrs)}` : ""}</p>` : ""}
           <p><strong>Team(s):</strong> ${teamLinks || "—"} &nbsp;|&nbsp; <strong>Seasons:</strong> ${sList.length ? (sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`) : "—"} (${sList.length} yr${sList.length === 1 ? "" : "s"})${combinedAwards.length ? ` &nbsp;|&nbsp; <strong>Awards:</strong> ${combinedAwards.length}` : ""}</p>
           ${statusParts.length ? `<p>${statusParts.join(" &nbsp;|&nbsp; ")}</p>` : ""}
           ${draftHeaderHtml}
+          ${(pProj && pProj.is_fa) ? `<p><strong>Free Agent:</strong> ${esc(pProj.fa_level === "TC" ? "Tryout Camp" : (pProj.fa_level || "FA"))}${pProj.fa_demand ? ` &nbsp;|&nbsp; <strong>Ask:</strong> ${esc(fmtFaDemand(pProj.fa_demand))}` : ""}${(pProj.prev_fid || pProj.prev_team) ? ` &nbsp;|&nbsp; <strong>Prev Team:</strong> ${pProj.prev_fid ? `<a href="#/teams/${esc(pProj.prev_fid)}">${esc(getCanonicalTeamName(pProj.prev_fid, pProj.prev_team || pProj.prev_fid))}</a>` : esc(pProj.prev_team)}` : ""}</p>` : ""}
+          ${(pProj && pProj.ever_tryout_camper && !pProj.is_tryout_camper) ? `<p><strong>Origin:</strong> Signed from Tryout Camp</p>` : ""}
           ${rPitchesEff ? `<p><strong>Pitches:</strong> ${esc(rPitchesEff)}</p>` : ""}
         </div>
       </div>
@@ -9202,8 +9205,19 @@
   function levelBadgeHtml(lv) {
     const s = String(lv || "").trim();
     if (!s) return "";
+    const u = s.toUpperCase();
+    const labelMap = { "FA_ML": "FA - ML", "FA_MILB": "FA - MiLB", "FA_TC": "Tryout Camp" };
+    const disp = labelMap[u] || s;
     const cls = "lv-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    return `<span class="level-badge ${esc(cls)}">${esc(s)}</span>`;
+    return `<span class="level-badge ${esc(cls)}">${esc(disp)}</span>`;
+  }
+  function fmtFaDemand(val) {
+    if (val === null || val === undefined || val === "") return "—";
+    const n = Number(val);
+    if (!Number.isFinite(n) || n <= 0) return "—";
+    if (n >= 1e6) return `$${(n / 1e6).toFixed(2).replace(/\.00$/, "")}M`;
+    if (n >= 1e3) return `$${Math.round(n / 1e3)}K`;
+    return `$${Math.round(n)}`;
   }
 
   function getLatestSeasonRatingsObj(rec) {
@@ -9469,6 +9483,9 @@
     if (!rec) return "";
     const mode = STATE.ratingsMode === "events" ? "events" : "summary";
     const rows = [];
+    const ditrExclNote = (projEntry && Array.isArray(projEntry.ditr_seasons) && projEntry.ditr_seasons.length)
+      ? `<div class="ditr-excl-note"><strong>Diamond in the Rough (${esc(projEntry.ditr_seasons.map(x => `S${x}`).join(", "))}):</strong> Season${projEntry.ditr_seasons.length > 1 ? "s" : ""} excluded from projection model training and YoY deceleration fitting.</div>`
+      : "";
 
     const snapCur = !rec.current ? getSnapshotCurrent(rec) : null;
     const curR = unwrapRatingsDict(rec.current) || (snapCur ? unwrapRatingsDict(snapCur) : null);
@@ -9716,7 +9733,7 @@
     }
 
     return `
-      ${estCardHtml}
+      ${ditrExclNote}${estCardHtml}
       <h2 class="section-title" style="margin-top:16px;">Ratings History</h2>
       ${toggleHtml}
       <h3 class="sub-title" style="margin:6px 0 4px;font-size:12.5px;">General &amp; Fielding Ratings</h3>
@@ -10575,22 +10592,36 @@
     return `<div class="pbp-phase1-wrap"><h2 class="section-title">Advanced Play-by-Play Metrics (S68+)</h2>${blocks.join("")}</div>`;
   }
 
-  function renderProspectRowCells(r, isP, showTeam) {
+  function renderProspectRowCells(r, isP, showTeam, showDemand) {
     const t = r.t || [];
     const predOv = `${r.pred_ov}${r.pm > 0 ? ` <span class="pm-band">&plusmn;${r.pm}</span>` : ""}`;
     const projStr = r.proj_ov !== null && r.proj_ov !== undefined ? String(r.proj_ov) : "—";
     const ageHtml = r.ae ? `<span class="age-est" title="Estimated age from snapshot history">${r.age}</span>` : String(r.age);
     const discCls = r.disc >= 15 ? "disc-strong" : (r.disc > 0 ? "disc-pos" : (r.disc < 0 ? "disc-neg" : ""));
     const discStr = r.disc > 0 ? `+${r.disc}` : String(r.disc);
-    const teamAbbr = r.fid ? getCanonicalAbbr(r.fid, r.fid) : "—";
-    const teamCell = showTeam ? `<td class="center">${r.fid ? `<a href="#/teams/${esc(r.fid)}" title="${esc(getCanonicalTeamName(r.fid, teamAbbr))}">${esc(teamAbbr)}</a>` : "—"}</td>` : "";
+    const teamAbbr = r.fid ? getCanonicalAbbr(r.fid, r.fid) : (r.prev_team || (r.prev_fid ? getCanonicalAbbr(r.prev_fid, r.prev_fid) : ""));
+    let teamInner = "—";
+    if (r.fid) {
+      teamInner = `<a href="#/teams/${esc(r.fid)}" title="${esc(getCanonicalTeamName(r.fid, teamAbbr))}">${esc(teamAbbr)}</a>`;
+    } else if (r.is_fa) {
+      teamInner = teamAbbr ? `<span style="color:#666;" title="Previous team">${esc(teamAbbr)}</span>` : "FA";
+    }
+    const teamCell = showTeam ? `<td class="center">${teamInner}</td>` : "";
+    const demandCell = showDemand ? `<td class="right">${esc(fmtFaDemand(r.fa_demand))}</td>` : "";
+    const badges = [];
+    if (r.is_tc) badges.push(`<span class="status-badge badge-tc" title="Active Tryout Camp player">TC</span>`);
+    else if (r.ever_tc) badges.push(`<span class="status-badge badge-ever-tc" title="Signed from Tryout Camp">Ever TC</span>`);
+    if (r.is_ditr) {
+      const ds = Array.isArray(r.ditr_s) && r.ditr_s.length ? r.ditr_s.map(s => `S${s}`).join(", ") : "";
+      badges.push(`<span class="status-badge badge-ditr" title="Diamond in the Rough${ds ? ` (${ds})` : ""} — excluded from projection training">DITR${ds ? ` ${esc(ds)}` : ""}</span>`);
+    }
     const toolCells = isP
       ? `<td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${t[4]}</td><td>${t[5]}</td><td>${t[6]}</td><td>${t[7]}</td><td>${t[8]}</td><td>${t[9]}</td><td>${t[10]}</td><td>${t[11]}</td>`
       : `<td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${t[4]}</td><td>${t[5]}</td><td>${t[6]}</td><td>${t[8]}</td><td>${t[9]}</td>`;
     const estCell = isP
       ? `<td><strong>${r.era_plus}</strong> <span class="pm-band">(${fmtDec(r.era, 2)})</span></td>`
       : `<td><strong>${r.ops_plus}</strong> <span class="pm-band">(${fmtRate(r.ops, 3)})</span></td>`;
-    return `<td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.name)}</strong></a></td>${teamCell}<td class="center">${levelBadgeHtml(r.level)}</td><td class="center">${esc(r.pos)}</td><td class="center">${ageHtml}</td><td>${r.cur_ov}</td><td><strong>${predOv}</strong></td><td>${projStr}</td>${toolCells}${estCell}<td class="${discCls}">${discStr}</td>`;
+    return `<td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.name)}</strong></a>${badges.join("")}</td>${teamCell}<td class="center">${levelBadgeHtml(r.level)}</td><td class="center">${esc(r.pos)}</td><td class="center">${ageHtml}</td><td>${r.cur_ov}</td><td><strong>${predOv}</strong></td><td>${projStr}</td>${demandCell}${toolCells}${estCell}<td class="${discCls}">${discStr}</td>`;
   }
 
   function renderTeamMilbSection(fid, pIdx) {
@@ -10649,8 +10680,10 @@
     const maxAgeNum = pf.maxAge !== "" ? Number(pf.maxAge) : null;
 
     const filtered = pIdx.rows.filter(r => {
-      if (pf.level === "MILB" && r.level === "ML") return false;
-      if (pf.level !== "MILB" && pf.level !== "ALL" && r.level !== pf.level) return false;
+      const isFaLv = r.level === "FA_ML" || r.level === "FA_MILB" || r.level === "FA_TC";
+      if (pf.level === "MILB" && (r.level === "ML" || isFaLv)) return false;
+      if (pf.level === "FA_ALL" && !isFaLv) return false;
+      if (pf.level !== "MILB" && pf.level !== "ALL" && pf.level !== "FA_ALL" && r.level !== pf.level) return false;
       if (pf.role === "B" && r.role !== "B") return false;
       if (pf.role === "P" && r.role !== "P") return false;
       if (pf.role === "SP" && !(r.role === "P" && r.pos === "SP")) return false;
@@ -10659,6 +10692,10 @@
       if (pf.fid !== "ALL" && String(r.fid) !== String(pf.fid)) return false;
       if (pf.pos !== "ALL" && r.pos !== pf.pos) return false;
       if (maxAgeNum && !isNaN(maxAgeNum) && r.age > maxAgeNum) return false;
+      if (pf.flagFilter === "DITR" && !r.is_ditr) return false;
+      if (pf.flagFilter === "TC" && !r.is_tc) return false;
+      if (pf.flagFilter === "EVER_TC" && !r.ever_tc) return false;
+      if (pf.flagFilter === "FA" && !r.is_fa) return false;
       return true;
     });
 
@@ -10670,6 +10707,7 @@
       if (k === "cur_ov") return r.cur_ov;
       if (k === "pred_ov") return r.pred_ov;
       if (k === "proj_ov") return r.proj_ov === null ? -1 : r.proj_ov;
+      if (k === "fa_demand") return r.fa_demand === null || r.fa_demand === undefined ? -1 : Number(r.fa_demand);
       if (k === "ops_plus") return r.ops_plus || 0;
       if (k === "era_plus") return r.era_plus || 0;
       if (k === "disc") return r.disc || 0;
@@ -10705,8 +10743,8 @@
       ? `${sTh("t0", "pRH", "Pitching vs. RHB")}${sTh("t1", "pLH", "Pitching vs. LHB")}${sTh("t2", "CT", "Control")}${sTh("t3", "P1", "Primary pitch")}${sTh("t4", "P2", "Secondary pitch")}${sTh("t5", "P3", "Third pitch")}${sTh("t6", "ST", "Stamina — determines how long a pitcher can pitch in a single game")}${sTh("t7", "DU", "Durability — determines recovery cycle length between appearances/starts")}${sTh("t8", "VE", "Velocity")}${sTh("t9", "GB", "Groundball %")}${sTh("t10", "MK", "Makeup (dev & consistency)")}${sTh("t11", "HE", "Health / injury risk")}`
       : `${sTh("t0", "PW", "Power")}${sTh("t1", "CN", "Contact")}${sTh("t2", "BE", "Batting Eye")}${sTh("t3", "bRH", "Batting vs. RHP")}${sTh("t4", "SP", "Speed")}${sTh("t5", "RA", "Fielding Range")}${sTh("t6", "GL", "Glove / Hands")}${sTh("t8", "MK", "Makeup (dev & consistency)")}${sTh("t9", "HE", "Health / injury risk")}`;
 
-    const trs = pageRows.map(r => `<tr>${renderProspectRowCells(r, isP, true)}</tr>`).join("");
-    const levels = [["MILB", "MiLB Only"], ["ALL", "All Levels"], ["AAA", "AAA"], ["AA", "AA"], ["High A", "High A"], ["Low A", "Low A"], ["Rookie", "Rookie"], ["ML", "ML"]];
+    const trs = pageRows.map(r => `<tr>${renderProspectRowCells(r, isP, true, true)}</tr>`).join("");
+    const levels = [["MILB", "MiLB Only"], ["ALL", "All Levels"], ["FA_ALL", "All FAs + TC"], ["FA_ML", "FA - ML"], ["FA_MILB", "FA - MiLB"], ["FA_TC", "Tryout Camp"], ["AAA", "AAA"], ["AA", "AA"], ["High A", "High A"], ["Low A", "Low A"], ["Rookie", "Rookie"], ["ML", "ML"]];
 
     return `
       <h1 class="page-title">Prospects &amp; Trade Targets</h1>
@@ -10729,6 +10767,11 @@
         <label>Franchise:
           <select id="pr-fid"><option value="ALL">All Teams</option>${teamOpts.map(f => `<option value="${esc(f)}"${String(pf.fid) === f ? " selected" : ""}>${esc(getCanonicalTeamName(f, f))}</option>`).join("")}</select>
         </label>
+        <label>Flag:
+          <select id="pr-flag">
+            ${[["ALL", "All"], ["DITR", "DITR Only"], ["TC", "Tryout Campers"], ["EVER_TC", "Ever TC"], ["FA", "Free Agents"]].map(([k, lbl]) => `<option value="${k}"${pf.flagFilter === k ? " selected" : ""}>${lbl}</option>`).join("")}
+          </select>
+        </label>
         <label style="font-weight:700;cursor:pointer;">
           <input type="checkbox" id="pr-exclude-kc"${pf.excludeKC ? " checked" : ""} /> Exclude KC
         </label>
@@ -10737,7 +10780,7 @@
         <span>Showing <strong>${filtered.length ? page * pageSize + 1 : 0}–${Math.min(filtered.length, (page + 1) * pageSize)}</strong> of <strong>${fmtInt(filtered.length)}</strong></span>
         ${totalPages > 1 ? `<button type="button" class="btn" data-prospect-page="${page - 1}"${page <= 0 ? " disabled" : ""}>&larr; Prev</button><span>Page ${page + 1} / ${totalPages}</span><button type="button" class="btn" data-prospect-page="${page + 1}"${page >= totalPages - 1 ? " disabled" : ""}>Next &rarr;</button>` : ""}
       </div>
-      <div class="table-wrap"><table class="stats"><thead><tr>${sTh("name", "Player", "", "left")}<th class="center">Team</th><th class="center">Level</th><th class="center">Pos</th>${sTh("age", "Age", "Dotted underline = estimated from snapshot history", "center")}${sTh("cur_ov", "Cur OV")}${sTh("pred_ov", "Pred OV", "BBRef Predicted OV with ± uncertainty band")}${sTh("proj_ov", "Proj OV", "In-game Projected OV")}${toolHead}${sTh(isP ? "era_plus" : "ops_plus", isP ? "Est ERA+" : "Est OPS+", "Predicted MLB output from BBRef Predicted ratings")}${sTh("disc", "Sleeper", "OV Discount / Sleeper Score: predicted MLB output minus typical output for this OV")}</tr></thead><tbody>${trs || `<tr><td colspan="22" class="center" style="padding:14px;color:#666;">No matching players.</td></tr>`}</tbody></table></div>
+      <div class="table-wrap"><table class="stats"><thead><tr>${sTh("name", "Player", "", "left")}<th class="center">Team</th><th class="center">Level</th><th class="center">Pos</th>${sTh("age", "Age", "Dotted underline = estimated from snapshot history", "center")}${sTh("cur_ov", "Cur OV")}${sTh("pred_ov", "Pred OV", "BBRef Predicted OV with ± uncertainty band")}${sTh("proj_ov", "Proj OV", "In-game Projected OV")}${sTh("fa_demand", "Ask", "Free Agent asking salary", "right")}${toolHead}${sTh(isP ? "era_plus" : "ops_plus", isP ? "Est ERA+" : "Est OPS+", "Predicted MLB output from BBRef Predicted ratings")}${sTh("disc", "Sleeper", "OV Discount / Sleeper Score: predicted MLB output minus typical output for this OV")}</tr></thead><tbody>${trs || `<tr><td colspan="22" class="center" style="padding:14px;color:#666;">No matching players.</td></tr>`}</tbody></table></div>
     `;
   }
 
@@ -10868,6 +10911,12 @@
       }
       if (e.target && e.target.id === "pr-fid") {
         STATE.prospectFilters.fid = e.target.value || "ALL";
+        STATE.prospectFilters.page = 0;
+        handleRoute();
+        return;
+      }
+      if (e.target && e.target.id === "pr-flag") {
+        STATE.prospectFilters.flagFilter = e.target.value || "ALL";
         STATE.prospectFilters.page = 0;
         handleRoute();
         return;

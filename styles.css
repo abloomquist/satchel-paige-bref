@@ -1906,3 +1906,31 @@ tr.season-sep td {
   margin: 8px 0;
   font-size: 12px;
 }
+
+/* v5 Free Agent, Tryout Camp & DITR badges */
+.level-badge.lv-fa-ml { background: #4b5563; border-color: #374151; color: #fff; }
+.level-badge.lv-fa-milb { background: #6b7280; border-color: #4b5563; color: #fff; }
+.level-badge.lv-fa-tc { background: #7c3aed; border-color: #5b21b6; color: #fff; }
+.status-badge {
+  display: inline-block;
+  padding: 0px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  border-radius: 2px;
+  margin-left: 4px;
+  vertical-align: middle;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.status-badge.badge-tc { background: #ede9fe; border: 1px solid #8b5cf6; color: #5b21b6; }
+.status-badge.badge-ever-tc { background: #f3f4f6; border: 1px solid #9ca3af; color: #4b5563; }
+.status-badge.badge-ditr { background: #fef3c7; border: 1px solid #d97706; color: #92400e; }
+.status-badge.badge-fa { background: #e5e7eb; border: 1px solid #6b7280; color: #1f2937; }
+.ditr-excl-note {
+  font-size: 11px;
+  color: #78350f;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  padding: 5px 8px;
+  margin: 6px 0 10px;
+}
