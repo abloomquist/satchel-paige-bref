@@ -4726,21 +4726,52 @@
     }) : "";
     const pbpPhase1Html = hasMlbStats ? renderPlayerPhase1PbpSection(bsPlMap, pidValAll, p.name) : "";
     const pRatingsLatest = pRatings ? (getLatestSeasonRatingsObj(pRatings) || {}) : {};
-    const rAge = (pRatings && hasVal(pRatings.age)) ? pRatings.age : (hasVal(pRatingsLatest.age) ? pRatingsLatest.age : bio.age);
-    const rBt = (pRatings && pRatings.b_t) ? pRatings.b_t : (pRatingsLatest.b_t || "");
-    const rHt = (pRatings && pRatings.height) ? pRatings.height : ((pRatingsLatest.ratings && pRatingsLatest.ratings.HT) || bio.height);
-    const rWt = (pRatings && pRatings.weight) ? pRatings.weight : ((pRatingsLatest.ratings && pRatingsLatest.ratings.WT) || bio.weight);
-    const rBorn = (pRatings && (pRatings.born || pRatings.birthplace)) ? (pRatings.born || pRatings.birthplace) : bio.born;
-    const rPitches = (pRatings && pRatings.pitches) ? (Array.isArray(pRatings.pitches) ? pRatings.pitches.join(", ") : pRatings.pitches) : (bio.pitch_mix ? (Array.isArray(bio.pitch_mix) ? bio.pitch_mix.join(", ") : bio.pitch_mix) : "");
-    const rBtEff = rBt || kv["b/t"] || "";
+    const pRatingsSnap = pRatings ? (getSnapshotCurrent(pRatings) || {}) : {};
+    const pRatingsSnapR = unwrapRatingsDict(pRatingsSnap) || {};
+    const pRatingsStatus = (pRatings && pRatings.status && typeof pRatings.status === "object") ? pRatings.status : {};
+    const rAgeRaw = (pRatings && hasVal(pRatings.age)) ? pRatings.age
+      : (hasVal(pRatingsLatest.age) ? pRatingsLatest.age
+      : (hasVal(pRatingsSnap.age) ? pRatingsSnap.age
+      : (hasVal(bio.age) ? bio.age
+      : (hasVal(kv["age"]) ? kv["age"] : ""))));
+    const rAgeIsEst = !hasVal(rAgeRaw) && pProj && hasVal(pProj.age);
+    const rAge = hasVal(rAgeRaw) ? rAgeRaw : (pProj && hasVal(pProj.age) ? pProj.age : "");
+    const fmtBT = (o) => {
+      if (!o || typeof o !== "object") return "";
+      if (o.b_t) return String(o.b_t).trim();
+      if (o.bats || o.throws) return `${o.bats || "—"}/${o.throws || "—"}`;
+      return "";
+    };
+    const rBt = fmtBT(pRatings) || fmtBT(pRatingsLatest) || fmtBT(pRatingsSnap) || fmtBT(pProj) || fmtBT(bio) || kv["b/t"] || "";
+    const rHt = (pRatings && (pRatings.height || pRatings.ht))
+      || (pRatingsLatest.ratings && (pRatingsLatest.ratings.HT || pRatingsLatest.ratings.ht))
+      || pRatingsSnap.ht || pRatingsSnap.height || pRatingsSnapR.HT || bio.height || bio.ht || "";
+    const rWt = (pRatings && (pRatings.weight || pRatings.wt))
+      || (pRatingsLatest.ratings && (pRatingsLatest.ratings.WT || pRatingsLatest.ratings.wt))
+      || pRatingsSnap.wt || pRatingsSnap.weight || pRatingsSnapR.WT || bio.weight || bio.wt || "";
+    const rBorn = (pRatings && (pRatings.born || pRatings.birthplace))
+      || pRatingsSnap.born || pRatingsSnap.birthplace || bio.born || bio.birthplace || kv["born"] || "";
+    const rPitches = (pRatings && pRatings.pitches) ? (Array.isArray(pRatings.pitches) ? pRatings.pitches.join(", ") : pRatings.pitches)
+      : (bio.pitch_mix ? (Array.isArray(bio.pitch_mix) ? bio.pitch_mix.join(", ") : bio.pitch_mix) : "");
+    const rBtEff = rBt;
     const htWtParts = (kv["ht/wt"] || "").split("/");
     const rHtEff = rHt || (htWtParts[0] ? htWtParts[0].trim() : "");
     const rWtEff = rWt || (htWtParts[1] ? htWtParts[1].trim() : "");
-    const rBornEff = rBorn || bio.birthplace || kv["born"] || "";
-    const rAgeEff = hasVal(rAge) ? rAge : (kv["age"] || "");
+    const rBornEff = rBorn;
+    const rAgeEff = hasVal(rAge) ? rAge : "";
     const rPitchesEff = rPitches || kv["pitches"] || "";
-    const rSal = (pRatings && hasVal(pRatings.salary)) ? pRatings.salary : (kv["salary"] && kv["salary"] !== "-" ? kv["salary"] : "");
-    const rMlYrs = (pRatings && hasVal(pRatings.ml_years)) ? pRatings.ml_years : (kv["ml years"] || "");
+    const rSal = (pRatings && hasVal(pRatings.salary)) ? pRatings.salary
+      : (hasVal(pRatingsStatus.salary) && pRatingsStatus.salary !== "-" ? pRatingsStatus.salary
+      : (kv["salary"] && kv["salary"] !== "-" ? kv["salary"] : ""));
+    const rMlYrs = (pRatings && hasVal(pRatings.ml_years)) ? pRatings.ml_years
+      : (hasVal(pRatingsStatus.ml_years) ? pRatingsStatus.ml_years : (kv["ml years"] || ""));
+    const effContracts = (Array.isArray(contracts) && contracts.length) ? contracts
+      : ((pRatings && (pRatings.contracts || pRatings.salaries || pRatings.salary_history)) || []);
+    const effDraft = draft || (prof && prof.ifa) || (pRatings && (pRatings.draft || pRatings.ifa)) || (pProj && pProj.draft) || null;
+    const latestContractObj = (Array.isArray(effContracts) && effContracts.length) ? effContracts[effContracts.length - 1] : null;
+    const rContractSummary = (!rSal && latestContractObj && typeof latestContractObj === "object")
+      ? [latestContractObj.season ? `S${String(latestContractObj.season).replace(/^S/i, "")}` : "", latestContractObj.amount || latestContractObj.salary || "", latestContractObj.type ? `(${latestContractObj.type})` : ""].filter(Boolean).join(" ")
+      : "";
     const rProYrs = kv["pro years"] || "";
     const rStatus = kv["status"] || "";
     const statusParts = [];
@@ -4752,7 +4783,7 @@
     if (kv["40-man roster"]) statusParts.push(`<strong>40-Man:</strong> ${esc(kv["40-man roster"])}`);
     if (kv["no trade clause"] && kv["no trade clause"] !== "N") statusParts.push(`<strong>NTC:</strong> ${esc(kv["no trade clause"])}`);
     const parseDraftInfo = (dr) => {
-      const info = { season: "", round: "", pick: "", franchise: "", school: "", bonus: "", dateSigned: "", contractType: "" };
+      const info = { season: "", round: "", pick: "", fid: "", franchise: "", school: "", bonus: "", dateSigned: "", contractType: "" };
       if (!dr || typeof dr !== "object") return info;
       if (Array.isArray(dr.rows)) {
         dr.rows.forEach(row => {
@@ -4784,22 +4815,23 @@
       } else {
         info.season = String(dr.season || dr.year || "").trim();
         info.round = String(dr.round || "").trim();
-        info.pick = String(dr.pick || "").trim();
-        info.franchise = String(dr.team || dr.franchise || "").trim();
+        info.pick = String(dr.pick || dr.overall || dr.pick_overall || "").trim();
+        info.fid = (dr.fid !== undefined && dr.fid !== null && dr.fid !== "") ? String(dr.fid).trim() : "";
+        info.franchise = String(dr.team || dr.team_code || dr.franchise || "").trim();
         info.school = String(dr.school || "").trim();
         info.bonus = String(dr.bonus || dr.signing_bonus || "").trim();
         info.dateSigned = String(dr.date_signed || "").trim();
-        info.contractType = String(dr.contract_type || "").trim();
+        info.contractType = String(dr.contract_type || dr.type || "").trim();
       }
       return info;
     };
-    const dInfo = parseDraftInfo(draft);
+    const dInfo = parseDraftInfo(effDraft);
     const hasDraftPick = (dInfo.round && /^\d+$/.test(dInfo.round) && Number(dInfo.round) > 0) || (dInfo.pick && /^\d+$/.test(dInfo.pick) && Number(dInfo.pick) > 0);
     const hasBonus = Boolean(dInfo.bonus && dInfo.bonus !== "$0" && dInfo.bonus !== "0" && dInfo.bonus !== "-");
     const isIfa = !hasDraftPick && (hasBonus || /ifa|international/i.test(dInfo.contractType));
     let draftHeaderHtml = "";
     if (hasDraftPick || isIfa) {
-      const tmRes = dInfo.franchise ? resolveCanonicalTeamForSeason(null, Number(dInfo.season || 0), dInfo.franchise) : { fid: null, name: "" };
+      const tmRes = (dInfo.fid || dInfo.franchise) ? resolveCanonicalTeamForSeason(dInfo.fid || null, Number(dInfo.season || 0), dInfo.franchise) : { fid: null, name: "" };
       const tmLabel = tmRes.name || dInfo.franchise || "";
       const tmHtml = tmLabel
         ? (tmRes.fid ? `<a href="#/teams/${tmRes.fid}${dInfo.season ? `/${dInfo.season}` : ""}">${esc(tmLabel)}</a>` : esc(tmLabel))
@@ -4828,7 +4860,7 @@
         <div class="meta-main">
           <h1 class="page-title">${esc(p.name)}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}${(pProj && pProj.is_tryout_camper) ? ` <span class="status-badge badge-tc">Tryout Camper</span>` : ((pProj && pProj.ever_tryout_camper) ? ` <span class="status-badge badge-ever-tc">Tryout Camp Signee</span>` : "")}${(pProj && Array.isArray(pProj.ditr_seasons) && pProj.ditr_seasons.length) ? ` <span class="status-badge badge-ditr">Diamond in the Rough (${esc(pProj.ditr_seasons.map(x => `S${x}`).join(", "))})</span>` : ""}</h1>
           <p><strong>Position(s):</strong> ${esc(bio.position || kv["pos"] || posStr)}${rBtEff ? ` &nbsp;|&nbsp; <strong>B/T:</strong> ${esc(rBtEff)}` : ((bio.bats || bio.throws) ? ` &nbsp;|&nbsp; <strong>Bats:</strong> ${esc(bio.bats || "—")} &middot; <strong>Throws:</strong> ${esc(bio.throws || "—")}` : "")}${(rHtEff || rWtEff) ? ` &nbsp;|&nbsp; ${esc([rHtEff, rWtEff ? (String(rWtEff).toLowerCase().includes("lb") ? rWtEff : `${rWtEff} lb`) : ""].filter(Boolean).join(", "))}` : ""}</p>
-          ${(rBornEff || hasVal(rAgeEff) || rSal || rMlYrs) ? `<p>${rBornEff ? `<strong>Born:</strong> ${esc(rBornEff)}` : ""}${hasVal(rAgeEff) ? `${rBornEff ? " &nbsp;|&nbsp; " : ""}<strong>Age:</strong> ${esc(rAgeEff)}` : ""}${rSal ? ` &nbsp;|&nbsp; <strong>Salary:</strong> ${esc(String(rSal).startsWith("$") ? rSal : "$" + rSal)}` : ""}${rMlYrs ? ` &nbsp;|&nbsp; <strong>ML Years:</strong> ${esc(rMlYrs)}` : ""}</p>` : ""}
+          ${(rBornEff || hasVal(rAgeEff) || rSal || rMlYrs) ? `<p>${rBornEff ? `<strong>Born:</strong> ${esc(rBornEff)}` : ""}${hasVal(rAgeEff) ? `${rBornEff ? " &nbsp;|&nbsp; " : ""}<strong>Age:</strong> ${rAgeIsEst ? `<span class="age-est" title="Estimated age from snapshot history">${esc(rAgeEff)}</span>` : esc(rAgeEff)}` : ""}${rSal ? ` &nbsp;|&nbsp; <strong>Salary:</strong> ${esc(String(rSal).startsWith("$") ? rSal : "$" + rSal)}` : (rContractSummary ? ` &nbsp;|&nbsp; <strong>Contract:</strong> ${esc(rContractSummary)}` : "")}${rMlYrs ? ` &nbsp;|&nbsp; <strong>ML Years:</strong> ${esc(rMlYrs)}` : ""}</p>` : ""}
           <p><strong>Team(s):</strong> ${teamLinks || "—"} &nbsp;|&nbsp; <strong>Seasons:</strong> ${sList.length ? (sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`) : "—"} (${sList.length} yr${sList.length === 1 ? "" : "s"})${combinedAwards.length ? ` &nbsp;|&nbsp; <strong>Awards:</strong> ${combinedAwards.length}` : ""}</p>
           ${statusParts.length ? `<p>${statusParts.join(" &nbsp;|&nbsp; ")}</p>` : ""}
           ${draftHeaderHtml}
