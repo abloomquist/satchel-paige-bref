@@ -5488,10 +5488,28 @@
       ).join("")}
     </div>`;
 
-    // Build abbr -> fid lookup
+    // Build season-aware franchise lookup (full names, never truncated stubs)
     const abbrToFid = {};
     const fidToAbbr = {};
+    const fidToDefaultName = {};
+    const fidSeasonName = {}; // fid -> { season: team_name }
     const nameToFid = {};
+    const nickToFids = {};    // nickname / trailing phrase -> [fid, ...]
+    const registerName = (nm, fid) => {
+      const s = String(nm || "").trim();
+      if (!s) return;
+      const low = s.toLowerCase();
+      nameToFid[low] = fid;
+      const words = s.split(/\s+/);
+      // Register trailing 1-, 2-, and 3-word suffixes for nickname matching (e.g. "Kings", "Wiley Coyotes", "Migrant Caravan")
+      for (let k = 1; k <= Math.min(3, words.length - 1); k++) {
+        const suf = words.slice(words.length - k).join(" ").toLowerCase();
+        if (suf.length >= 2) {
+          if (!nickToFids[suf]) nickToFids[suf] = new Set();
+          nickToFids[suf].add(fid);
+        }
+      }
+    };
     const fhList = (fhData && Array.isArray(fhData.franchises)) ? fhData.franchises : [];
     fhList.forEach(rec => {
       if (!rec || rec.fid === undefined) return;
@@ -5500,35 +5518,74 @@
       fidToAbbr[fid] = ab;
       if (ab) abbrToFid[ab.toUpperCase()] = fid;
       if (rec.current_abbr) abbrToFid[String(rec.current_abbr).toUpperCase()] = fid;
-      if (rec.current_name) nameToFid[String(rec.current_name).toLowerCase()] = fid;
-      if (rec.s67_name) nameToFid[String(rec.s67_name).toLowerCase()] = fid;
+      const defName = String(rec.current_name || rec.s67_name || getCanonicalTeamName(fid, "") || "").trim();
+      if (defName) fidToDefaultName[fid] = defName;
+      registerName(rec.current_name, fid);
+      registerName(rec.s67_name, fid);
+      if (rec.history_by_season && typeof rec.history_by_season === "object") {
+        fidSeasonName[fid] = {};
+        Object.entries(rec.history_by_season).forEach(([sk, sv]) => {
+          const tn = sv && sv.team_name ? String(sv.team_name).trim() : "";
+          if (tn) {
+            fidSeasonName[fid][Number(sk)] = tn;
+            registerName(tn, fid);
+          }
+        });
+      }
     });
-    const resolveAwTeam = (entry) => {
+    const getSeasonTeamName = (fid, season) => {
+      const f = fid ? String(fid) : "";
+      const sn = Number(season || 0);
+      if (f && sn && STATE.seasonsCache && STATE.seasonsCache[sn] && STATE.seasonsCache[sn].teams) {
+        const ts = STATE.seasonsCache[sn].teams;
+        const trec = Array.isArray(ts) ? ts.find(x => x && String(x.fid) === f) : ts[f];
+        if (trec && trec.name) return String(trec.name).trim();
+      }
+      if (f && sn && fidSeasonName[f] && fidSeasonName[f][sn]) return fidSeasonName[f][sn];
+      if (f && fidToDefaultName[f]) return fidToDefaultName[f];
+      if (f) return getCanonicalTeamName(f, "");
+      return "";
+    };
+    const resolveAwTeam = (entry, season) => {
       if (!entry) return { abbr: "", full: "", fid: null };
-      const full = String(entry.team || entry.franchise || "").trim();
+      const raw = String(entry.team || entry.franchise || "").trim();
+      const sn = Number(season || entry.season || 0);
       let fid = entry.fid ? String(entry.fid) : null;
       let abbr = "";
-      const m = full.match(/^([A-Z0-9]{2,4})\b/);
-      if (m) {
-        abbr = m[1];
-        if (!fid && abbrToFid[abbr.toUpperCase()]) fid = abbrToFid[abbr.toUpperCase()];
+      // Strip leading code prefix if present (e.g. "KC Kansas City" or "KC")
+      const mLead = raw.match(/^([A-Z0-9]{2,4})(?:\s+(.*))?$/);
+      if (mLead) {
+        const code = mLead[1].toUpperCase();
+        if (abbrToFid[code]) {
+          abbr = code;
+          if (!fid) fid = abbrToFid[code];
+        }
       }
-      if (!fid && full) {
-        const fl = full.toLowerCase();
-        if (nameToFid[fl]) fid = nameToFid[fl];
+      if (!fid && raw) {
+        const low = raw.toLowerCase();
+        if (nameToFid[low]) {
+          fid = nameToFid[low];
+        } else if (nickToFids[low] && nickToFids[low].size === 1) {
+          fid = Array.from(nickToFids[low])[0];
+        } else if (mLead && mLead[2]) {
+          const rest = mLead[2].toLowerCase();
+          if (nameToFid[rest]) fid = nameToFid[rest];
+        }
       }
       if (fid && fidToAbbr[fid]) abbr = fidToAbbr[fid];
-      if (!abbr && full) abbr = full.split(/\s+/)[0].slice(0, 4);
+      const seasonFull = fid ? getSeasonTeamName(fid, sn) : "";
+      const full = seasonFull || raw || abbr || "";
       return { abbr, full, fid };
     };
     const renderAwSide = (lg, entry, yr) => {
       if (!entry || !entry.player) return `<div class="aw-pair"><span class="aw-lg">${lg}</span><span style="color:#999;">—</span></div>`;
       const sl = slugify(entry.player);
-      const tm = resolveAwTeam(entry);
-      const tmHtml = tm.abbr
+      const tm = resolveAwTeam(entry, yr);
+      const displayTm = tm.full || tm.abbr;
+      const tmHtml = displayTm
         ? (tm.fid
-          ? ` <span class="aw-tm" title="${esc(tm.full)}">(<a href="#/teams/${esc(tm.fid)}/${yr}">${esc(tm.abbr)}</a>)</span>`
-          : ` <span class="aw-tm" title="${esc(tm.full)}">(${esc(tm.abbr)})</span>`)
+          ? ` <span class="aw-tm">(<a href="#/teams/${esc(tm.fid)}/${yr}">${esc(displayTm)}</a>)</span>`
+          : ` <span class="aw-tm">(${esc(displayTm)})</span>`)
         : "";
       return `<div class="aw-pair"><span class="aw-lg">${lg}</span><a href="#/players/${esc(sl)}">${esc(entry.player)}</a>${tmHtml}</div>`;
     };
@@ -5595,7 +5652,7 @@
         const sn = Number(a.season || 0);
         const lgRaw = String(a.league || "").toUpperCase();
         const lg = lgRaw.includes("AL") ? "AL" : (lgRaw.includes("NL") ? "NL" : "");
-        const tm = resolveAwTeam({ team: a.franchise || a.team || "", fid: a.fid });
+        const tm = resolveAwTeam({ team: a.franchise || a.team || "", fid: a.fid }, sn);
         let pos = String(a.pos || a.position || "").trim().toUpperCase();
         if (!pos && a.award) {
           const pm = String(a.award).match(/\b(P|C|1B|2B|3B|SS|LF|CF|RF|DH|OF)\b/i);
@@ -5773,13 +5830,16 @@
         const trs = sorted.map(r => `<tr>
           <td class="center" style="width:42px;font-weight:700;">${esc(r._pos || "—")}</td>
           <td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.player)}</strong></a></td>
-          <td class="center" style="width:70px;">${r.fid ? `<a href="#/teams/${esc(r.fid)}/${selSeason}" title="${esc(r.teamFull || r.team || "")}">${esc(r.team || r.fid)}</a>` : esc(r.team || "—")}</td>
+          <td class="left">${(() => {
+            const tmName = (r.fid ? getSeasonTeamName(r.fid, selSeason) : "") || r.teamFull || r.team || "—";
+            return r.fid ? `<a href="#/teams/${esc(r.fid)}/${selSeason}">${esc(tmName)}</a>` : esc(tmName);
+          })()}</td>
         </tr>`).join("");
         return `<div class="aw-lg-col">
           <div class="aw-lg-subhead">${esc(lgLabel)} (${sorted.length})</div>
           <div class="table-wrap" style="margin-bottom:0;">
             <table class="stats">
-              <thead><tr><th class="center">Pos</th><th class="left">Player</th><th class="center">Team</th></tr></thead>
+              <thead><tr><th class="center">Pos</th><th class="left">Player</th><th class="left">Team</th></tr></thead>
               <tbody>${trs}</tbody>
             </table>
           </div>
@@ -5854,35 +5914,76 @@
       if (!inductees.length) {
         return `${titleHdr}<div class="empty-note">Hall of Fame data not loaded.</div>`;
       }
+      await ensureAllSeasonsLoaded();
+      // Collect every distinct MLB franchise each player appeared for in chronological order
+      const careerTeamsBySlug = {};
+      const seasonsAsc = getLoadedSeasonsDesc().slice().sort((a, b) => a - b);
+      seasonsAsc.forEach(sn => {
+        const sd = (STATE.seasonsCache && STATE.seasonsCache[sn]) || {};
+        const rows = (Array.isArray(sd.batting) ? sd.batting : []).concat(Array.isArray(sd.pitching) ? sd.pitching : []);
+        rows.forEach(r => {
+          const sl = slugify(r.player || r.name || "");
+          if (!sl) return;
+          const tmRes = resolveAwTeam({ team: r.team || r.franchise || "", fid: r.fid || null }, sn);
+          const key = tmRes.fid ? `fid:${tmRes.fid}` : (tmRes.abbr || tmRes.full ? `nm:${(tmRes.abbr || tmRes.full).toUpperCase()}` : "");
+          if (!key) return;
+          if (!careerTeamsBySlug[sl]) careerTeamsBySlug[sl] = { seen: new Set(), list: [] };
+          if (!careerTeamsBySlug[sl].seen.has(key)) {
+            careerTeamsBySlug[sl].seen.add(key);
+            const abbr = tmRes.abbr || (tmRes.fid && fidToAbbr[tmRes.fid]) || String(r.team || "").trim();
+            const full = tmRes.full || (tmRes.fid ? getSeasonTeamName(tmRes.fid, sn) : "") || abbr;
+            careerTeamsBySlug[sl].list.push({ fid: tmRes.fid, abbr: abbr || full, full });
+          }
+        });
+      });
+
+      const getHofTeams = (h) => {
+        const sl = slugify(h.name || "");
+        const rec = careerTeamsBySlug[sl];
+        if (rec && rec.list.length) return rec.list;
+        const tmRaw = String(h.team_alt || "").trim();
+        if (!tmRaw) return [];
+        const m = tmRaw.match(/^([A-Z0-9]{2,4})\b/);
+        const ab = m ? m[1] : "";
+        const tmRes = resolveAwTeam({ team: tmRaw || ab }, h.hof_season);
+        const abbr = tmRes.abbr || ab || tmRaw;
+        const full = tmRes.full || tmRaw;
+        return [{ fid: tmRes.fid, abbr, full }];
+      };
+
       const hSort = STATE.awardsHofSort || "season";
       inductees.sort((a, b) => {
         if (hSort === "name") return String(a.name || "").localeCompare(String(b.name || ""));
         if (hSort === "pos") return String(a.pos || "").localeCompare(String(b.pos || "")) || (Number(b.hof_season || 0) - Number(a.hof_season || 0));
-        if (hSort === "team") return String(a.team_alt || "").localeCompare(String(b.team_alt || "")) || (Number(b.hof_season || 0) - Number(a.hof_season || 0));
+        if (hSort === "team") {
+          const at = getHofTeams(a).map(x => x.abbr).join(", ");
+          const bt = getHofTeams(b).map(x => x.abbr).join(", ");
+          return at.localeCompare(bt) || (Number(b.hof_season || 0) - Number(a.hof_season || 0));
+        }
         return (Number(b.hof_season || 0) - Number(a.hof_season || 0)) || String(a.name || "").localeCompare(String(b.name || ""));
       });
       const hTh = (k, lbl, align) => `<th class="sortable-th ${align || "left"}" data-aw-hof-sort="${k}">${lbl}${hSort === k ? " &darr;" : ""}</th>`;
       const hRows = inductees.map(h => {
         const sl = slugify(h.name || "");
-        const tmRaw = String(h.team_alt || "").trim();
-        const m = tmRaw.match(/^([A-Z0-9]{2,4})\b/);
-        const ab = m ? m[1] : "";
-        const tmRes = ab ? resolveAwTeam({ team: ab }) : { abbr: tmRaw, full: tmRaw, fid: null };
-        const tmHtml = tmRes.fid
-          ? `<a href="#/teams/${esc(tmRes.fid)}${h.hof_season ? `/${h.hof_season}` : ""}" title="${esc(tmRaw)}">${esc(tmRes.abbr || tmRaw)}</a>`
-          : esc(tmRaw || "—");
+        const tList = getHofTeams(h);
+        const tmHtml = tList.length
+          ? tList.map(t => t.fid
+            ? `<a href="#/teams/${esc(t.fid)}" title="${esc(t.full)}">${esc(t.abbr)}</a>`
+            : `<span title="${esc(t.full)}">${esc(t.abbr)}</span>`
+          ).join(", ")
+          : "—";
         return `<tr>
           <td class="center"><strong>S${esc(h.hof_season || "—")}</strong></td>
           <td class="left"><a href="#/players/${esc(sl)}"><strong>${esc(h.name || "")}</strong></a></td>
           <td class="center">${esc(h.pos || "—")}</td>
-          <td class="center">${tmHtml}</td>
+          <td class="left" style="white-space:nowrap;">${tmHtml}</td>
           <td class="left" style="white-space:nowrap;">${esc(fmtHofStatsLine(h.stats))}</td>
           <td class="left aw-wrap-cell">${esc(h.awards_line || "—")}</td>
         </tr>`;
       }).join("");
       return `${titleHdr}
         <h2 class="section-title">Hardball Hall of Fame (${inductees.length})</h2>
-        <div class="table-wrap"><table class="stats"><thead><tr>${hTh("season","Inducted","center")}${hTh("name","Player","left")}${hTh("pos","Pos","center")}${hTh("team","Franchise","center")}<th class="left">Headline Stats</th><th class="left">Honors</th></tr></thead><tbody>${hRows}</tbody></table></div>`;
+        <div class="table-wrap"><table class="stats"><thead><tr>${hTh("season","Inducted","center")}${hTh("name","Player","left")}${hTh("pos","Pos","center")}${hTh("team","Teams","left")}<th class="left">Headline Stats</th><th class="left">Honors</th></tr></thead><tbody>${hRows}</tbody></table></div>`;
     }
 
     // ---- TAB 4: Triple Crown & Yearly Stat Titles ----
@@ -5907,7 +6008,7 @@
           if (v === null || v === undefined || !isFinite(v)) continue;
           if (best === null || (lowerBetter ? v < bestV : v > bestV)) { best = r; bestV = v; }
         }
-        return best ? { player: best.player || best.name || "", slug: slugify(best.player || best.name || ""), val: bestV } : null;
+        return best ? { player: best.player || best.name || "", slug: slugify(best.player || best.name || ""), team: best.team || best.franchise || "", fid: best.fid || null, val: bestV } : null;
       };
       seasonsDesc.forEach(sn => {
         const sd = (STATE.seasonsCache && STATE.seasonsCache[sn]) || {};
@@ -5936,10 +6037,10 @@
           byLg[lg].push({ season: sn, baL, hrL, rbiL, sbL, opsL, eraL, soL, wL, svL, warL });
           if (lg !== "MLB") {
             if (baL && hrL && rbiL && baL.slug && baL.slug === hrL.slug && hrL.slug === rbiL.slug) {
-              tripleCrowns.push({ season: sn, lg, kind: "Batting", player: baL.player, slug: baL.slug, line: `${fmtRate(baL.val, 3)} / ${Math.round(hrL.val)} HR / ${Math.round(rbiL.val)} RBI` });
+              tripleCrowns.push({ season: sn, lg, kind: "Batting", player: baL.player, slug: baL.slug, team: baL.team || "", fid: baL.fid || null, line: `${fmtRate(baL.val, 3)} / ${Math.round(hrL.val)} HR / ${Math.round(rbiL.val)} RBI` });
             }
             if (wL && eraL && soL && wL.slug && wL.slug === eraL.slug && eraL.slug === soL.slug) {
-              tripleCrowns.push({ season: sn, lg, kind: "Pitching", player: wL.player, slug: wL.slug, line: `${Math.round(wL.val)} W / ${fmtDec(eraL.val, 2)} ERA / ${Math.round(soL.val)} SO` });
+              tripleCrowns.push({ season: sn, lg, kind: "Pitching", player: wL.player, slug: wL.slug, team: wL.team || "", fid: wL.fid || null, line: `${Math.round(wL.val)} W / ${fmtDec(eraL.val, 2)} ERA / ${Math.round(soL.val)} SO` });
             }
           }
         });
@@ -5953,7 +6054,12 @@
       return `<a href="#/players/${esc(o.slug)}">${esc(o.player)}</a> <span class="pm-band">${valStr}</span>`;
     };
     const tcHtml = tcData.tripleCrowns.length
-      ? `<div class="table-wrap"><table class="stats"><thead><tr><th class="center">Year</th><th class="center">Lg</th><th class="center">Type</th><th class="left">Player</th><th class="left">Line</th></tr></thead><tbody>${tcData.tripleCrowns.map(t => `<tr><td class="center"><a href="#/seasons/${t.season}"><strong>S${t.season}</strong></a></td><td class="center">${t.lg}</td><td class="center">${t.kind}</td><td class="left"><a href="#/players/${esc(t.slug)}"><strong>${esc(t.player)}</strong></a></td><td class="left">${esc(t.line)}</td></tr>`).join("")}</tbody></table></div>`
+      ? `<div class="table-wrap"><table class="stats"><thead><tr><th class="center">Year</th><th class="center">Lg</th><th class="center">Type</th><th class="left">Player</th><th class="left">Team</th><th class="left">Line</th></tr></thead><tbody>${tcData.tripleCrowns.map(t => {
+          const tmRes = resolveAwTeam({ team: t.team || "", fid: t.fid || null }, t.season);
+          const tmName = tmRes.full || tmRes.abbr || "—";
+          const tmHtml = tmRes.fid ? `<a href="#/teams/${esc(tmRes.fid)}/${t.season}">${esc(tmName)}</a>` : esc(tmName);
+          return `<tr><td class="center"><a href="#/seasons/${t.season}"><strong>S${t.season}</strong></a></td><td class="center">${t.lg}</td><td class="center">${t.kind}</td><td class="left"><a href="#/players/${esc(t.slug)}"><strong>${esc(t.player)}</strong></a></td><td class="left">${tmHtml}</td><td class="left">${esc(t.line)}</td></tr>`;
+        }).join("")}</tbody></table></div>`
       : `<div class="empty-note" style="margin-bottom:12px;">No Triple Crown winners in loaded seasons (${seasonsDesc.length ? `S${seasonsDesc[seasonsDesc.length - 1]}–S${seasonsDesc[0]}` : "none"}).</div>`;
 
     const opsHdr = tcData.hasAnyOpsPlus ? "OPS+" : "OPS";
