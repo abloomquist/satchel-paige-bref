@@ -3815,18 +3815,89 @@
     return "—";
   }
 
-  async function renderPlayer(slug) {
-    if (STATE.playerViewSlug !== slug) {
-      STATE.playerViewSlug = slug;
-      STATE.playerViewTab = "stats";
+  function resolveSyntheticPlayer(slug) {
+    const rawSlug = String(slug || "").trim().toLowerCase();
+    if (!rawSlug) return null;
+    let projHit = null, ratHit = null, prosHit = null, pidFound = null;
+
+    if (STATE.projectionsData && STATE.projectionsData.players) {
+      const pm = STATE.projectionsData.players;
+      if (pm[rawSlug]) {
+        pidFound = rawSlug;
+        projHit = pm[rawSlug];
+      } else {
+        for (const [k, v] of Object.entries(pm)) {
+          if (v && (String(v.slug || "").toLowerCase() === rawSlug || slugify(v.name || "") === rawSlug)) {
+            pidFound = k;
+            projHit = v;
+            break;
+          }
+        }
+      }
     }
+    if (STATE.ratingsData && STATE.ratingsData.players) {
+      const rm = STATE.ratingsData.players;
+      if (pidFound && rm[pidFound]) {
+        ratHit = rm[pidFound];
+      } else if (rm[rawSlug]) {
+        pidFound = pidFound || rawSlug;
+        ratHit = rm[rawSlug];
+      } else {
+        for (const [k, v] of Object.entries(rm)) {
+          if (v && (slugify(v.player || v.name || "") === rawSlug || String(v.pid || "") === rawSlug)) {
+            pidFound = pidFound || k;
+            ratHit = v;
+            break;
+          }
+        }
+      }
+    }
+    if (STATE.prospectsData && Array.isArray(STATE.prospectsData.rows)) {
+      prosHit = STATE.prospectsData.rows.find(r =>
+        r && (String(r.slug || "").toLowerCase() === rawSlug || String(r.pid || "") === rawSlug || (pidFound && String(r.pid || "") === pidFound))
+      ) || null;
+      if (!pidFound && prosHit && prosHit.pid) pidFound = String(prosHit.pid);
+    }
+
+    if (!projHit && !ratHit && !prosHit) return null;
+    const pName = (projHit && projHit.name) || (ratHit && (ratHit.player || ratHit.name)) || (prosHit && prosHit.name) || rawSlug;
+    const posVal = (projHit && projHit.pos) || (ratHit && (ratHit.latest_pos || ratHit.pos)) || (prosHit && prosHit.pos) || "";
+    const fidVal = (projHit && projHit.fid) || (ratHit && ratHit.fid) || (prosHit && prosHit.fid) || "";
+    const isFa = Boolean((projHit && projHit.is_fa) || (prosHit && prosHit.is_fa));
+    const finalFid = (!isFa && fidVal) ? String(fidVal) : "";
+    return {
+      name: pName,
+      slug: (projHit && projHit.slug) || (prosHit && prosHit.slug) || slugify(pName) || rawSlug,
+      pid: pidFound || null,
+      bat: [],
+      pit: [],
+      fld: [],
+      seasons: new Set(),
+      pos: new Set(posVal ? [posVal] : []),
+      fids: new Set(finalFid ? [finalFid] : []),
+      awards: [],
+      _synthetic: true,
+    };
+  }
+
+  async function renderPlayer(slug) {
+    const isNewSlug = STATE.playerViewSlug !== slug;
     await ensureAllSeasonsLoaded();
     const idx = buildPlayerIndex();
-    const p = idx[slug];
+    let p = idx[slug];
+    if (!p) {
+      await Promise.all([
+        ensureProjectionsLoaded(),
+        ensureRatingsLoaded(),
+        ensureProspectsLoaded(),
+      ]);
+      p = resolveSyntheticPlayer(slug);
+    }
     if (!p) return `<div class="empty-note">Player not found.</div>`;
     const [prof] = await Promise.all([
-      loadPlayerProfileForPage(p, slug),
+      loadPlayerProfileForPage(p, p.slug || slug),
       ensureProjectionsLoaded(),
+      ensureRatingsLoaded(),
     ]);
     const bio = (prof && (prof.bio || prof)) || {};
     const draft = (prof && prof.draft) || null;
@@ -4613,11 +4684,21 @@
       sections = `<div class="empty-note" style="margin-bottom:12px;">Season-by-season stat lines are not yet loaded for ${esc(p.name)}.</div>`;
     }
 
-    const pRatings = findPlayerRatings(p);
-    const pProj = pRatings ? findPlayerProjections(p, pRatings) : null;
-    const hasRatingsTab = Boolean(pRatings);
+    let pRatings = findPlayerRatings(p);
+    const pProj = findPlayerProjections(p, pRatings);
+    if (!pRatings && pProj && pProj.pred_ratings) {
+      pRatings = {
+        pid: p.pid || "",
+        name: pProj.name || p.name,
+        level: pProj.level || "",
+        fid: pProj.fid || "",
+        latest_pos: pProj.pos || "",
+        current: { ratings: pProj.pred_ratings },
+      };
+    }
+    const hasRatingsTab = Boolean(pRatings || pProj);
     const hasMlbStats = Boolean((p.bat && p.bat.length) || (p.pit && p.pit.length) || (p.fld && p.fld.length));
-    if (STATE.playerViewSlug !== slug) {
+    if (isNewSlug) {
       STATE.playerViewSlug = slug;
       STATE.playerViewTab = (!hasMlbStats && hasRatingsTab) ? "ratings" : "stats";
     }
