@@ -43,6 +43,12 @@
     teamViewKey: null,
     teamMilbLevel: "ALL",       // ALL | AAA | AA | High A | Low A | Rookie
     teamMilbRole: "B",          // B | P | SP | RP
+    awardsTab: "major",         // major | seasonal | leaders | titles
+    awardsSeason: null,         // null = newest season with GG/SS/AS rows
+    awardsTitleLg: "MLB",       // MLB | AL | NL
+    awardsLeaderSort: "total",  // total | mvp | cy | roy | fm | gg | ss | as
+    awardsFrSort: "total",      // total | ws | mvp | cy | roy | fm | gg | ss | as
+    awardsTitlesCache: null,    // cached yearly titles & triple crowns
     prospectFilters: {
       level: "MILB",            // MILB | ALL | AAA | AA | High A | Low A | Rookie | ML
       role: "B",                // B | P | SP | RP
@@ -4962,15 +4968,21 @@
 
   async function renderSeasons() {
     await ensureAllSeasonsLoaded();
-    const [poData, fhData, bsAll] = await Promise.all([
+    const [poData, fhData, bsAll, awData] = await Promise.all([
       ensureHistoryLoaded("playoffs"),
       ensureHistoryLoaded("franchises_history"),
       ensureAllBoxscoresLoaded(),
+      ensureHistoryLoaded("awards"),
     ]);
+    const fhList = (fhData && Array.isArray(fhData.franchises)) ? fhData.franchises : [];
     const fhMap = {};
-    if (fhData && Array.isArray(fhData.franchises)) {
-      fhData.franchises.forEach(rec => {
-        if (rec && rec.fid !== undefined && rec.fid !== null) fhMap[String(rec.fid)] = rec;
+    fhList.forEach(rec => {
+      if (rec && rec.fid !== undefined && rec.fid !== null) fhMap[String(rec.fid)] = rec;
+    });
+    const awBySeason = {};
+    if (awData && Array.isArray(awData.seasons)) {
+      awData.seasons.forEach(a => {
+        if (a && a.season !== undefined) awBySeason[Number(a.season)] = a;
       });
     }
     const brAll = (poData && poData.brackets && typeof poData.brackets === "object") ? poData.brackets : {};
@@ -4980,26 +4992,67 @@
         if (w && w.season !== undefined) wsHistMap[Number(w.season)] = w;
       });
     }
-    const getChampForSeason = (sn) => {
+    const resolveSeasonTeam = (fid, sn, fallback) => {
+      const fo = fid ? fhMap[String(fid)] : null;
+      const hr = fo && fo.history_by_season && (fo.history_by_season[String(sn)] || fo.history_by_season[sn]);
+      const name = (hr && hr.team_name) || (fid ? getCanonicalTeamName(fid, fallback || "") : (fallback || ""));
+      return { name, fid: fid || null };
+    };
+    const getWsForSeason = (sn) => {
       const br = brAll[String(sn)];
       if (br && br.world_series) {
         const ws = br.world_series;
-        const fid = ws.winner_fid;
-        const fo = fid ? fhMap[String(fid)] : null;
-        const hr = fo && fo.history_by_season && (fo.history_by_season[String(sn)] || fo.history_by_season[sn]);
-        const name = (hr && hr.team_name) || (fid ? getCanonicalTeamName(fid, ws.winner || "") : (ws.winner || ""));
-        return { name, fid };
+        return {
+          champ: resolveSeasonTeam(ws.winner_fid, sn, ws.winner || ""),
+          runner: (ws.loser_fid || ws.loser) ? resolveSeasonTeam(ws.loser_fid, sn, ws.loser || "") : null,
+          score: ws.series_score || "",
+        };
       }
       const w = wsHistMap[sn];
       if (w) {
         const ch = w.champion || w.ws_champion || w;
-        const fid = ch.fid || w.winner_fid;
-        const fo = fid ? fhMap[String(fid)] : null;
-        const hr = fo && fo.history_by_season && (fo.history_by_season[String(sn)] || fo.history_by_season[sn]);
-        const name = (hr && hr.team_name) || ch.name || (fid ? getCanonicalTeamName(fid, "") : "");
-        return { name, fid };
+        const ru = w.runner_up || w.ws_runner_up || null;
+        const ruFid = (ru && ru.fid) || w.loser_fid || null;
+        const ruName = (ru && ru.name) || w.loser || "";
+        return {
+          champ: resolveSeasonTeam(ch.fid || w.winner_fid, sn, ch.name || w.winner || ""),
+          runner: (ruFid || ruName) ? resolveSeasonTeam(ruFid, sn, ruName) : null,
+          score: w.series_score || "",
+        };
       }
       return null;
+    };
+    const getBestRecordAndGames = (sn) => {
+      let best = null;
+      let totGames = 0;
+      let totRS = 0;
+      let hasRS = false;
+      fhList.forEach(fo => {
+        if (!fo || !fo.history_by_season) return;
+        const hr = fo.history_by_season[String(sn)] || fo.history_by_season[sn];
+        if (!hr) return;
+        const w = Number(hr.w ?? hr.wins ?? 0);
+        const l = Number(hr.l ?? hr.losses ?? 0);
+        const g = w + l;
+        if (g <= 0) return;
+        totGames += g;
+        const rs = hr.rs ?? hr.runs_scored;
+        if (rs !== undefined && rs !== null && rs !== "" && !isNaN(Number(rs))) {
+          totRS += Number(rs);
+          hasRS = true;
+        }
+        const pct = w / g;
+        if (!best || pct > best.pct || (Math.abs(pct - best.pct) < 1e-9 && w > best.w)) {
+          const fid = String(fo.fid);
+          const abbr = hr.abbr || hr.team_abbr || getCanonicalAbbr(fid, fo.current_abbr || fid);
+          best = { fid, abbr, name: hr.team_name || getCanonicalTeamName(fid, abbr), w, l, pct };
+        }
+      });
+      return { best, totGames, totRS: hasRS ? totRS : null };
+    };
+    const fmtAwPlayer = (entry) => {
+      if (!entry || !entry.player) return "—";
+      return `<a href="#/players/${esc(slugify(entry.player))}">${esc(entry.player)}</a>`;
     };
 
     const list = getLoadedSeasonsDesc();
@@ -5015,12 +5068,25 @@
       const bsLgt = (bsAll && bsAll[s] && bsAll[s].players) ? bsGetLeagueTotals(bsAll[s].players) : null;
       const lgt = bsLgt || getLeagueTotals(sd.batting || [], sd.pitching || []);
       const isUniv = sd.dh_mode ? sd.dh_mode === "universal" : s >= 68;
-      const ch = getChampForSeason(s);
+      const ws = getWsForSeason(s);
+      const recInfo = getBestRecordAndGames(s);
+      const aw = awBySeason[s] || null;
+      const runsTotal = (recInfo.totRS !== null && recInfo.totRS > 0) ? recInfo.totRS : (lgt.r || 0);
+      const rpg = (recInfo.totGames > 0 && runsTotal > 0) ? (runsTotal / recInfo.totGames) : null;
       return {
         season: s,
         isUniv,
-        champ: ch ? ch.name : "",
-        champFid: ch ? ch.fid : null,
+        champ: ws && ws.champ ? ws.champ.name : "",
+        champFid: ws && ws.champ ? ws.champ.fid : null,
+        score: ws ? ws.score : "",
+        runner: ws && ws.runner ? ws.runner.name : "",
+        runnerFid: ws && ws.runner ? ws.runner.fid : null,
+        best: recInfo.best,
+        alMvp: aw && aw.mvp ? aw.mvp.AL : null,
+        nlMvp: aw && aw.mvp ? aw.mvp.NL : null,
+        alCy: aw && aw.cy_young ? aw.cy_young.AL : null,
+        nlCy: aw && aw.cy_young ? aw.cy_young.NL : null,
+        rpg,
         ba: lgt.ba, obp: lgt.obp, slg: lgt.slg, ops: lgt.ops,
         hr: lgt.hr, era: lgt.era, whip: lgt.whip,
       };
@@ -5029,6 +5095,14 @@
     const cols = [
       { key: "season", label: "Year", align: "center", render: r => `<a href="#/seasons/${r.season}"><strong>Season ${r.season}</strong></a>${r.isUniv ? `<sup class="dh-sup">*</sup>` : ""}` },
       { key: "champ", label: "Champion", align: "left", render: r => r.champ ? (r.champFid ? `<a href="#/teams/${r.champFid}/${r.season}">${esc(r.champ)}</a>` : esc(r.champ)) : "—" },
+      { key: "score", label: "Series", align: "center", render: r => r.score ? `<a href="#/playoffs/season/${r.season}">${esc(r.score)}</a>` : "—" },
+      { key: "runner", label: "Runner-Up", align: "left", render: r => r.runner ? (r.runnerFid ? `<a href="#/teams/${r.runnerFid}/${r.season}">${esc(r.runner)}</a>` : esc(r.runner)) : "—" },
+      { key: "best", label: "Best Record", align: "center", render: r => r.best ? `<a href="#/teams/${esc(r.best.fid)}/${r.season}" title="${esc(r.best.name)}">${esc(r.best.abbr)}</a> ${r.best.w}-${r.best.l}` : "—" },
+      { key: "alMvp", label: "AL MVP", align: "left", render: r => fmtAwPlayer(r.alMvp) },
+      { key: "nlMvp", label: "NL MVP", align: "left", render: r => fmtAwPlayer(r.nlMvp) },
+      { key: "alCy", label: "AL Cy", align: "left", render: r => fmtAwPlayer(r.alCy) },
+      { key: "nlCy", label: "NL Cy", align: "left", render: r => fmtAwPlayer(r.nlCy) },
+      { key: "rpg", label: "R/G", render: r => r.rpg !== null ? fmtDec(r.rpg, 2) : "—" },
       { key: "ba", label: "BA", render: r => fmtRate(r.ba, 3) },
       { key: "obp", label: "OBP", render: r => fmtRate(r.obp, 3) },
       { key: "slg", label: "SLG", render: r => fmtRate(r.slg, 3) },
@@ -5052,14 +5126,14 @@
     }).join("");
 
     const dhNote = firstUniv !== null
-      ? `<p class="dh-legend"><sup class="dh-sup">*</sup> Universal DH (S${firstUniv}+) &mdash; S1&ndash;S${firstUniv - 1}: AL DH, NL no DH &middot; S${firstUniv}+: Universal DH (bold line marks the transition).</p>`
+      ? `<p class="dh-legend"><sup class="dh-sup">*</sup> Universal DH (S${firstUniv}+)</p>`
       : "";
 
     return `
       <h1 class="page-title">Satchel Paige Seasons</h1>
       ${dhNote}
       <div class="table-wrap">
-        <table class="bref-table" id="tbl-seasons">
+        <table class="bref-table" id="tbl-seasons" style="white-space:nowrap;">
           <thead><tr>${theadHtml}</tr></thead>
           <tbody>${tableRowsHtml}</tbody>
         </table>
@@ -5292,32 +5366,39 @@
   }
 
   async function renderAwards() {
-    const [aw, fhData, paData] = await Promise.all([
+    const [aw, fhData, paData, poData] = await Promise.all([
       ensureHistoryLoaded("awards"),
       ensureHistoryLoaded("franchises_history"),
       ensureHistoryLoaded("player_awards"),
+      ensureHistoryLoaded("playoffs"),
     ]);
     if (!aw || !Array.isArray(aw.seasons)) return `<div class="empty-note">Awards data is not loaded.</div>`;
 
-    // Build abbr -> fid lookup to link short team abbreviations cleanly
+    const activeTab = STATE.awardsTab || "major";
+    const tabBarHtml = `<div class="pill-nav" style="margin:6px 0 10px;">
+      ${[["major", "Major Awards"], ["seasonal", "GG / SS / All-Stars"], ["leaders", "Leaderboards"], ["titles", "Triple Crown &amp; Titles"]].map(([k, lbl]) =>
+        `<button type="button" class="pill-btn${activeTab === k ? " active" : ""}" data-awards-tab="${k}">${lbl}</button>`
+      ).join("")}
+    </div>`;
+
+    // Build abbr -> fid lookup
     const abbrToFid = {};
     const fidToAbbr = {};
     const nameToFid = {};
-    if (fhData && Array.isArray(fhData.franchises)) {
-      fhData.franchises.forEach(rec => {
-        if (!rec || rec.fid === undefined) return;
-        const fid = String(rec.fid);
-        const ab = getCanonicalAbbr(fid, rec.current_abbr || "");
-        fidToAbbr[fid] = ab;
-        if (ab) abbrToFid[ab.toUpperCase()] = fid;
-        if (rec.current_abbr) abbrToFid[String(rec.current_abbr).toUpperCase()] = fid;
-        if (rec.current_name) nameToFid[String(rec.current_name).toLowerCase()] = fid;
-        if (rec.s67_name) nameToFid[String(rec.s67_name).toLowerCase()] = fid;
-      });
-    }
+    const fhList = (fhData && Array.isArray(fhData.franchises)) ? fhData.franchises : [];
+    fhList.forEach(rec => {
+      if (!rec || rec.fid === undefined) return;
+      const fid = String(rec.fid);
+      const ab = getCanonicalAbbr(fid, rec.current_abbr || "");
+      fidToAbbr[fid] = ab;
+      if (ab) abbrToFid[ab.toUpperCase()] = fid;
+      if (rec.current_abbr) abbrToFid[String(rec.current_abbr).toUpperCase()] = fid;
+      if (rec.current_name) nameToFid[String(rec.current_name).toLowerCase()] = fid;
+      if (rec.s67_name) nameToFid[String(rec.s67_name).toLowerCase()] = fid;
+    });
     const resolveAwTeam = (entry) => {
       if (!entry) return { abbr: "", full: "", fid: null };
-      const full = String(entry.team || "").trim();
+      const full = String(entry.team || entry.franchise || "").trim();
       let fid = entry.fid ? String(entry.fid) : null;
       let abbr = "";
       const m = full.match(/^([A-Z0-9]{2,4})\b/);
@@ -5333,7 +5414,6 @@
       if (!abbr && full) abbr = full.split(/\s+/)[0].slice(0, 4);
       return { abbr, full, fid };
     };
-
     const renderAwSide = (lg, entry, yr) => {
       if (!entry || !entry.player) return `<div class="aw-pair"><span class="aw-lg">${lg}</span><span style="color:#999;">—</span></div>`;
       const sl = slugify(entry.player);
@@ -5345,80 +5425,303 @@
         : "";
       return `<div class="aw-pair"><span class="aw-lg">${lg}</span><a href="#/players/${esc(sl)}">${esc(entry.player)}</a>${tmHtml}</div>`;
     };
-
     const renderAwPair = (obj, yr) => {
       if (!obj || (!obj.AL && !obj.NL)) return `<span style="color:#999;">—</span>`;
       return `${renderAwSide("AL", obj.AL, yr)}${renderAwSide("NL", obj.NL, yr)}`;
     };
 
-    // Build S1-S66 ML Fireman fallback map from player_awards.json
+    // Normalize Fireman fallback from player_awards.json
     const fmFallback = {};
-    if (paData && paData.players && typeof paData.players === "object") {
-      Object.values(paData.players).forEach(pl => {
-        if (!pl || !Array.isArray(pl.awards)) return;
-        pl.awards.forEach(a => {
-          if (!a || !a.award) return;
-          if (!String(a.award).toLowerCase().includes("fireman")) return;
-          if (String(a.level || "").toUpperCase() !== "ML") return;
-          const sn = Number(a.season || 0);
-          const lg = String(a.league || a.lg || "").toUpperCase();
-          if (!sn || (lg !== "AL" && lg !== "NL")) return;
-          if (!fmFallback[sn]) fmFallback[sn] = {};
-          if (!fmFallback[sn][lg]) {
-            fmFallback[sn][lg] = {
-              player: pl.name || "",
-              team: a.franchise || a.team || "",
-              owner: a.user || "",
-              fid: a.fid || null,
-            };
-          }
-        });
+    const paPlayers = (paData && paData.players && typeof paData.players === "object") ? Object.values(paData.players) : [];
+    const seasonalAwards = {}; // season -> { gg: [], ss: [], as: [] }
+    const addSeasonal = (sn, cat, row) => {
+      if (!sn) return;
+      if (!seasonalAwards[sn]) seasonalAwards[sn] = { gg: [], ss: [], as: [] };
+      seasonalAwards[sn][cat].push(row);
+    };
+
+    // Player & franchise tallies across Major + GG/SS/AS
+    const playerTallies = {};
+    const ensurePl = (name, slug) => {
+      const sl = slug || slugify(name);
+      if (!playerTallies[sl]) playerTallies[sl] = { name, slug: sl, mvp: 0, cy: 0, roy: 0, fm: 0, gg: 0, ss: 0, as: 0, total: 0 };
+      return playerTallies[sl];
+    };
+    const frTallies = {};
+    const ensureFr = (fid, fallbackName) => {
+      const f = String(fid);
+      if (!frTallies[f]) {
+        const name = getCanonicalTeamName(f, fallbackName || f);
+        frTallies[f] = { fid: f, name, ws: 0, mvp: 0, cy: 0, roy: 0, fm: 0, gg: 0, ss: 0, as: 0, total: 0 };
+      }
+      return frTallies[f];
+    };
+
+    // WS titles from playoffs.json
+    const brAll = (poData && poData.brackets && typeof poData.brackets === "object") ? poData.brackets : {};
+    const wsSeen = new Set();
+    Object.entries(brAll).forEach(([sk, br]) => {
+      if (br && br.world_series && br.world_series.winner_fid) {
+        const key = Number(sk);
+        wsSeen.add(key);
+        ensureFr(br.world_series.winner_fid, br.world_series.winner).ws++;
+      }
+    });
+    if (poData && Array.isArray(poData.world_series_history_s1_s67)) {
+      poData.world_series_history_s1_s67.forEach(w => {
+        if (!w || w.season === undefined || wsSeen.has(Number(w.season))) return;
+        const ch = w.champion || w.ws_champion || w;
+        const fid = ch.fid || w.winner_fid;
+        if (fid) ensureFr(fid, ch.name || w.winner || "").ws++;
       });
     }
 
+    paPlayers.forEach(pl => {
+      if (!pl || !Array.isArray(pl.awards)) return;
+      const pName = pl.name || pl.player || "";
+      const pSlug = pl.slug || slugify(pName);
+      pl.awards.forEach(a => {
+        if (!a || !a.award) return;
+        const lv = String(a.level || "").toUpperCase();
+        if (lv && lv !== "ML" && lv !== "MLB") return;
+        const awLow = String(a.award).toLowerCase();
+        const sn = Number(a.season || 0);
+        const lgRaw = String(a.league || "").toUpperCase();
+        const lg = lgRaw.includes("AL") ? "AL" : (lgRaw.includes("NL") ? "NL" : "");
+        const tm = resolveAwTeam({ team: a.franchise || a.team || "", fid: a.fid });
+        const pos = String(a.pos || a.position || "").trim();
+        const entry = { player: pName, slug: pSlug, lg, pos, team: tm.abbr, teamFull: tm.full, fid: tm.fid, award: a.award, season: sn };
+
+        if (awLow.includes("fireman") && sn && lg) {
+          if (!fmFallback[sn]) fmFallback[sn] = {};
+          if (!fmFallback[sn][lg]) fmFallback[sn][lg] = { player: pName, team: a.franchise || a.team || "", fid: a.fid || tm.fid };
+        }
+        if (awLow.includes("gold glove")) {
+          addSeasonal(sn, "gg", entry);
+          if (pName) { const pt = ensurePl(pName, pSlug); pt.gg++; pt.total++; }
+          if (tm.fid) { const ft = ensureFr(tm.fid, tm.full); ft.gg++; ft.total++; }
+        } else if (awLow.includes("silver slugger")) {
+          addSeasonal(sn, "ss", entry);
+          if (pName) { const pt = ensurePl(pName, pSlug); pt.ss++; pt.total++; }
+          if (tm.fid) { const ft = ensureFr(tm.fid, tm.full); ft.ss++; ft.total++; }
+        } else if (awLow.includes("all-star")) {
+          addSeasonal(sn, "as", entry);
+          if (pName) { const pt = ensurePl(pName, pSlug); pt.as++; pt.total++; }
+          if (tm.fid) { const ft = ensureFr(tm.fid, tm.full); ft.as++; ft.total++; }
+        }
+      });
+    });
+
     const list = aw.seasons.slice().sort((a, b) => Number(b.season) - Number(a.season)).map(r => {
       const sn = Number(r.season);
-      const fb = fmFallback[sn] || {};
       const curFm = r.fireman || {};
-      const mergedFm = {
-        AL: curFm.AL || fb.AL || null,
-        NL: curFm.NL || fb.NL || null,
-      };
-      return Object.assign({}, r, { fireman: (mergedFm.AL || mergedFm.NL) ? mergedFm : null });
+      const fbFm = fmFallback[sn] || {};
+      const mergedFm = { AL: curFm.AL || fbFm.AL || null, NL: curFm.NL || fbFm.NL || null };
+      const out = Object.assign({}, r, { fireman: (mergedFm.AL || mergedFm.NL) ? mergedFm : null });
+      [["mvp", "mvp"], ["cy_young", "cy"], ["roy", "roy"], ["fireman", "fm"]].forEach(([srcK, dstK]) => {
+        const pair = out[srcK];
+        if (!pair) return;
+        ["AL", "NL"].forEach(lg => {
+          const e = pair[lg];
+          if (!e || !e.player) return;
+          const pt = ensurePl(e.player, slugify(e.player));
+          pt[dstK]++; pt.total++;
+          const tm = resolveAwTeam(e);
+          if (tm.fid) { const ft = ensureFr(tm.fid, tm.full); ft[dstK]++; ft.total++; }
+        });
+      });
+      return out;
     });
-    const hasAnyFireman = list.some(r => r.fireman && (r.fireman.AL || r.fireman.NL));
 
-    const bodyRows = list.map(r => {
-      const yr = Number(r.season);
-      return `<tr>
-        <td class="center"><a href="#/seasons/${yr}"><strong>S${yr}</strong></a></td>
-        <td class="left">${renderAwPair(r.mvp, yr)}</td>
-        <td class="left">${renderAwPair(r.cy_young, yr)}</td>
-        <td class="left">${renderAwPair(r.roy, yr)}</td>
-        ${hasAnyFireman ? `<td class="left">${renderAwPair(r.fireman, yr)}</td>` : ""}
-      </tr>`;
-    }).join("");
+    const titleHdr = `<h1 class="page-title">Awards History (S1–S${list.length ? list[0].season : 67})</h1>${tabBarHtml}`;
 
-    const firemanNote = "";
-
-    return `
-      <h1 class="page-title">Major Awards History (S1–S${list.length ? list[0].season : 67})</h1>
-      ${firemanNote}
-      <div class="table-wrap">
-        <table class="bref-table" id="tbl-awards">
-          <thead>
-            <tr>
+    // ---- TAB 1: Major Awards (default) ----
+    if (activeTab === "major") {
+      const hasAnyFireman = list.some(r => r.fireman && (r.fireman.AL || r.fireman.NL));
+      const bodyRows = list.map(r => {
+        const yr = Number(r.season);
+        return `<tr>
+          <td class="center"><a href="#/seasons/${yr}"><strong>S${yr}</strong></a></td>
+          <td class="left">${renderAwPair(r.mvp, yr)}</td>
+          <td class="left">${renderAwPair(r.cy_young, yr)}</td>
+          <td class="left">${renderAwPair(r.roy, yr)}</td>
+          ${hasAnyFireman ? `<td class="left">${renderAwPair(r.fireman, yr)}</td>` : ""}
+        </tr>`;
+      }).join("");
+      return `${titleHdr}
+        <div class="table-wrap">
+          <table class="bref-table" id="tbl-awards">
+            <thead><tr>
               <th class="center">Year</th>
               <th class="left">MVP</th>
               <th class="left">Cy Young</th>
               <th class="left">ROY</th>
               ${hasAnyFireman ? `<th class="left">Fireman</th>` : ""}
-            </tr>
-          </thead>
-          <tbody>${bodyRows}</tbody>
-        </table>
+            </tr></thead>
+            <tbody>${bodyRows}</tbody>
+          </table>
+        </div>`;
+    }
+
+    // ---- TAB 2: GG / SS / All-Stars ----
+    if (activeTab === "seasonal") {
+      const awSeasonsDesc = Object.keys(seasonalAwards).map(Number).filter(n => n > 0).sort((a, b) => b - a);
+      if (!awSeasonsDesc.length) {
+        return `${titleHdr}<div class="empty-note">No Gold Glove, Silver Slugger, or All-Star records found.</div>`;
+      }
+      const selSeason = (STATE.awardsSeason && seasonalAwards[STATE.awardsSeason]) ? Number(STATE.awardsSeason) : awSeasonsDesc[0];
+      STATE.awardsSeason = selSeason;
+      const sData = seasonalAwards[selSeason];
+      const picker = `<div class="milb-filter-bar" style="margin-bottom:10px;">
+        <label>Season:
+          <select id="aw-season-sel">${awSeasonsDesc.map(s => `<option value="${s}"${s === selSeason ? " selected" : ""}>Season ${s}</option>`).join("")}</select>
+        </label>
+      </div>`;
+      const renderGridSection = (heading, rows) => {
+        if (!rows || !rows.length) return "";
+        const sorted = rows.slice().sort((a, b) => (a.lg || "").localeCompare(b.lg || "") || (a.pos || "").localeCompare(b.pos || "") || (a.player || "").localeCompare(b.player || ""));
+        const trs = sorted.map(r => `<tr>
+          <td class="center">${esc(r.lg || "—")}</td>
+          <td class="center">${esc(r.pos || "—")}</td>
+          <td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.player)}</strong></a></td>
+          <td class="center">${r.fid ? `<a href="#/teams/${esc(r.fid)}/${selSeason}">${esc(r.team || r.fid)}</a>` : esc(r.team || "—")}</td>
+        </tr>`).join("");
+        return `<h2 class="section-title">${esc(heading)} (${sorted.length})</h2>
+          <div class="table-wrap"><table class="bref-table"><thead><tr><th class="center">Lg</th><th class="center">Pos</th><th class="left">Player</th><th class="center">Team</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+      };
+      return `${titleHdr}${picker}
+        ${renderGridSection(`Season ${selSeason} Gold Gloves`, sData.gg)}
+        ${renderGridSection(`Season ${selSeason} Silver Sluggers`, sData.ss)}
+        ${renderGridSection(`Season ${selSeason} All-Stars`, sData.as)}`;
+    }
+
+    // ---- TAB 3: Leaderboards (Multi-Time Winners & Franchise Totals) ----
+    if (activeTab === "leaders") {
+      const pSort = STATE.awardsLeaderSort || "total";
+      const fSort = STATE.awardsFrSort || "total";
+      const plRows = Object.values(playerTallies)
+        .filter(x => x.total > 0)
+        .sort((a, b) => (b[pSort] - a[pSort]) || (b.total - a.total) || (b.mvp - a.mvp) || a.name.localeCompare(b.name))
+        .slice(0, 75);
+      const frRows = Object.values(frTallies)
+        .filter(x => x.total > 0 || x.ws > 0)
+        .sort((a, b) => (b[fSort] - a[fSort]) || (b.ws - a.ws) || (b.total - a.total) || a.name.localeCompare(b.name));
+
+      const pTh = (k, lbl) => `<th class="sortable-th center" data-aw-pl-sort="${k}">${lbl}${pSort === k ? " &darr;" : ""}</th>`;
+      const fTh = (k, lbl) => `<th class="sortable-th center" data-aw-fr-sort="${k}">${lbl}${fSort === k ? " &darr;" : ""}</th>`;
+
+      const pTrs = plRows.map(r => `<tr>
+        <td class="left"><a href="#/players/${esc(r.slug)}"><strong>${esc(r.name)}</strong></a></td>
+        <td class="center">${r.mvp || "—"}</td><td class="center">${r.cy || "—"}</td><td class="center">${r.roy || "—"}</td><td class="center">${r.fm || "—"}</td>
+        <td class="center">${r.gg || "—"}</td><td class="center">${r.ss || "—"}</td><td class="center">${r.as || "—"}</td>
+        <td class="center"><strong>${r.total}</strong></td>
+      </tr>`).join("");
+
+      const fTrs = frRows.map(r => `<tr>
+        <td class="left"><a href="#/teams/${esc(r.fid)}"><strong>${esc(r.name)}</strong></a></td>
+        <td class="center"><strong>${r.ws || "—"}</strong></td>
+        <td class="center">${r.mvp || "—"}</td><td class="center">${r.cy || "—"}</td><td class="center">${r.roy || "—"}</td><td class="center">${r.fm || "—"}</td>
+        <td class="center">${r.gg || "—"}</td><td class="center">${r.ss || "—"}</td><td class="center">${r.as || "—"}</td>
+        <td class="center"><strong>${r.total}</strong></td>
+      </tr>`).join("");
+
+      return `${titleHdr}
+        <h2 class="section-title">Multi-Time Winners</h2>
+        <div class="table-wrap"><table class="bref-table"><thead><tr><th class="left">Player</th>${pTh("mvp","MVP")}${pTh("cy","Cy")}${pTh("roy","ROY")}${pTh("fm","FM")}${pTh("gg","GG")}${pTh("ss","SS")}${pTh("as","AS")}${pTh("total","Total")}</tr></thead><tbody>${pTrs || `<tr><td colspan="9" class="center">No awards recorded.</td></tr>`}</tbody></table></div>
+        <h2 class="section-title" style="margin-top:16px;">Franchise Award Totals</h2>
+        <div class="table-wrap"><table class="bref-table"><thead><tr><th class="left">Franchise</th>${fTh("ws","WS")}${fTh("mvp","MVP")}${fTh("cy","Cy")}${fTh("roy","ROY")}${fTh("fm","FM")}${fTh("gg","GG")}${fTh("ss","SS")}${fTh("as","AS")}${fTh("total","Total")}</tr></thead><tbody>${fTrs || `<tr><td colspan="10" class="center">No franchise awards recorded.</td></tr>`}</tbody></table></div>`;
+    }
+
+    // ---- TAB 4: Triple Crown & Yearly Stat Titles ----
+    await ensureAllSeasonsLoaded();
+    const lgFilter = STATE.awardsTitleLg || "MLB";
+    if (!STATE.awardsTitlesCache) {
+      const seasonsDesc = getLoadedSeasonsDesc();
+      const byLg = { MLB: [], AL: [], NL: [] };
+      const tripleCrowns = [];
+      const rowLg = (r) => {
+        const s = String(r.lg || r.league || "").toUpperCase();
+        return s.includes("AL") ? "AL" : (s.includes("NL") ? "NL" : "");
+      };
+      const bestOf = (arr, fn, minFn, lowerBetter) => {
+        let best = null, bestV = null;
+        for (const r of arr) {
+          if (minFn && !minFn(r)) continue;
+          const v = fn(r);
+          if (v === null || v === undefined || !isFinite(v)) continue;
+          if (best === null || (lowerBetter ? v < bestV : v > bestV)) { best = r; bestV = v; }
+        }
+        return best ? { player: best.player || best.name || "", slug: slugify(best.player || best.name || ""), val: bestV } : null;
+      };
+      seasonsDesc.forEach(sn => {
+        const sd = STATE.seasonsCache[sn] || {};
+        const batAll = Array.isArray(sd.batting) ? sd.batting : [];
+        const pitAll = Array.isArray(sd.pitching) ? sd.pitching : [];
+        if (!batAll.length && !pitAll.length) return;
+        const maxG = Math.max(1, ...batAll.map(x => Number(x.G || 0)), ...pitAll.map(x => Number(x.G || 0)), 1);
+        const minPA = Math.min(502, Math.round(maxG * 2.5));
+        const minIP = Math.min(162, Math.round(maxG * 0.8));
+        ["MLB", "AL", "NL"].forEach(lg => {
+          const bats = lg === "MLB" ? batAll : batAll.filter(r => rowLg(r) === lg);
+          const pits = lg === "MLB" ? pitAll : pitAll.filter(r => rowLg(r) === lg);
+          if (!bats.length && !pits.length) return;
+          const baL = bestOf(bats, r => { const ab = num(r.AB); return ab > 0 ? num(r.H) / ab : null; }, r => (num(r.PA) || num(r.AB)) >= minPA, false);
+          const hrL = bestOf(bats, r => num(r.HR), null, false);
+          const rbiL = bestOf(bats, r => num(r.RBI), null, false);
+          const sbL = bestOf(bats, r => num(r.SB), null, false);
+          const opsL = bestOf(bats, r => hasVal(r.OPS_PLUS) ? num(r.OPS_PLUS) : (hasVal(r.OPS) ? num(r.OPS) : null), r => (num(r.PA) || num(r.AB)) >= minPA, false);
+          const eraL = bestOf(pits, r => { const ip = ipToThirds(r.IP, r.IP_str) / 3; return ip > 0 ? (num(r.ER) * 9) / ip : null; }, r => (ipToThirds(r.IP, r.IP_str) / 3) >= minIP, true);
+          const soL = bestOf(pits, r => num(r.SO), null, false);
+          const wL = bestOf(pits, r => num(r.W), null, false);
+          const svL = bestOf(pits, r => num(r.SV), null, false);
+          const warL = bestOf(bats.concat(pits), r => hasVal(r.WAR) ? num(r.WAR) : null, null, false);
+          byLg[lg].push({ season: sn, baL, hrL, rbiL, sbL, opsL, eraL, soL, wL, svL, warL });
+          if (lg !== "MLB") {
+            if (baL && hrL && rbiL && baL.slug && baL.slug === hrL.slug && hrL.slug === rbiL.slug) {
+              tripleCrowns.push({ season: sn, lg, kind: "Batting", player: baL.player, slug: baL.slug, line: `${fmtRate(baL.val, 3)} / ${Math.round(hrL.val)} HR / ${Math.round(rbiL.val)} RBI` });
+            }
+            if (wL && eraL && soL && wL.slug && wL.slug === eraL.slug && eraL.slug === soL.slug) {
+              tripleCrowns.push({ season: sn, lg, kind: "Pitching", player: wL.player, slug: wL.slug, line: `${Math.round(wL.val)} W / ${fmtDec(eraL.val, 2)} ERA / ${Math.round(soL.val)} SO` });
+            }
+          }
+        });
+      });
+      STATE.awardsTitlesCache = { byLg, tripleCrowns };
+    }
+    const tcData = STATE.awardsTitlesCache;
+    const fmtLeader = (o, mode) => {
+      if (!o || !o.player) return "—";
+      const valStr = mode === "rate" ? fmtRate(o.val, 3) : (mode === "dec2" ? fmtDec(o.val, 2) : (mode === "dec1" ? fmtDec(o.val, 1) : fmtInt(o.val)));
+      return `<a href="#/players/${esc(o.slug)}">${esc(o.player)}</a> <span class="pm-band">${valStr}</span>`;
+    };
+    const tcHtml = tcData.tripleCrowns.length
+      ? `<div class="table-wrap"><table class="bref-table"><thead><tr><th class="center">Year</th><th class="center">Lg</th><th class="center">Type</th><th class="left">Player</th><th class="left">Line</th></tr></thead><tbody>${tcData.tripleCrowns.map(t => `<tr><td class="center"><a href="#/seasons/${t.season}"><strong>S${t.season}</strong></a></td><td class="center">${t.lg}</td><td class="center">${t.kind}</td><td class="left"><a href="#/players/${esc(t.slug)}"><strong>${esc(t.player)}</strong></a></td><td class="left">${esc(t.line)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p style="font-size:12px;color:#555;margin:4px 0 12px;">No Triple Crown winners found.</p>`;
+
+    const tRows = (tcData.byLg[lgFilter] || []).map(r => `<tr>
+      <td class="center"><a href="#/seasons/${r.season}"><strong>S${r.season}</strong></a></td>
+      <td class="left">${fmtLeader(r.baL, "rate")}</td>
+      <td class="left">${fmtLeader(r.hrL, "int")}</td>
+      <td class="left">${fmtLeader(r.rbiL, "int")}</td>
+      <td class="left">${fmtLeader(r.sbL, "int")}</td>
+      <td class="left">${fmtLeader(r.opsL, r.opsL && r.opsL.val > 5 ? "int" : "rate")}</td>
+      <td class="left">${fmtLeader(r.eraL, "dec2")}</td>
+      <td class="left">${fmtLeader(r.soL, "int")}</td>
+      <td class="left">${fmtLeader(r.wL, "int")}</td>
+      <td class="left">${fmtLeader(r.svL, "int")}</td>
+      <td class="left">${fmtLeader(r.warL, "dec1")}</td>
+    </tr>`).join("");
+
+    return `${titleHdr}
+      <h2 class="section-title">Triple Crown Tracker</h2>
+      ${tcHtml}
+      <div class="milb-filter-bar" style="margin-top:12px;">
+        <h2 class="section-title" style="margin:0;">Yearly Stat Titles</h2>
+        <div class="pill-nav" style="margin:0 0 0 10px;">
+          ${["MLB", "AL", "NL"].map(lg => `<button type="button" class="pill-btn${lgFilter === lg ? " active" : ""}" data-aw-title-lg="${lg}">${lg}</button>`).join("")}
+        </div>
       </div>
-    `;
+      <div class="table-wrap"><table class="bref-table" style="white-space:nowrap;"><thead><tr><th class="center">Year</th><th class="left">BA</th><th class="left">HR</th><th class="left">RBI</th><th class="left">SB</th><th class="left">OPS+</th><th class="left">ERA</th><th class="left">SO</th><th class="left">W</th><th class="left">SV</th><th class="left">WAR</th></tr></thead><tbody>${tRows}</tbody></table></div>`;
   }
 
   async function renderBallparks() {
@@ -11381,6 +11684,11 @@
         handleRoute();
         return;
       }
+      if (e.target && e.target.id === "aw-season-sel") {
+        STATE.awardsSeason = Number(e.target.value) || null;
+        handleRoute();
+        return;
+      }
       if (e.target && e.target.id === "pr-level") {
         STATE.prospectFilters.level = e.target.value || "MILB";
         STATE.prospectFilters.page = 0;
@@ -11566,6 +11874,30 @@
         return;
       }
 
+      const awTab = e.target.closest("[data-awards-tab]");
+      if (awTab) {
+        STATE.awardsTab = awTab.getAttribute("data-awards-tab") || "major";
+        handleRoute();
+        return;
+      }
+      const awLg = e.target.closest("[data-aw-title-lg]");
+      if (awLg) {
+        STATE.awardsTitleLg = awLg.getAttribute("data-aw-title-lg") || "MLB";
+        handleRoute();
+        return;
+      }
+      const awPlSort = e.target.closest("[data-aw-pl-sort]");
+      if (awPlSort) {
+        STATE.awardsLeaderSort = awPlSort.getAttribute("data-aw-pl-sort") || "total";
+        handleRoute();
+        return;
+      }
+      const awFrSort = e.target.closest("[data-aw-fr-sort]");
+      if (awFrSort) {
+        STATE.awardsFrSort = awFrSort.getAttribute("data-aw-fr-sort") || "total";
+        handleRoute();
+        return;
+      }
       const milbRole = e.target.closest("[data-milb-role]");
       if (milbRole) {
         STATE.teamMilbRole = milbRole.getAttribute("data-milb-role") || "B";
