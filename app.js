@@ -49,6 +49,10 @@
     awardsLeaderSort: "total",  // total | mvp | cy | roy | fm | gg | ss | as
     awardsFrSort: "total",      // total | ws | mvp | cy | roy | fm | gg | ss | as
     awardsTitlesCache: null,    // cached yearly titles & triple crowns
+    awardsHofSort: "season",    // season | name | pos | team
+    hofData: null,              // data/history/hall_of_fame.json
+    hofLoaded: false,
+    hofPromise: null,
     prospectFilters: {
       level: "MILB",            // MILB | ALL | AAA | AA | High A | Low A | Rookie | ML
       role: "B",                // B | P | SP | RP
@@ -3907,6 +3911,7 @@
       ensureProjectionsLoaded(),
       ensureRatingsLoaded(),
       ensureBudgetsLoaded(),
+      ensureHofLoaded(),
     ]);
     const bio = (prof && (prof.bio || prof)) || {};
     const draft = (prof && prof.draft) || null;
@@ -4924,10 +4929,30 @@
       }
     }
 
+    const hofEntry = findHofEntry(p, pProj, pRatings);
+    const hofBadgeHtml = hofEntry
+      ? ` <span class="status-badge badge-hof">Hall of Fame${hofEntry.hof_season ? ` (S${esc(hofEntry.hof_season)})` : ""}</span>`
+      : "";
+    let hofMetaHtml = "";
+    if (hofEntry) {
+      const hTeamRaw = String(hofEntry.team_alt || "").trim();
+      const hAbbrMatch = hTeamRaw.match(/^([A-Z0-9]{2,4})\b/);
+      const hAbbr = hAbbrMatch ? hAbbrMatch[1] : "";
+      const hRes = hAbbr ? resolveCanonicalTeamForSeason(null, Number(hofEntry.hof_season || 0), hAbbr) : { fid: null, name: "" };
+      const hTmLabel = hRes.name || hTeamRaw;
+      const hTmHtml = hTmLabel
+        ? (hRes.fid ? ` (<a href="#/teams/${esc(hRes.fid)}${hofEntry.hof_season ? `/${hofEntry.hof_season}` : ""}">${esc(hTmLabel)}</a>)` : ` (${esc(hTmLabel)})`)
+        : "";
+      hofMetaHtml = `<p><strong>Hall of Fame:</strong> Inducted${hofEntry.hof_season ? ` S${esc(hofEntry.hof_season)}` : ""}${hTmHtml}</p>`;
+      if (hofEntry.awards_line) {
+        hofMetaHtml += `<p><strong>Awards:</strong> ${esc(hofEntry.awards_line)}</p>`;
+      }
+    }
+
     return `
       <div id="meta">
         <div class="meta-main">
-          <h1 class="page-title">${esc(p.name)}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}${projIfaPool ? ` <span class="status-badge badge-ifa-pool">IFA Pool</span>` : (projIfaSigned ? ` <span class="status-badge badge-ifa">IFA${pProj && pProj.ifa_signed_season ? ` (S${esc(pProj.ifa_signed_season)})` : ""}</span>` : "")}${(pProj && pProj.is_tryout_camper) ? ` <span class="status-badge badge-tc">Tryout Camper</span>` : ((pProj && pProj.ever_tryout_camper) ? ` <span class="status-badge badge-ever-tc">Tryout Camp Signee</span>` : "")}${(pProj && Array.isArray(pProj.ditr_seasons) && pProj.ditr_seasons.length) ? ` <span class="status-badge badge-ditr">Diamond in the Rough (${esc(pProj.ditr_seasons.map(x => `S${x}`).join(", "))})</span>` : ""}</h1>
+          <h1 class="page-title">${esc(p.name)}${hofBadgeHtml}${(pRatings && pRatings.level && String(pRatings.level).toUpperCase() !== "ML") ? ` ${levelBadgeHtml(pRatings.level)}` : ""}${projIfaPool ? ` <span class="status-badge badge-ifa-pool">IFA Pool</span>` : (projIfaSigned ? ` <span class="status-badge badge-ifa">IFA${pProj && pProj.ifa_signed_season ? ` (S${esc(pProj.ifa_signed_season)})` : ""}</span>` : "")}${(pProj && pProj.is_tryout_camper) ? ` <span class="status-badge badge-tc">Tryout Camper</span>` : ((pProj && pProj.ever_tryout_camper) ? ` <span class="status-badge badge-ever-tc">Tryout Camp Signee</span>` : "")}${(pProj && Array.isArray(pProj.ditr_seasons) && pProj.ditr_seasons.length) ? ` <span class="status-badge badge-ditr">Diamond in the Rough (${esc(pProj.ditr_seasons.map(x => `S${x}`).join(", "))})</span>` : ""}</h1>
           <p><strong>Position(s):</strong> ${esc(bio.position || kv["pos"] || posStr)}${rBtEff ? ` &nbsp;|&nbsp; <strong>B/T:</strong> ${esc(rBtEff)}` : ((bio.bats || bio.throws) ? ` &nbsp;|&nbsp; <strong>Bats:</strong> ${esc(bio.bats || "—")} &middot; <strong>Throws:</strong> ${esc(bio.throws || "—")}` : "")}${(rHtEff || rWtEff) ? ` &nbsp;|&nbsp; ${esc([rHtEff, rWtEff ? (String(rWtEff).toLowerCase().includes("lb") ? rWtEff : `${rWtEff} lb`) : ""].filter(Boolean).join(", "))}` : ""}</p>
           ${(rBornEff || hasVal(rAgeEff) || rSal || rContractSummary || hasVal(rMlYrs)) ? `<p>${[
             rBornEff ? `<strong>Born:</strong> ${esc(rBornEff)}` : "",
@@ -4937,6 +4962,7 @@
           ].filter(Boolean).join(" &nbsp;|&nbsp; ")}</p>` : ""}
           <p><strong>Team(s):</strong> ${teamLinks || "—"} &nbsp;|&nbsp; <strong>Seasons:</strong> ${sList.length ? (sList.length > 1 ? `S${sList[0]}–S${sList[sList.length - 1]}` : `S${sList[0]}`) : "—"} (${sList.length} yr${sList.length === 1 ? "" : "s"})${combinedAwards.length ? ` &nbsp;|&nbsp; <strong>Awards:</strong> ${combinedAwards.length}` : ""}</p>
           ${statusParts.length ? `<p>${statusParts.join(" &nbsp;|&nbsp; ")}</p>` : ""}
+          ${hofMetaHtml}
           ${draftHeaderHtml}
           ${(pProj && pProj.is_fa) ? `<p><strong>Free Agent:</strong> ${esc(pProj.fa_level === "TC" ? "Tryout Camp" : (pProj.fa_level || "FA"))}${pProj.fa_demand ? ` &nbsp;|&nbsp; <strong>Ask:</strong> ${esc(fmtFaDemand(pProj.fa_demand))}` : ""}${(pProj.prev_fid || pProj.prev_team) ? ` &nbsp;|&nbsp; <strong>Prev Team:</strong> ${pProj.prev_fid ? `<a href="#/teams/${esc(pProj.prev_fid)}">${esc(getCanonicalTeamName(pProj.prev_fid, pProj.prev_team || pProj.prev_fid))}</a>` : esc(pProj.prev_team)}` : ""}</p>` : ""}
           ${(pProj && pProj.ever_tryout_camper && !pProj.is_tryout_camper) ? `<p><strong>Origin:</strong> Signed from Tryout Camp</p>` : ""}
@@ -5365,18 +5391,99 @@
     `;
   }
 
+  async function ensureHofLoaded() {
+    if (STATE.hofLoaded) return STATE.hofData;
+    if (STATE.hofPromise) return STATE.hofPromise;
+    STATE.hofPromise = (async () => {
+      try {
+        const resp = await fetch("data/history/hall_of_fame.json");
+        if (!resp.ok) { STATE.hofData = null; return null; }
+        const raw = await resp.json();
+        if (!raw || typeof raw !== "object") { STATE.hofData = null; return null; }
+        const byPid = {};
+        const bySlug = {};
+        const list = Array.isArray(raw.inductees)
+          ? raw.inductees
+          : (raw.by_pid && typeof raw.by_pid === "object" ? Object.values(raw.by_pid) : []);
+        if (raw.by_pid && typeof raw.by_pid === "object") {
+          Object.entries(raw.by_pid).forEach(([k, v]) => {
+            if (!v || typeof v !== "object") return;
+            const pid = String(v.pid || k).trim();
+            if (pid) byPid[pid] = v;
+            const nm = String(v.name || "").trim();
+            if (nm) bySlug[slugify(nm)] = v;
+          });
+        }
+        list.forEach(v => {
+          if (!v || typeof v !== "object") return;
+          const pid = String(v.pid || "").trim();
+          if (pid && !byPid[pid]) byPid[pid] = v;
+          const nm = String(v.name || "").trim();
+          if (nm && !bySlug[slugify(nm)]) bySlug[slugify(nm)] = v;
+        });
+        STATE.hofData = { count: raw.count || list.length, byPid, bySlug, inductees: list };
+      } catch (_) {
+        STATE.hofData = null;
+      } finally {
+        STATE.hofLoaded = true;
+        STATE.hofPromise = null;
+      }
+      return STATE.hofData;
+    })();
+    return STATE.hofPromise;
+  }
+
+  function findHofEntry(p, pProj, pRatings) {
+    const hd = STATE.hofData;
+    if (!hd) return null;
+    const pids = [p && p.pid, pProj && pProj.pid, pRatings && pRatings.pid].map(x => String(x || "").trim()).filter(Boolean);
+    for (const pid of pids) {
+      if (hd.byPid && hd.byPid[pid]) return hd.byPid[pid];
+    }
+    const nm = (p && p.name) || (pProj && pProj.name) || (pRatings && pRatings.name) || "";
+    if (nm) {
+      const sl = slugify(nm);
+      if (hd.bySlug && hd.bySlug[sl]) return hd.bySlug[sl];
+    }
+    return null;
+  }
+
+  function fmtHofStatsLine(stats) {
+    if (!stats || typeof stats !== "object") return "—";
+    const s = {};
+    Object.entries(stats).forEach(([k, v]) => { s[String(k).toUpperCase()] = v; });
+    if (s.ERA !== undefined || s.IP !== undefined || s.SO !== undefined) {
+      const wl = (s.W !== undefined && s.L !== undefined) ? `${s.W}-${s.L}` : "";
+      return [
+        s.ERA !== undefined ? `${s.ERA} ERA` : "",
+        wl,
+        s.SO !== undefined ? `${s.SO} SO` : "",
+        s.SV !== undefined && Number(String(s.SV).replace(/,/g, "")) >= 50 ? `${s.SV} SV` : "",
+        s.IP !== undefined ? `${s.IP} IP` : "",
+      ].filter(Boolean).join(", ") || "—";
+    }
+    return [
+      s.AVG !== undefined ? `${s.AVG} AVG` : "",
+      s.H !== undefined ? `${s.H} H` : "",
+      s.HR !== undefined ? `${s.HR} HR` : "",
+      s.RBI !== undefined ? `${s.RBI} RBI` : "",
+      s.SB !== undefined && Number(String(s.SB).replace(/,/g, "")) >= 100 ? `${s.SB} SB` : "",
+    ].filter(Boolean).join(", ") || "—";
+  }
+
   async function renderAwards() {
-    const [aw, fhData, paData, poData] = await Promise.all([
+    const [aw, fhData, paData, poData, hofData] = await Promise.all([
       ensureHistoryLoaded("awards"),
       ensureHistoryLoaded("franchises_history"),
       ensureHistoryLoaded("player_awards"),
       ensureHistoryLoaded("playoffs"),
+      ensureHofLoaded(),
     ]);
     if (!aw || !Array.isArray(aw.seasons)) return `<div class="empty-note">Awards data is not loaded.</div>`;
 
     const activeTab = STATE.awardsTab || "major";
     const tabBarHtml = `<div class="pill-nav" style="margin:6px 0 10px;">
-      ${[["major", "Major Awards"], ["seasonal", "GG / SS / All-Stars"], ["leaders", "Leaderboards"], ["titles", "Triple Crown &amp; Titles"]].map(([k, lbl]) =>
+      ${[["major", "Major Awards"], ["seasonal", "GG / SS / All-Stars"], ["leaders", "Leaderboards"], ["titles", "Triple Crown &amp; Titles"], ["hof", "Hall of Fame"]].map(([k, lbl]) =>
         `<button type="button" class="pill-btn${activeTab === k ? " active" : ""}" data-awards-tab="${k}">${lbl}</button>`
       ).join("")}
     </div>`;
@@ -5630,6 +5737,43 @@
         <div class="table-wrap"><table class="bref-table"><thead><tr><th class="left">Player</th>${pTh("mvp","MVP")}${pTh("cy","Cy")}${pTh("roy","ROY")}${pTh("fm","FM")}${pTh("gg","GG")}${pTh("ss","SS")}${pTh("as","AS")}${pTh("total","Total")}</tr></thead><tbody>${pTrs || `<tr><td colspan="9" class="center">No awards recorded.</td></tr>`}</tbody></table></div>
         <h2 class="section-title" style="margin-top:16px;">Franchise Award Totals</h2>
         <div class="table-wrap"><table class="bref-table"><thead><tr><th class="left">Franchise</th>${fTh("ws","WS")}${fTh("mvp","MVP")}${fTh("cy","Cy")}${fTh("roy","ROY")}${fTh("fm","FM")}${fTh("gg","GG")}${fTh("ss","SS")}${fTh("as","AS")}${fTh("total","Total")}</tr></thead><tbody>${fTrs || `<tr><td colspan="10" class="center">No franchise awards recorded.</td></tr>`}</tbody></table></div>`;
+    }
+
+    // ---- TAB 5: Hall of Fame ----
+    if (activeTab === "hof") {
+      const inductees = (hofData && Array.isArray(hofData.inductees)) ? hofData.inductees.slice() : [];
+      if (!inductees.length) {
+        return `${titleHdr}<div class="empty-note">Hall of Fame data not loaded.</div>`;
+      }
+      const hSort = STATE.awardsHofSort || "season";
+      inductees.sort((a, b) => {
+        if (hSort === "name") return String(a.name || "").localeCompare(String(b.name || ""));
+        if (hSort === "pos") return String(a.pos || "").localeCompare(String(b.pos || "")) || (Number(b.hof_season || 0) - Number(a.hof_season || 0));
+        if (hSort === "team") return String(a.team_alt || "").localeCompare(String(b.team_alt || "")) || (Number(b.hof_season || 0) - Number(a.hof_season || 0));
+        return (Number(b.hof_season || 0) - Number(a.hof_season || 0)) || String(a.name || "").localeCompare(String(b.name || ""));
+      });
+      const hTh = (k, lbl, align) => `<th class="sortable-th ${align || "left"}" data-aw-hof-sort="${k}">${lbl}${hSort === k ? " &darr;" : ""}</th>`;
+      const hRows = inductees.map(h => {
+        const sl = slugify(h.name || "");
+        const tmRaw = String(h.team_alt || "").trim();
+        const m = tmRaw.match(/^([A-Z0-9]{2,4})\b/);
+        const ab = m ? m[1] : "";
+        const tmRes = ab ? resolveAwTeam({ team: ab }) : { abbr: tmRaw, full: tmRaw, fid: null };
+        const tmHtml = tmRes.fid
+          ? `<a href="#/teams/${esc(tmRes.fid)}${h.hof_season ? `/${h.hof_season}` : ""}" title="${esc(tmRaw)}">${esc(tmRes.abbr || tmRaw)}</a>`
+          : esc(tmRaw || "—");
+        return `<tr>
+          <td class="center"><strong>S${esc(h.hof_season || "—")}</strong></td>
+          <td class="left"><a href="#/players/${esc(sl)}"><strong>${esc(h.name || "")}</strong></a></td>
+          <td class="center">${esc(h.pos || "—")}</td>
+          <td class="center">${tmHtml}</td>
+          <td class="left" style="white-space:nowrap;">${esc(fmtHofStatsLine(h.stats))}</td>
+          <td class="left" style="font-size:11.5px;">${esc(h.awards_line || "—")}</td>
+        </tr>`;
+      }).join("");
+      return `${titleHdr}
+        <h2 class="section-title">Hardball Hall of Fame (${inductees.length})</h2>
+        <div class="table-wrap"><table class="bref-table"><thead><tr>${hTh("season","Inducted","center")}${hTh("name","Player","left")}${hTh("pos","Pos","center")}${hTh("team","Franchise","center")}<th class="left">Headline Stats</th><th class="left">Honors</th></tr></thead><tbody>${hRows}</tbody></table></div>`;
     }
 
     // ---- TAB 4: Triple Crown & Yearly Stat Titles ----
@@ -11895,6 +12039,12 @@
       const awFrSort = e.target.closest("[data-aw-fr-sort]");
       if (awFrSort) {
         STATE.awardsFrSort = awFrSort.getAttribute("data-aw-fr-sort") || "total";
+        handleRoute();
+        return;
+      }
+      const awHofSort = e.target.closest("[data-aw-hof-sort]");
+      if (awHofSort) {
+        STATE.awardsHofSort = awHofSort.getAttribute("data-aw-hof-sort") || "season";
         handleRoute();
         return;
       }

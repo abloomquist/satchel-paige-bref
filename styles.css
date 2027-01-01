@@ -2002,3 +2002,6 @@ tr.season-sep td {
 .ifa-verdict-value { background: #dbeafe; border: 1px solid #2563eb; color: #1e40af; }
 .ifa-verdict-pass { background: #f3f4f6; border: 1px solid #9ca3af; color: #4b5563; }
 tr.ifa-bonus-row td { background: #f0fdfa; font-weight: 600; }
+
+/* v23: Hall of Fame badge */
+.status-badge.badge-hof { background: #fef3c7; border: 1px solid #b45309; color: #78350f; font-weight: 700; }
